@@ -35,6 +35,7 @@ The app needs no `.env` file. Secrets are never stored in the repo.
 | --------------------- | ----------------------- | ------------------------------------------------------------- |
 | `DEV_HTTPS`           | `vite.config.ts`        | Set to `1` by `bun run dev:https`; enables HTTPS and LAN host |
 | `DANCEBEAT_VIDEO_DIR` | `scripts/eval-video.ts` | Folder with dance videos for the video-import benchmark only  |
+| `DANCEBEAT_AIST_DIR`  | `scripts/ml/bench.ts`   | AIST++ pose tracks of the benchmark (default `Rohdaten/aist`) |
 
 The Spotify client ID is entered by the user under Settings and stored on the device; Spotify
 tokens live only in `sessionStorage`. The Spotify app needs the redirect URI
@@ -62,6 +63,7 @@ tokens live only in `sessionStorage`. The Spotify app needs the redirect URI
 | `bun run tune-video`        | Parameter search for the video import                                    |
 | `bun run aist-track`        | Convert AIST++ keypoints into pose tracks                                |
 | `bun run aist-music`        | Check tempo and beat phase of AIST music (needs ffmpeg)                  |
+| `bun run ml-bench`          | Scoring benchmark on AIST++ pose tracks (`DANCEBEAT_AIST_DIR`)           |
 | `bun run measure-audio`     | Measure tempo, beat phase and energy of demo songs (needs ffmpeg)        |
 
 ## Dev-only URLs

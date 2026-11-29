@@ -15,6 +15,7 @@
     "eval-video": "bun scripts/eval-video.ts",
     "aist-track": "bun scripts/aist/to-pose-track.ts",
     "aist-music": "bun scripts/aist/measure-music.ts",
+    "ml-bench": "bun scripts/ml/bench.ts",
     "measure-audio": "bun scripts/measure-audio.ts",
     "build-demo": "bun scripts/build-demo.ts",
     "predev": "bun scripts/fetch-models.ts",

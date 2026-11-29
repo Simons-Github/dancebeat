@@ -75,6 +75,9 @@ __pycache__/
 # AIST Dance DB music (third-party audio, never committed)
 Rohdaten/aist-music/
 
+# AIST++ pose tracks, input of the scoring benchmark (third-party data, never committed)
+Rohdaten/aist/
+
 # Local editor / AI-agent configuration (kept on disk, not versioned)
 CLAUDE.md
 AGENTS.md
