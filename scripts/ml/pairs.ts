@@ -147,6 +147,8 @@ export interface WindowRef {
   /** Beat of the clip; half beats are the shifted negatives. */
   beat: number;
   bpm: number;
+  /** Left and right swapped (mirrored negative of Etappe 16b-v2). */
+  mirror?: true;
 }
 
 export interface TrainRow {
@@ -173,10 +175,18 @@ export function trainRows(clips: readonly Clip[], dancerFold: number, chFold: nu
     dancerFold,
     chFold,
   );
+  return rowsFor(train, `train:${dancerFold}:${chFold}`);
+}
+
+/**
+ * Training rows of a set of clips, all of them training data: every basic clip plays against every
+ * clip of another dancer of the same class. Seeded per player clip with `seed`.
+ */
+export function rowsFor(train: readonly Clip[], seed: string): TrainRow[] {
   const basic = train.filter((c) => c.situation === "BM");
   const out: TrainRow[] = [];
   for (const player of basic) {
-    const random = randomFromString(`train:${dancerFold}:${chFold}:${player.name}`);
+    const random = randomFromString(`${seed}:${player.name}`);
     const mine = basic.filter((c) => c.genre === player.genre && c.dancer === player.dancer);
     const wrong = mine.filter((c) => c.ch !== player.ch);
     const freestyle = train.filter((c) => c.situation === "FM" && c.dancer === player.dancer);
@@ -214,6 +224,72 @@ export function trainRows(clips: readonly Clip[], dancerFold: number, chFold: nu
       }
     }
   }
+  return out;
+}
+
+/**
+ * Pairs of genres no model of the fold has seen (Etappe 16b-v2): for every basic clip as player
+ * and every other dancer of its genre, one drawn reference clip of the same class; per valid beat
+ * the pair types of `buildPairs`. The other choreography is any other one of the same player
+ * dancer. `dancerFold` is the position of the genre in the sorted list, `chFold` is 0. Used for
+ * both the leave-one-genre-out validation and the new test, so they measure the same thing.
+ */
+export function unseenPairs(clips: readonly Clip[], split: Pair["split"]): Pair[] {
+  const sorted = [...clips].sort((a, b) => a.name.localeCompare(b.name));
+  const genres = [...new Set(sorted.map((c) => c.genre))].sort();
+  const out: Pair[] = [];
+  genres.forEach((genre, dancerFold) => {
+    const mine = sorted.filter((c) => c.genre === genre);
+    const basic = mine.filter((c) => c.situation === "BM");
+    const dancers = [...new Set(basic.map((c) => c.dancer))].sort();
+    for (const player of basic) {
+      const freestyle = mine.filter((c) => c.situation === "FM" && c.dancer === player.dancer);
+      const wrong = basic.filter((c) => c.dancer === player.dancer && c.ch !== player.ch);
+      for (const dancer of dancers) {
+        if (dancer === player.dancer || !wrong.length) continue;
+        const refs = basic.filter((c) => c.dancer === dancer && c.ch === player.ch);
+        if (!refs.length) continue;
+        const random = randomFromString(`unseen:${player.name}:${dancer}`);
+        const ref = pick(refs, random);
+        const other = pick(wrong, random);
+        const half = beatMs(ref) / 2;
+        for (let beat = 0; beat * beatMs(ref) <= ref.durationMs; beat++) {
+          if (!windowFits(ref, player, beat, 0, half) || !windowFits(ref, other, beat, 0, half))
+            continue;
+          const base = {
+            split,
+            dancerFold,
+            chFold: 0,
+            cls: `${genre}-${player.ch}`,
+            ref: ref.name,
+            player: player.name,
+            beat,
+            offsetMs: 0,
+            phaseMs: Math.floor(random() * SAMPLE_MS),
+            mirror: false,
+          };
+          out.push({ ...base, type: "pos" });
+          out.push({ ...base, type: "otherCh", player: other.name });
+          out.push({ ...base, type: "shift", offsetMs: random() < 0.5 ? -half : half });
+          out.push({ ...base, type: "mirror", mirror: true });
+          if (!freestyle.length) continue;
+          const free = pick(freestyle, random);
+          const offsets: number[] = [];
+          for (let k = 0; k * beatMs(free) <= free.durationMs; k++) {
+            const offsetMs = (k - beat) * beatMs(ref);
+            if (windowFits(ref, free, beat, offsetMs, 0)) offsets.push(offsetMs);
+          }
+          if (offsets.length)
+            out.push({
+              ...base,
+              type: "freestyle",
+              player: free.name,
+              offsetMs: pick(offsets, random),
+            });
+        }
+      }
+    }
+  });
   return out;
 }
 

@@ -6,6 +6,12 @@ Run isolated, with the venv of scripts/ml/requirements.txt (outside the repo):
     <venv>/bin/python -I scripts/ml/train.py score --name base --split val
     <venv>/bin/python -I scripts/ml/train.py score --name base --split test
 
+Round 2 (`bun run ml-export-v2`) uses its own folder, `--base eval-results/ml/v2`, and scores
+every model of a folder on its pairs:
+
+    <venv>/bin/python -I scripts/ml/train.py score-all --base eval-results/ml/v2 --name final \
+        --models eval-results/ml/model/final --split test
+
 `train` only ever looks at the validation pairs. `score --split test` runs once per name, after
 the configuration is frozen. Splits, windows and the reported metrics come from TypeScript
 (`ml-export`, `ml-report`); this file computes no angles and derives no split. Everything runs on
@@ -15,6 +21,7 @@ the CPU with deterministic algorithms, so a run repeats bit for bit.
 import argparse
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import time
@@ -55,6 +62,11 @@ DEFAULTS = {
     "epochs": 40,
     "patience": 8,
     "seed": 16,
+    # "early": stop on the validation pairs of the run and keep the best epoch. "fixed": train
+    # exactly `epochs` epochs, keep the last state, record the validation of every epoch.
+    "stop": "early",
+    # Use the mirrored negatives of the rows (exports with seven columns).
+    "mirror": False,
 }
 # Window sample 7 lies 50 ms before the move time (samples run from t - 750 to t + 250 ms).
 POSE_SAMPLE = 7
@@ -220,7 +232,10 @@ class Data:
         self.meta = json.loads((features_dir / "meta.json").read_text())
         m = self.meta
         shape = (m["windows"], m["variants"], m["samples"], len(m["angles"]))
-        self.windows = np.fromfile(features_dir / "windows.i16", dtype="<i2").reshape(shape)
+        # Mapped, not loaded: several training processes share one table.
+        self.windows = np.memmap(
+            features_dir / "windows.i16", dtype="<i2", mode="r", shape=shape
+        )
         self.dir = features_dir
         text = (features_dir.parent / "pairs.jsonl").read_bytes()
         if hashlib.sha256(text).hexdigest() != m["pairsSha256"]:
@@ -231,8 +246,12 @@ class Data:
         )
 
     def rows(self, run: str) -> torch.Tensor:
-        table = np.fromfile(self.dir / f"run-{run}.i32", dtype="<i4").reshape(-1, 6)
-        return torch.from_numpy(table.copy()).long()
+        file = self.run_info(run).get("file", f"run-{run}.i32")
+        table = np.fromfile(self.dir / file, dtype="<i4")
+        return torch.from_numpy(table.reshape(-1, self.meta.get("columns", 6)).copy()).long()
+
+    def run_info(self, run: str) -> dict:
+        return next(r for r in self.meta["runs"] if r["run"] == run)
 
     def pair_indices(self, split: str, run: str | None = None) -> list:
         return [
@@ -262,8 +281,10 @@ def validation(model, data: Data, indices: list, config: dict) -> dict:
 
 def train_run(data: Data, run: str, config: dict, log=print) -> tuple[nn.Module, dict]:
     meta = data.meta
-    # One seed per run, independent of which runs are trained before it.
-    seed = config["seed"] * 100 + int(run[0]) * 10 + int(run[2])
+    # One seed per run, independent of which runs are trained before it. A run of the export may
+    # fix its own seed (final models of round 2).
+    info = data.run_info(run)
+    seed = info["seed"] if "seed" in info else config["seed"] * 100 + int(run[0]) * 10 + int(run[2])
     torch.manual_seed(seed)
     generator = torch.Generator().manual_seed(seed)
     model = build_model(meta, config)
@@ -271,7 +292,16 @@ def train_run(data: Data, run: str, config: dict, log=print) -> tuple[nn.Module,
         model.parameters(), lr=config["lr"], weight_decay=config["weight_decay"]
     )
     rows = data.rows(run)
+    if config["mirror"] and rows.shape[1] < 7:
+        raise SystemExit("mirror=true braucht einen Export mit gespiegelten Negativen")
+    if rows.shape[1] == 7 and not config["mirror"]:
+        rows = rows[:, [0, 1, 2, 3, 4, 6]]
+    # Columns: reference, positive, the negatives (-1 = none), class.
+    negative_columns = range(2, rows.shape[1] - 1)
     val = data.pair_indices("val", run)
+    fixed = config["stop"] == "fixed"
+    if not val and not fixed:
+        raise SystemExit(f"{run} hat keine Validierung: stop=fixed")
     windows = data.windows
 
     def side(ids: torch.Tensor, player: bool) -> tuple:
@@ -287,6 +317,7 @@ def train_run(data: Data, run: str, config: dict, log=print) -> tuple[nn.Module,
 
     best = {"otherCh": -1.0, "shift": 0.0, "epoch": 0}
     state = None
+    history: list = []
     for epoch in range(1, config["epochs"] + 1):
         model.train()
         total = 0.0
@@ -297,28 +328,32 @@ def train_run(data: Data, run: str, config: dict, log=print) -> tuple[nn.Module,
                 side(b[:, 0], player=False),
                 side(b[:, 1], player=True),
                 # Window id -1 (no freestyle clip) is masked by `present`.
-                [side(b[:, c].clamp(min=0), player=True) for c in (2, 3, 4)],
-                b[:, 2:5] >= 0,
-                b[:, 5],
+                [side(b[:, c].clamp(min=0), player=True) for c in negative_columns],
+                b[:, 2:-1] >= 0,
+                b[:, -1],
                 generator,
             )
             optimiser.zero_grad()
             loss.backward()
             optimiser.step()
             total += loss.item() * len(b)
-        scores = validation(model, data, val, config)
+        scores = validation(model, data, val, config) if val else {}
         log(
             f"  {run} Epoche {epoch:2d}  Loss {total / len(rows):.3f}  "
-            f"Val andere Choreo {scores['otherCh']:.4f}  ½ Beat {scores['shift']:.4f}"
+            + "  ".join(f"Val {k} {v:.4f}" for k, v in scores.items())
         )
+        history.append({"epoch": epoch, "loss": total / len(rows), **scores})
+        if fixed:
+            best = {**scores, "epoch": epoch}
+            state = {k: v.clone() for k, v in model.state_dict().items()}
         # Early stopping on the main metric of the validation pairs.
-        if scores["otherCh"] > best["otherCh"]:
+        elif scores["otherCh"] > best["otherCh"]:
             best = {**scores, "epoch": epoch}
             state = {k: v.clone() for k, v in model.state_dict().items()}
         elif epoch - best["epoch"] >= config["patience"]:
             break
     model.load_state_dict(state)
-    return model, best
+    return model, {**best, "history": history} if fixed else best
 
 
 def git_state() -> dict:
@@ -352,8 +387,8 @@ def parse_config(pairs: list) -> dict:
 def feature_hashes(data: Data) -> dict:
     """sha256 of every exported file the training read."""
     names = ["meta.json", "windows.i16", "eval.i16"]
-    names += [f"run-{r}.i32" for r in all_runs(data)]
-    return {n: hashlib.sha256((data.dir / n).read_bytes()).hexdigest() for n in names}
+    names += [data.run_info(r).get("file", f"run-{r}.i32") for r in all_runs(data)]
+    return {n: hashlib.sha256((data.dir / n).read_bytes()).hexdigest() for n in sorted(set(names))}
 
 
 def all_runs(data: Data) -> list:
@@ -363,7 +398,9 @@ def all_runs(data: Data) -> list:
 def mean_validation(out: Path, runs: list) -> str:
     done = [json.loads((out / f"val-{r}.json").read_text()) for r in runs]
     return ", ".join(
-        f"{key} {np.mean([d[key] for d in done]):.4f}" for key in ("otherCh", "shift")
+        f"{key} {np.mean([d[key] for d in done]):.4f}"
+        for key in ("otherCh", "shift")
+        if all(key in d for d in done)
     )
 
 
@@ -376,16 +413,19 @@ def command_train(args, data: Data):
     saved = out / "config.json"
     if saved.exists() and json.loads(saved.read_text())["config"] != config:
         raise SystemExit(f"{args.name} hat eine andere Konfiguration: neuen Namen wählen")
-    saved.write_text(json.dumps({"config": config, "git": git_state()}, indent=2) + "\n")
+    # Replaced in one step: several processes may train runs of the same name at once.
+    partial = out / f"config.json.{os.getpid()}"
+    partial.write_text(json.dumps({"config": config, "git": git_state()}, indent=2) + "\n")
+    partial.replace(saved)
     runs = args.runs.split(",") if args.runs else all_runs(data)
     for run in runs:
         started = time.time()
         model, best = train_run(data, run, config, log=print if args.verbose else lambda _: None)
         torch.save(model.state_dict(), out / f"run-{run}.pt")
         (out / f"val-{run}.json").write_text(json.dumps(best) + "\n")
+        scores = "".join(f", Val {k} {best[k]:.4f}" for k in ("otherCh", "shift") if k in best)
         print(
-            f"{run}: Val andere Choreo {best['otherCh']:.4f}, ½ Beat {best['shift']:.4f}, "
-            f"Epoche {best['epoch']}, {time.time() - started:.0f} s",
+            f"{run}: Epoche {best['epoch']}{scores}, {time.time() - started:.0f} s",
             flush=True,
         )
     print(f"{args.name} Mittel Val über {len(runs)} Läufe: {mean_validation(out, runs)}")
@@ -424,9 +464,49 @@ def command_score(args, data: Data):
     print(f"{len(scores)} Paare → {target.relative_to(ROOT)}")
 
 
+def command_score_all(args, data: Data):
+    """Every model of a folder on every pair of a split: one score per model and pair. The test
+    split once per name."""
+    models = ROOT / args.models if args.models else BASE / "model" / args.name
+    saved = json.loads((models / "config.json").read_text())
+    config = {**DEFAULTS, **saved["config"]}
+    out = BASE / "model" / args.name
+    target = out / f"{args.split}-all-scores.jsonl"
+    if args.split == "test" and target.exists():
+        raise SystemExit(f"{target} gibt es schon: der Test läuft je Name nur einmal")
+    weights = sorted(models.glob("run-*.pt"))
+    if not weights:
+        raise SystemExit(f"Keine Gewichte in {models}")
+    indices = data.pair_indices(args.split)
+    columns = {}
+    for file in weights:
+        model = build_model(data.meta, config)
+        model.load_state_dict(torch.load(file, weights_only=True))
+        columns[file.stem.removeprefix("run-")] = similarities(model, data, indices, config)
+    out.mkdir(parents=True, exist_ok=True)
+    lines = (
+        json.dumps({"scores": {name: float(c[k]) for name, c in columns.items()}})
+        for k in range(len(indices))
+    )
+    target.write_text("\n".join(lines) + "\n")
+    if args.split == "test":
+        info = {
+            "config": config,
+            "trained": saved["git"],
+            "scored": git_state(),
+            "features": feature_hashes(data),
+            "weights": {w.name: hashlib.sha256(w.read_bytes()).hexdigest() for w in weights},
+        }
+        (out / "test-all-info.json").write_text(json.dumps(info, indent=2) + "\n")
+    print(f"{len(indices)} Paare × {len(columns)} Modelle → {target.relative_to(ROOT)}")
+
+
 def main(argv: list) -> None:
+    global BASE
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["train", "score"])
+    parser.add_argument("command", choices=["train", "score", "score-all"])
+    parser.add_argument("--base", default="eval-results/ml", help="Ordner des Exports")
+    parser.add_argument("--models", help="score-all: Ordner mit den Gewichten")
     parser.add_argument("--name", required=True)
     parser.add_argument("--runs", help="z. B. 0-0,1-2 (Standard: alle 15)")
     parser.add_argument("--set", action="append", default=[], metavar="KEY=VALUE")
@@ -439,8 +519,10 @@ def main(argv: list) -> None:
         raise SystemExit("--name: nur Buchstaben, Ziffern, - und _")
     torch.use_deterministic_algorithms(True)
     torch.set_num_threads(args.threads)
-    data = Data()
-    {"train": command_train, "score": command_score}[args.command](args, data)
+    BASE = ROOT / args.base
+    data = Data(BASE / "features")
+    commands = {"train": command_train, "score": command_score, "score-all": command_score_all}
+    commands[args.command](args, data)
 
 
 if __name__ == "__main__":

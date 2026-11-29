@@ -250,3 +250,63 @@ export function alignmentReport(clips: readonly BeatClip[]): AlignmentReport {
     offsetAgreement: moved.filter(([a, b]) => Math.abs(a - b) <= 1).length / (moved.length || 1),
   };
 }
+
+/** Thresholds of the data gate for new genres (Etappe 16b-v2), fixed before converting them. */
+export const GATE = { beats: 16, warningShare: 0.05, emptyShare: 0.02, labelGapDeg: 10 } as const;
+
+export interface GenreGate {
+  genre: string;
+  basicClips: number;
+  freestyleClips: number;
+  dancers: number;
+  /** Share of basic clips that are exactly `GATE.beats` beats long. */
+  fullLength: number;
+  /** Share of samples without any angle. */
+  empty: number;
+  /** Median whole-clip deviation of one dancer: same and other choreography. */
+  sameCh: number;
+  otherCh: number;
+  passed: boolean;
+}
+
+/**
+ * Structural checks of one genre: clip lengths, missing poses, and whether the choreography
+ * number labels the movement (same dancer, so no comparison between methods or dancers).
+ * `warningShare` comes from the conversion.
+ */
+export function genreGate(clips: readonly Clip[], warningShare: number): GenreGate {
+  const basic = clips.filter((c) => c.situation === "BM").map((c) => beatClip(c));
+  const same: number[] = [];
+  const other: number[] = [];
+  for (let i = 0; i < basic.length; i++) {
+    for (let j = i + 1; j < basic.length; j++) {
+      const a = basic[i]!;
+      const b = basic[j]!;
+      if (a.dancer !== b.dancer) continue;
+      const v = distance(a.seq, b.seq);
+      if (v != null) (a.ch === b.ch ? same : other).push(v);
+    }
+  }
+  const samples = clips.reduce((n, c) => n + c.frames.length, 0);
+  const empty =
+    clips.reduce((n, c) => n + c.frames.filter((f) => !Object.keys(f.angles).length).length, 0) /
+    (samples || 1);
+  const fullLength = basic.filter((c) => c.beats === GATE.beats).length / (basic.length || 1);
+  const sameCh = median(same);
+  const otherCh = median(other);
+  return {
+    genre: clips[0]?.genre ?? "",
+    basicClips: basic.length,
+    freestyleClips: clips.length - basic.length,
+    dancers: new Set(basic.map((c) => c.dancer)).size,
+    fullLength,
+    empty,
+    sameCh,
+    otherCh,
+    passed:
+      fullLength === 1 &&
+      warningShare <= GATE.warningShare &&
+      empty <= GATE.emptyShare &&
+      otherCh - sameCh >= GATE.labelGapDeg,
+  };
+}

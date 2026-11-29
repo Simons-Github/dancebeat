@@ -1,5 +1,6 @@
 // Turns AIST++ keypoint files into pose tracks v2 (Etappe 13h-1, run: `bun run aist-track
-// --list=clips.json a.aist.json ...`). Input is the neutral JSON of the Python converter
+// --list=clips.json a.aist.json ...`; --benchmark-genres with --out for the genres outside the
+// motion pack). Input is the neutral JSON of the Python converter
 // (`<clip name>.aist.json`, `{fps, joints}`, COCO-17 in cm); the clip list gives BPM and beat
 // phase per clip name. Writes `<clip name>.posetrack.json` to eval-results/aist/ by default (both
 // file types are ignored by git), ready for `bun run build-motion-pack -- eval-results/aist/*`.
@@ -10,15 +11,30 @@ import { parseArgs } from "node:util";
 
 import { z } from "zod";
 
-import { AistClipListSchema, AistKeypointsSchema, aistPoseTrack } from "../../src/lib/aist.ts";
+import {
+  AistBenchmarkClipListSchema,
+  AistClipListSchema,
+  AistKeypointsSchema,
+  aistPoseTrack,
+} from "../../src/lib/aist.ts";
 
 const { values, positionals } = parseArgs({
-  options: { list: { type: "string" }, out: { type: "string" } },
+  options: {
+    list: { type: "string" },
+    out: { type: "string" },
+    "benchmark-genres": { type: "boolean" },
+  },
   allowPositionals: true,
 });
 
 if (!values.list || positionals.length === 0) {
   console.error("Aufruf: bun run aist-track --list=clips.json [--out=Ordner] a.aist.json ...");
+  process.exit(1);
+}
+
+// The other genres must never reach eval-results/aist, the input of the shipped motion pack.
+if (values["benchmark-genres"] && !values.out) {
+  console.error("--benchmark-genres braucht --out (nicht eval-results/aist)");
   process.exit(1);
 }
 
@@ -33,7 +49,8 @@ const describe = (e: unknown) =>
 
 let clips;
 try {
-  clips = AistClipListSchema.parse(JSON.parse(readFileSync(values.list, "utf8")));
+  const schema = values["benchmark-genres"] ? AistBenchmarkClipListSchema : AistClipListSchema;
+  clips = schema.parse(JSON.parse(readFileSync(values.list, "utf8")));
 } catch (e) {
   console.error(`${values.list}: ${describe(e)}`);
   process.exit(1);

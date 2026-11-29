@@ -14,31 +14,40 @@ export const NEGATIVES: readonly { type: PairType; label: string }[] = [
   { type: "mirror", label: "gespiegelt (Diagnose)" },
 ];
 
+/** One score per pair, or one such column per model of a method (their AUCs are averaged). */
+export type MethodScores = readonly number[] | readonly (readonly number[])[];
+
+const columnsOf = (scores: MethodScores) =>
+  Array.isArray(scores[0]) ? (scores as number[][]) : [scores as number[]];
+
 /**
- * `scores[method][i]` is the similarity of `pairs[i]` (higher = better match). Null for a
- * negative kind without pairs (validation has no freestyle).
+ * `scores[method][i]` is the similarity of `pairs[i]` (higher = better match). A run is a cell of
+ * the split (dancer fold, choreography fold); a method with several models has the runs of each.
+ * Null for a negative kind without pairs (validation of 16a has no freestyle).
  */
 export function compareNegatives(
   pairs: readonly Pair[],
-  scores: Record<string, readonly number[]>,
+  scores: Record<string, MethodScores>,
   differences: readonly (readonly [string, string])[],
   iterations: number,
 ): Partial<Record<PairType, Comparison>> {
   const out: Partial<Record<PairType, Comparison>> = {};
   for (const { type } of NEGATIVES) {
     if (!pairs.some((p) => p.type === type)) continue;
-    const rows = (values: readonly number[]): ScoredRow[] =>
-      pairs.flatMap((p, i) =>
-        p.type === "pos" || p.type === type
-          ? [
-              {
-                run: `${p.dancerFold}-${p.chFold}`,
-                cls: p.cls,
-                positive: p.type === "pos",
-                score: values[i]!,
-              },
-            ]
-          : [],
+    const rows = (method: MethodScores): ScoredRow[] =>
+      columnsOf(method).flatMap((values, model, all) =>
+        pairs.flatMap((p, i) =>
+          p.type === "pos" || p.type === type
+            ? [
+                {
+                  run: `${p.dancerFold}-${p.chFold}${all.length > 1 ? `-${model}` : ""}`,
+                  cls: p.cls,
+                  positive: p.type === "pos",
+                  score: values[i]!,
+                },
+              ]
+            : [],
+        ),
       );
     out[type] = compare(
       Object.fromEntries(Object.entries(scores).map(([name, v]) => [name, rows(v)])),

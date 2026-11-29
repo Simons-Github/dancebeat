@@ -4,9 +4,10 @@
  */
 import { cameraView, turnWorld } from "../../src/lib/aist.ts";
 import { randomFromString } from "../../src/lib/random.ts";
+import { angleDeviation } from "../../src/lib/scoring.ts";
 import type { PoseTrackFile } from "../../src/lib/poseTrackFile.ts";
 import type { AngleKey, Angles } from "../../src/lib/types.ts";
-import { anglesAt, beatMs, clipFromTrack, type Clip } from "./clips.ts";
+import { anglesAt, beatMs, clipFromTrack, mirrorAngles, type Clip } from "./clips.ts";
 import { WINDOW_SAMPLES, windowTimes, type WindowRef } from "./pairs.ts";
 
 /** Order of the angle channels in every exported window. */
@@ -60,8 +61,56 @@ export function sampleWindow(clip: Clip, window: WindowRef, variant: number): An
   // Offsets from the beat in song time, scaled to the clip's tempo.
   return windowTimes(0).map((offset) => {
     const jitter = variant === 0 ? 0 : (random() * 2 - 1) * TIME_JITTER_MS;
-    return anglesAt(clip, window.beat * beatMs(clip) + ((offset + jitter) * window.bpm) / clip.bpm);
+    const angles = anglesAt(
+      clip,
+      window.beat * beatMs(clip) + ((offset + jitter) * window.bpm) / clip.bpm,
+    );
+    return window.mirror ? mirrorAngles(angles) : angles;
   });
+}
+
+/**
+ * The training window table [window, variant, sample, angle] of `windows`, clip by clip and
+ * variant by variant, so only one turned clip is in memory.
+ */
+export function windowTable(
+  tracks: readonly PoseTrackFile[],
+  windows: readonly WindowRef[],
+): Int16Array {
+  const table = new Int16Array(windows.length * VARIANTS * WINDOW_VALUES);
+  const byClip = new Map<string, number[]>();
+  windows.forEach((w, i) => {
+    const list = byClip.get(w.clip);
+    if (list) list.push(i);
+    else byClip.set(w.clip, [i]);
+  });
+  for (const track of tracks) {
+    const name = clipFromTrack(track).name;
+    const mine = byClip.get(name);
+    if (!mine) continue;
+    for (let v = 0; v < VARIANTS; v++) {
+      const clip = turnedClip(track, variantYaw(name, v));
+      for (const i of mine)
+        encodeWindow(sampleWindow(clip, windows[i]!, v), table, (i * VARIANTS + v) * WINDOW_VALUES);
+    }
+  }
+  return table;
+}
+
+/** Collects distinct windows and numbers them. */
+export function windowIndex() {
+  const windows: WindowRef[] = [];
+  const ids = new Map<string, number>();
+  const idOf = (w: WindowRef) => {
+    const key = windowKey(w);
+    let id = ids.get(key);
+    if (id === undefined) {
+      id = windows.push(w) - 1;
+      ids.set(key, id);
+    }
+    return id;
+  };
+  return { windows, idOf };
 }
 
 /** Writes one window into `out` at `at` (WINDOW_VALUES values, sample by sample). */
@@ -76,4 +125,22 @@ export function encodeWindow(angles: readonly Angles[], out: Int16Array, at: num
   });
 }
 
-export const windowKey = (w: WindowRef) => `${w.clip}|${w.beat}|${w.bpm}`;
+export const windowKey = (w: WindowRef) =>
+  `${w.clip}|${w.beat}|${w.bpm}${w.mirror ? "|mirror" : ""}`;
+
+/** A mirrored window is a negative only if it differs this much from the positive on average. */
+export const MIRROR_MIN_DEG = 20;
+
+/**
+ * The mirrored negative of a positive window of `clip` (the clean variant), or null when the move
+ * is too symmetric to tell the sides apart.
+ */
+export function mirrorNegative(clip: Clip, pos: WindowRef): WindowRef | null {
+  const mirrored: WindowRef = { ...pos, mirror: true };
+  const clean = sampleWindow(clip, pos, 0);
+  const swapped = sampleWindow(clip, mirrored, 0);
+  const deviations = clean.flatMap((a, i) => angleDeviation(swapped[i]!, a) ?? []);
+  if (!deviations.length) return null;
+  const mean = deviations.reduce((x, y) => x + y, 0) / deviations.length;
+  return mean >= MIRROR_MIN_DEG ? mirrored : null;
+}

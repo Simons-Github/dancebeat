@@ -195,6 +195,57 @@ class Runs(unittest.TestCase):
             train.BASE, train.ROOT = base, root
             train.git_state = git
 
+    def test_fixed_epochs_keep_the_last_state_and_record_every_epoch(self):
+        config = train.parse_config(["epochs=3", "batch=4", "stop=fixed"])
+        _, result = train.train_run(self.data, "0-0", config, log=lambda _: None)
+        self.assertEqual(result["epoch"], 3)
+        self.assertEqual([h["epoch"] for h in result["history"]], [1, 2, 3])
+        self.assertEqual(result["otherCh"], result["history"][-1]["otherCh"])
+
+    def test_mirrored_column(self):
+        features = self.data.dir
+        rows = np.fromfile(features / "run-0-0.i32", dtype="<i4").reshape(-1, 6)
+        mirror = np.where(np.arange(len(rows)) % 2, -1, 11)
+        wide = np.column_stack([rows[:, :5], mirror, rows[:, 5]])
+        wide.astype("<i4").tofile(features / "run-full.i32")
+        self.data.meta["columns"] = 7
+        self.data.meta["runs"] = [
+            {"run": "full-16", "rows": 8, "file": "run-full.i32", "seed": 16},
+            {"run": "full-17", "rows": 8, "file": "run-full.i32", "seed": 17},
+        ]
+        state = lambda run, extra: train.train_run(
+            self.data,
+            run,
+            train.parse_config(["epochs=2", "batch=4", "stop=fixed", *extra]),
+            log=lambda _: None,
+        )[0].state_dict()
+        off, on = state("full-16", []), state("full-16", ["mirror=true"])
+        other_seed = state("full-17", ["mirror=true"])
+        differs = lambda a, b: any(not torch.equal(a[k], b[k]) for k in a)
+        self.assertTrue(differs(off, on))
+        self.assertTrue(differs(on, other_seed))
+        # Without validation pairs only a fixed number of epochs works.
+        with self.assertRaises(SystemExit):
+            train.train_run(self.data, "full-16", train.parse_config(["epochs=1"]))
+
+    def test_score_all_runs_the_test_once(self):
+        base, root = train.BASE, train.ROOT
+        train.BASE = train.ROOT = self.root
+        git = train.git_state
+        train.git_state = lambda: {"commit": "x", "dirty": False}
+        try:
+            args = Namespace(name="m", set=["epochs=1", "batch=4"], runs=None, verbose=False)
+            train.command_train(args, self.data)
+            score = Namespace(name="again", split="test", models="model/m")
+            train.command_score_all(score, self.data)
+            lines = (self.root / "model/again/test-all-scores.jsonl").read_text().split()
+            self.assertTrue(lines)
+            with self.assertRaises(SystemExit):
+                train.command_score_all(score, self.data)
+        finally:
+            train.BASE, train.ROOT = base, root
+            train.git_state = git
+
     def test_stale_pairs_are_refused(self):
         (self.root / "pairs.jsonl").write_text("{}\n")
         with self.assertRaises(SystemExit):

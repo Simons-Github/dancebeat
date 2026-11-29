@@ -98,10 +98,18 @@ export function windowAngles(ref: Clip, player: Clip, pair: Pair) {
 }
 
 /** B1: DTW over the same window the model sees. */
-export function b1Deviation(ref: Clip, player: Clip, pair: Pair): number | null {
+export function b1Deviation(
+  ref: Clip,
+  player: Clip,
+  pair: Pair,
+  bandMs: number = DTW_BAND_MS,
+): number | null {
   const w = windowAngles(ref, player, pair);
-  return dtwDeviation(w.target, w.player, DTW_BAND_MS / SAMPLE_MS);
+  return dtwDeviation(w.target, w.player, bandMs / SAMPLE_MS);
 }
+
+/** Bands B1* is chosen from on the validation pairs (Etappe 16b-v2). */
+export const BAND_CHOICES_MS = [0, 100, 200, 300, 400] as const;
 
 export const BASELINES = { B0: b0Deviation, B1: b1Deviation } as const;
 export type BaselineName = keyof typeof BASELINES;

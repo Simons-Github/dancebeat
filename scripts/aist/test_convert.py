@@ -89,6 +89,14 @@ class ConvertTest(unittest.TestCase):
         self.assertIsNone(convert.clip_entry("gHO_sBM_cAll_d19_mLH0_ch01"))
         self.assertIsNone(convert.clip_entry("readme"))
 
+    def test_benchmark_genres_are_opt_in(self):
+        extra = convert.EXTRA_GENRES
+        self.assertEqual(convert.clip_entry("gBR_sBM_cAll_d04_mBR0_ch01", extra)["bpm"], 80)
+        self.assertEqual(convert.clip_entry("gJS_sFM_cAll_d01_mJS5_ch20", extra)["bpm"], 130)
+        self.assertIsNone(convert.clip_entry("gHO_sBM_cAll_d19_mHO0_ch01", extra))
+        self.assertIsNone(convert.clip_entry("gPO_sBM_cAll_d10_mPO0_ch01"))
+        self.assertFalse(set(extra) & set(convert.STANDING_GENRES))
+
     def test_main_writes_json_and_clip_list(self):
         with tempfile.TemporaryDirectory() as tmp:
             src, out = Path(tmp, "src"), Path(tmp, "out")

@@ -20,14 +20,18 @@ import {
   ANGLE_ORDER,
   MISSING_ANGLE,
   WINDOW_VALUES,
+  MIRROR_MIN_DEG,
   encodeWindow,
+  mirrorNegative,
   sampleWindow,
+  windowKey,
   turnedClip,
   variantYaw,
   YAW_RANGE_DEG,
 } from "../../scripts/ml/features";
 import { auc, compare, similarity, type ScoredRow } from "../../scripts/ml/metrics";
 import { excessNoiseDeg, trackStats } from "../../scripts/ml/noise";
+import { chooseCandidate, meanCurve } from "../../scripts/ml/round2";
 import { compareNegatives, goCriteria } from "../../scripts/ml/summary";
 import {
   CH_FOLDS,
@@ -37,8 +41,10 @@ import {
   buildPairs,
   chSplit,
   playerTime,
+  rowsFor,
   trainClips,
   trainRows,
+  unseenPairs,
   windowFits,
   type Pair,
 } from "../../scripts/ml/pairs";
@@ -526,5 +532,132 @@ describe("go criteria", () => {
     expect(criteria(0.8)).toEqual([true, true, true]);
     expect(criteria(0.31)).toEqual([false, true, true]);
     expect(criteria(0)).toEqual([false, false, false]);
+  });
+});
+
+describe("unseen genres (round 2)", () => {
+  const rename = (c: Clip, genre: string): Clip => ({
+    ...c,
+    genre,
+    name: c.name.replace(/^gHO/, `g${genre}`),
+  });
+  const two = [...CLIPS.map((c) => rename(c, "PO")), ...CLIPS.map((c) => rename(c, "JS"))];
+  const lookup = new Map(two.map((c) => [c.name, c]));
+  const pairs = unseenPairs(two, "test");
+
+  it("is deterministic and numbers the genres in sorted order", () => {
+    expect(unseenPairs([...two].reverse(), "test")).toEqual(pairs);
+    for (const p of pairs) {
+      expect(p.dancerFold).toBe(p.cls.startsWith("JS") ? 0 : 1);
+      expect(p.chFold).toBe(0);
+    }
+  });
+
+  it("plays every dancer against every other dancer within the genre", () => {
+    const seen = new Set<string>();
+    for (const p of pairs) {
+      const ref = lookup.get(p.ref)!;
+      const player = lookup.get(p.player)!;
+      expect(ref.genre).toBe(player.genre);
+      expect(ref.dancer).not.toBe(player.dancer);
+      expect(p.cls.startsWith(ref.genre)).toBe(true);
+      if (p.type === "pos") {
+        expect(player.ch).toBe(ref.ch);
+        seen.add(`${ref.genre}:${player.dancer}>${ref.dancer}`);
+      }
+      if (p.type === "otherCh") expect(player.ch).not.toBe(ref.ch);
+      if (p.type === "freestyle") expect(player.situation).toBe("FM");
+      if (p.type === "shift") expect(Math.abs(p.offsetMs)).toBeCloseTo(beatMs(ref) / 2);
+      expect(windowFits(ref, player, p.beat, p.offsetMs, 0)).toBe(true);
+    }
+    expect(seen.size).toBe(2 * 3 * 2);
+    expect(new Set(pairs.map((p) => p.type)).size).toBe(5);
+  });
+
+  it("builds training rows only from the clips it is given", () => {
+    const pool = two.filter((c) => c.genre === "PO");
+    const rows = rowsFor(pool, "train-v2");
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows).toEqual(rowsFor(pool, "train-v2"));
+    for (const r of rows) {
+      for (const w of [r.ref, r.pos, r.otherCh, r.shift, ...(r.freestyle ? [r.freestyle] : [])])
+        expect(w.clip.startsWith("gPO")).toBe(true);
+      expect(lookup.get(r.otherCh.clip)!.dancer).toBe(lookup.get(r.pos.clip)!.dancer);
+    }
+    // All dancers and all choreographies play.
+    expect(new Set(rows.map((r) => lookup.get(r.pos.clip)!.dancer)).size).toBe(3);
+    expect(new Set(rows.map((r) => r.cls)).size).toBe(10);
+  });
+});
+
+describe("mirrored negatives", () => {
+  const pose = (angles: Angles): Clip => {
+    const c = clip("07", "01");
+    return { ...c, frames: c.frames.map((f) => ({ ...f, angles })) };
+  };
+  const window = { clip: pose({}).name, beat: 5, bpm: 100 };
+
+  it("swap the sides of the sampled window", () => {
+    const c = pose({ leftShoulder: 90, rightShoulder: 10, leftElbow: 0, rightElbow: 0 });
+    const mirrored = mirrorNegative(c, window)!;
+    expect(mirrored).toEqual({ ...window, mirror: true });
+    expect(windowKey(mirrored)).not.toBe(windowKey(window));
+    expect(sampleWindow(c, mirrored, 0)[0]).toEqual(mirrorAngles(sampleWindow(c, window, 0)[0]!));
+  });
+
+  it("are skipped for symmetric moves", () => {
+    const near = MIRROR_MIN_DEG - 1;
+    const c = pose({ leftShoulder: 50 + near, rightShoulder: 50, leftElbow: 5, rightElbow: 5 });
+    expect(mirrorNegative(c, window)).toBeNull();
+    expect(mirrorNegative(pose({}), window)).toBeNull();
+  });
+});
+
+describe("round 2 selection", () => {
+  const curve = (...v: [number, number][]) =>
+    v.map(([otherCh, shift], i) => ({ epoch: i + 1, otherCh, shift }));
+
+  it("averages the folds epoch by epoch", () => {
+    const mean = meanCurve([curve([0.6, 0.5], [0.8, 0.6]), curve([0.8, 0.5], [0.6, 0.8])]);
+    expect(mean.map((m) => m.otherCh)).toEqual([0.7, 0.7]);
+    expect(mean[1]!.shift).toBeCloseTo(0.7);
+    expect(() => meanCurve([curve([0.5, 0.5]), []])).toThrow();
+  });
+
+  it("takes each candidate's best epoch and skips those weaker at half a beat than B1", () => {
+    const curves = {
+      a: curve([0.7, 0.6], [0.75, 0.6], [0.75, 0.9]),
+      b: curve([0.9, 0.4]),
+      c: curve([0.72, 0.7]),
+    };
+    const { choices, winner } = chooseCandidate(curves, 0.55);
+    expect(choices.map((c) => [c.name, c.best.epoch, c.allowed])).toEqual([
+      ["a", 2, true],
+      ["b", 1, false],
+      ["c", 1, true],
+    ]);
+    expect(winner?.name).toBe("a");
+    expect(chooseCandidate(curves, 0.95).winner).toBeNull();
+  });
+
+  it("scores a method with several models by the mean AUC of the models", () => {
+    const pairs = (["pos", "otherCh"] as const).map((type) =>
+      pairOf(CLIPS[0]!, CLIPS[0]!, { type }),
+    );
+    const result = compareNegatives(
+      pairs,
+      {
+        good: [1, 0],
+        mixed: [
+          [1, 0],
+          [0, 1],
+        ],
+      },
+      [["good", "mixed"]],
+      10,
+    ).otherCh!;
+    expect(result.methods["good"]!.value).toBe(1);
+    expect(result.methods["mixed"]!.value).toBe(0.5);
+    expect(result.differences["good-mixed"]!.value).toBe(0.5);
   });
 });

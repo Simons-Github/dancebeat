@@ -28,19 +28,10 @@ import {
   VARIANTS,
   WINDOW_VALUES,
   encodeWindow,
-  sampleWindow,
-  turnedClip,
-  variantYaw,
-  windowKey,
+  windowIndex,
+  windowTable,
 } from "./features.ts";
-import {
-  CH_FOLDS,
-  DANCER_FOLDS,
-  WINDOW_SAMPLES,
-  buildPairs,
-  trainRows,
-  type WindowRef,
-} from "./pairs.ts";
+import { CH_FOLDS, DANCER_FOLDS, WINDOW_SAMPLES, buildPairs, trainRows } from "./pairs.ts";
 
 const root = path.resolve(import.meta.dirname, "../..");
 const dir = path.resolve(root, process.env["DANCEBEAT_AIST_DIR"] ?? "Rohdaten/aist");
@@ -59,17 +50,7 @@ const byName = new Map(clips.map((c) => [c.name, c]));
 mkdirSync(out, { recursive: true });
 
 // Training rows per run over one global window table.
-const windows: WindowRef[] = [];
-const ids = new Map<string, number>();
-const idOf = (w: WindowRef) => {
-  const key = windowKey(w);
-  let id = ids.get(key);
-  if (id === undefined) {
-    id = windows.push(w) - 1;
-    ids.set(key, id);
-  }
-  return id;
-};
+const { windows, idOf } = windowIndex();
 const classes = [
   ...new Set(clips.filter((c) => c.situation === "BM").map((c) => `${c.genre}-${c.ch}`)),
 ].sort();
@@ -96,20 +77,7 @@ console.log(
     `${Math.max(...runs.map((r) => r.rows))} Trainingszeilen, ${windows.length} Fenster`,
 );
 
-// Window table, clip by clip and variant by variant, so only one turned clip is in memory.
-const table = new Int16Array(windows.length * VARIANTS * WINDOW_VALUES);
-const byClip = new Map<string, number[]>();
-windows.forEach((w, i) => byClip.set(w.clip, [...(byClip.get(w.clip) ?? []), i]));
-tracks.forEach((track, t) => {
-  const name = clips[t]!.name;
-  const mine = byClip.get(name);
-  if (!mine) return;
-  for (let v = 0; v < VARIANTS; v++) {
-    const clip = turnedClip(track, variantYaw(name, v));
-    for (const i of mine)
-      encodeWindow(sampleWindow(clip, windows[i]!, v), table, (i * VARIANTS + v) * WINDOW_VALUES);
-  }
-});
+const table = windowTable(tracks, windows);
 writeFileSync(path.join(out, "windows.i16"), table);
 console.log(`windows.i16: ${(table.byteLength / 1e6).toFixed(0)} MB`);
 // Check of the augmentation: a few to a few tens of degrees, not about 0 and not about 180.

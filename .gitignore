@@ -77,6 +77,7 @@ Rohdaten/aist-music/
 
 # AIST++ pose tracks, input of the scoring benchmark (third-party data, never committed)
 Rohdaten/aist/
+Rohdaten/aist-extra/
 
 # Local editor / AI-agent configuration (kept on disk, not versioned)
 CLAUDE.md
