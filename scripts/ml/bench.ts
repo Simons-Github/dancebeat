@@ -12,8 +12,9 @@ import { parsePoseTrackFile } from "../../src/lib/poseTrackFile.ts";
 import { alignmentReport, beatClip } from "./alignment.ts";
 import { BASELINES, type BaselineName } from "./baselines.ts";
 import { clipFromTrack, type Clip } from "./clips.ts";
-import { compare, similarity, type Comparison, type ScoredRow } from "./metrics.ts";
-import { buildPairs, type PairType } from "./pairs.ts";
+import { similarity } from "./metrics.ts";
+import { buildPairs } from "./pairs.ts";
+import { compareNegatives, formatComparisons } from "./summary.ts";
 
 const { values } = parseArgs({
   options: {
@@ -109,43 +110,13 @@ write("scores.jsonl", scores.map((s) => JSON.stringify(s)).join("\n") + "\n");
 const nullShare = Object.fromEntries(
   names.map((n) => [n, scores.filter((s) => s[n] == null).length / scores.length]),
 );
-const negatives: { type: PairType; label: string }[] = [
-  { type: "otherCh", label: "andere Choreografie (Hauptmetrik)" },
-  { type: "shift", label: "½ Beat versetzt" },
-  { type: "freestyle", label: "Freestyle" },
-  { type: "mirror", label: "gespiegelt (Diagnose)" },
-];
-const results: Partial<Record<PairType, Comparison>> = {};
-for (const { type, label } of negatives) {
-  const rows = (name: BaselineName): ScoredRow[] =>
-    test.flatMap((p, i) =>
-      p.type === "pos" || p.type === type
-        ? [
-            {
-              run: `${p.dancerFold}-${p.chFold}`,
-              cls: p.cls,
-              positive: p.type === "pos",
-              score: similarity(scores[i]![name]),
-            },
-          ]
-        : [],
-    );
-  const c = compare(Object.fromEntries(names.map((n) => [n, rows(n)])), [["B1", "B0"]], {
-    iterations,
-    seed: 16,
-  });
-  results[type] = c;
-  console.log(`\nAUC im Takt gegen ${label}`);
-  for (const n of names) {
-    const m = c.methods[n]!;
-    const folds = Object.entries(c.folds[n]!)
-      .map(([f, v]) => `Fold ${f}: ${f3(v)}`)
-      .join(" · ");
-    console.log(`  ${n}     ${f3(m.value)}  [${f3(m.low)}, ${f3(m.high)}]   ${folds}`);
-  }
-  const d = c.differences["B1-B0"]!;
-  console.log(`  B1−B0  ${f3(d.value)}  [${f3(d.low)}, ${f3(d.high)}]`);
-}
+const results = compareNegatives(
+  test,
+  Object.fromEntries(names.map((n) => [n, scores.map((s) => similarity(s[n]))])),
+  [["B1", "B0"]],
+  iterations,
+);
+console.log(formatComparisons(results));
 console.log(
   `\nNicht bewertbar: ${names.map((n) => `${n} ${(100 * nullShare[n]!).toFixed(2)} %`).join(" · ")}`,
 );

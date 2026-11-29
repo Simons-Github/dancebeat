@@ -64,7 +64,41 @@ tokens live only in `sessionStorage`. The Spotify app needs the redirect URI
 | `bun run aist-track`        | Convert AIST++ keypoints into pose tracks                                |
 | `bun run aist-music`        | Check tempo and beat phase of AIST music (needs ffmpeg)                  |
 | `bun run ml-bench`          | Scoring benchmark on AIST++ pose tracks (`DANCEBEAT_AIST_DIR`)           |
+| `bun run ml-noise`          | Jitter and missing joints of real pose tracks against AIST++             |
+| `bun run ml-export`         | Training and evaluation features of the scoring model                    |
+| `bun run ml-report`         | Compare a trained scoring model with the baselines (`--name=…`)          |
 | `bun run measure-audio`     | Measure tempo, beat phase and energy of demo songs (needs ffmpeg)        |
+
+## Scoring model (Python)
+
+Training runs outside the app on the CPU. Install PyTorch and NumPy into a venv outside the repo
+and always run the scripts isolated (`-I`):
+
+```sh
+uv venv ~/.venvs/dancebeat-ml
+```
+
+```sh
+uv pip install --python ~/.venvs/dancebeat-ml/bin/python -r scripts/ml/requirements.txt
+```
+
+Order: `bun run ml-bench`, `bun run ml-export`, then
+
+```sh
+~/.venvs/dancebeat-ml/bin/python -I scripts/ml/train.py train --name base
+```
+
+```sh
+~/.venvs/dancebeat-ml/bin/python -I scripts/ml/train.py score --name base --split val
+```
+
+```sh
+bun run ml-report --name=base
+```
+
+The test split is scored once per model name (`score --split test`). Features, weights and scores
+land in `eval-results/ml/` (ignored by git). Python tests (not part of `bun run test`):
+`~/.venvs/dancebeat-ml/bin/python -I scripts/ml/test_train.py`.
 
 ## Dev-only URLs
 

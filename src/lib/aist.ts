@@ -176,7 +176,7 @@ export function clipYawDeg(frames: readonly (Landmark3d[] | null)[]): number | n
 }
 
 /** Turns MediaPipe world points about the vertical by `deg` (world yaw convention). */
-function turnWorld(frame: Landmark3d[], deg: number): Landmark3d[] {
+export function turnWorld(frame: Landmark3d[], deg: number): Landmark3d[] {
   return frame.map((p) => {
     // MediaPipe (y down, z away) and the world system (y up, z toward the viewer) share x.
     const [x, y, z] = rotateYaw([p[0], -p[1], -p[2]], deg);
@@ -192,6 +192,12 @@ function median(values: number[]): number {
   const s = [...values].sort((a, b) => a - b);
   const mid = s.length >> 1;
   return s.length % 2 ? s[mid]! : (s[mid - 1]! + s[mid]!) / 2;
+}
+
+/** Skeleton and 2D landmarks of world points as the front camera of a track sees them. */
+export function cameraView(world: Landmark3d[]) {
+  const skeleton = fromLandmarks3d(world);
+  return { skeleton, landmarks: toCamera(project(skeleton)) };
 }
 
 /**
@@ -225,9 +231,9 @@ export function aistPoseTrack(
       return { timeMs, landmarks: null, world: null };
     }
     const turned = turnWorld(world, -yaw);
-    const sk = fromLandmarks3d(turned);
-    if (sk.bones.neck) forward.push(sk.bones.neck[2]);
-    return { timeMs, landmarks: toCamera(project(sk)), world: turned };
+    const { skeleton, landmarks } = cameraView(turned);
+    if (skeleton.bones.neck) forward.push(skeleton.bones.neck[2]);
+    return { timeMs, landmarks, world: turned };
   });
 
   const warnings: string[] = [];

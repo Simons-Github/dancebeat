@@ -20,6 +20,12 @@ export const DANCER_FOLDS = 3;
 export const CH_FOLDS = 5;
 export const CHS_PER_FOLD = 2;
 
+export const WINDOW_SAMPLES = (WINDOW_PAST_MS + WINDOW_FUTURE_MS) / SAMPLE_MS + 1;
+
+/** Sample times of the window of a move at reference time `t`. */
+export const windowTimes = (t: number) =>
+  Array.from({ length: WINDOW_SAMPLES }, (_, i) => t - WINDOW_PAST_MS + i * SAMPLE_MS);
+
 /** "otherCh" is the main negative; "mirror" is a diagnostic only. */
 export const PAIR_TYPES = ["pos", "otherCh", "shift", "freestyle", "mirror"] as const;
 export type PairType = (typeof PAIR_TYPES)[number];
@@ -130,6 +136,85 @@ export function trainClips(clips: readonly Clip[], dancerFold: number, chFold: n
         (c.situation === "FM" || train.includes(c.ch)),
     );
   });
+}
+
+/**
+ * A window of a clip laid on a target tempo: it ends 250 ms after beat `beat` of the clip and is
+ * sampled every 100 ms of a song with `bpm`. A reference window has the clip's own tempo.
+ */
+export interface WindowRef {
+  clip: string;
+  /** Beat of the clip; half beats are the shifted negatives. */
+  beat: number;
+  bpm: number;
+}
+
+export interface TrainRow {
+  /** Class of the reference ("HO-01"). */
+  cls: string;
+  ref: WindowRef;
+  pos: WindowRef;
+  /** Same player dancer, other training choreography. */
+  otherCh: WindowRef;
+  /** The positive half a beat early or late. */
+  shift: WindowRef;
+  /** Any beat of one of the player dancer's freestyle clips. */
+  freestyle: WindowRef | null;
+}
+
+/**
+ * Training rows of a run (Etappe 16b), only from `trainClips` and by the rules of the test pairs:
+ * a training dancer plays against every clip of the other training dancer of the same class.
+ * Mirrored pairs are not trained.
+ */
+export function trainRows(clips: readonly Clip[], dancerFold: number, chFold: number): TrainRow[] {
+  const train = trainClips(
+    [...clips].sort((a, b) => a.name.localeCompare(b.name)),
+    dancerFold,
+    chFold,
+  );
+  const basic = train.filter((c) => c.situation === "BM");
+  const out: TrainRow[] = [];
+  for (const player of basic) {
+    const random = randomFromString(`train:${dancerFold}:${chFold}:${player.name}`);
+    const mine = basic.filter((c) => c.genre === player.genre && c.dancer === player.dancer);
+    const wrong = mine.filter((c) => c.ch !== player.ch);
+    const freestyle = train.filter((c) => c.situation === "FM" && c.dancer === player.dancer);
+    const refs = basic.filter(
+      (c) => c.genre === player.genre && c.ch === player.ch && c.dancer !== player.dancer,
+    );
+    for (const ref of refs) {
+      if (!wrong.length) continue;
+      const other = pick(wrong, random);
+      const half = beatMs(ref) / 2;
+      for (let beat = 0; beat * beatMs(ref) <= ref.durationMs; beat++) {
+        if (!windowFits(ref, player, beat, 0, half) || !windowFits(ref, other, beat, 0, half))
+          continue;
+        const window = (clip: Clip, at: number): WindowRef => ({
+          clip: clip.name,
+          beat: at,
+          bpm: ref.bpm,
+        });
+        let free: WindowRef | null = null;
+        if (freestyle.length) {
+          const clip = pick(freestyle, random);
+          const beats: number[] = [];
+          for (let k = 0; k * beatMs(clip) <= clip.durationMs; k++)
+            if (windowFits(ref, clip, beat, (k - beat) * beatMs(ref), 0)) beats.push(k);
+          if (beats.length) free = window(clip, pick(beats, random));
+        }
+        out.push({
+          cls: `${player.genre}-${player.ch}`,
+          ref: window(ref, beat),
+          pos: window(player, beat),
+          otherCh: window(other, beat),
+          shift: window(player, beat + (random() < 0.5 ? -0.5 : 0.5)),
+          freestyle: free,
+        });
+      }
+    }
+  }
+  return out;
 }
 
 const pick = <T>(list: readonly T[], random: () => number): T =>

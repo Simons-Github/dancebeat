@@ -6,7 +6,7 @@ import { MOVE_WINDOW_MS } from "../../src/lib/scorer.ts";
 import { angleDeviation } from "../../src/lib/scoring.ts";
 import type { Angles } from "../../src/lib/types.ts";
 import { anglesAt, beatMs, mirrorAngles, type Clip } from "./clips.ts";
-import { SAMPLE_MS, WINDOW_FUTURE_MS, WINDOW_PAST_MS, playerTime, type Pair } from "./pairs.ts";
+import { SAMPLE_MS, playerTime, windowTimes, type Pair } from "./pairs.ts";
 
 /** DTW band: samples may be matched at most this far apart. */
 export const DTW_BAND_MS = 200;
@@ -85,18 +85,22 @@ export function dtwDeviation(
   return length ? total[n - 1]![n - 1]! / length : null;
 }
 
-/** B1: DTW over the same window the model will see, [t − 750 ms, t + 250 ms] at 10 Hz. */
+/**
+ * The window a sequence method sees, [t − 750 ms, t + 250 ms] at 10 Hz in reference time: target
+ * and player angles. B1 and the model read the same samples.
+ */
+export function windowAngles(ref: Clip, player: Clip, pair: Pair) {
+  const times = windowTimes(pair.beat * beatMs(ref));
+  return {
+    target: times.map((t) => anglesAt(ref, t)),
+    player: times.map((t) => playerAngles(ref, player, pair, t)),
+  };
+}
+
+/** B1: DTW over the same window the model sees. */
 export function b1Deviation(ref: Clip, player: Clip, pair: Pair): number | null {
-  const start = pair.beat * beatMs(ref) - WINDOW_PAST_MS;
-  const times = Array.from(
-    { length: (WINDOW_PAST_MS + WINDOW_FUTURE_MS) / SAMPLE_MS + 1 },
-    (_, i) => start + i * SAMPLE_MS,
-  );
-  return dtwDeviation(
-    times.map((t) => anglesAt(ref, t)),
-    times.map((t) => playerAngles(ref, player, pair, t)),
-    DTW_BAND_MS / SAMPLE_MS,
-  );
+  const w = windowAngles(ref, player, pair);
+  return dtwDeviation(w.target, w.player, DTW_BAND_MS / SAMPLE_MS);
 }
 
 export const BASELINES = { B0: b0Deviation, B1: b1Deviation } as const;

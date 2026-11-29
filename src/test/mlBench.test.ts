@@ -1,14 +1,34 @@
 import { describe, expect, it } from "vitest";
 
+import { aistPoseTrack } from "@/lib/aist";
+import { angleDiff } from "@/lib/angle";
 import { seededRandom } from "@/lib/random";
 import { MOVE_WINDOW_MS, Scorer } from "@/lib/scorer";
 import { judge } from "@/lib/scoring";
 import type { Angles, Frame } from "@/lib/types";
 
 import { alignmentReport, beatClip } from "../../scripts/ml/alignment";
-import { b0Deviation, b1Deviation, dtwDeviation, moveSamples } from "../../scripts/ml/baselines";
+import {
+  b0Deviation,
+  b1Deviation,
+  dtwDeviation,
+  moveSamples,
+  windowAngles,
+} from "../../scripts/ml/baselines";
 import { anglesAt, beatMs, mirrorAngles, parseClipName, type Clip } from "../../scripts/ml/clips";
+import {
+  ANGLE_ORDER,
+  MISSING_ANGLE,
+  WINDOW_VALUES,
+  encodeWindow,
+  sampleWindow,
+  turnedClip,
+  variantYaw,
+  YAW_RANGE_DEG,
+} from "../../scripts/ml/features";
 import { auc, compare, similarity, type ScoredRow } from "../../scripts/ml/metrics";
+import { excessNoiseDeg, trackStats } from "../../scripts/ml/noise";
+import { compareNegatives, goCriteria } from "../../scripts/ml/summary";
 import {
   CH_FOLDS,
   DANCER_FOLDS,
@@ -18,6 +38,7 @@ import {
   chSplit,
   playerTime,
   trainClips,
+  trainRows,
   windowFits,
   type Pair,
 } from "../../scripts/ml/pairs";
@@ -308,5 +329,202 @@ describe("alignment", () => {
     expect(report.clips).toBe(6);
     expect(report.offsetCheck.map((c) => c.limbs)).toEqual(["arms", "legs"]);
     expect(report.medians.otherDancerSameCh).toBeGreaterThan(0);
+  });
+});
+
+describe("training rows", () => {
+  it("use only training clips and build the negatives like the test pairs", () => {
+    for (let d = 0; d < DANCER_FOLDS; d++) {
+      for (let c = 0; c < CH_FOLDS; c++) {
+        const allowed = new Set(trainClips(CLIPS, d, c).map((t) => t.name));
+        const rows = trainRows(CLIPS, d, c);
+        expect(rows.length).toBeGreaterThan(0);
+        expect(rows.some((r) => r.freestyle)).toBe(true);
+        for (const r of rows) {
+          const windows = [r.ref, r.pos, r.otherCh, r.shift, ...(r.freestyle ? [r.freestyle] : [])];
+          for (const w of windows) {
+            expect(allowed.has(w.clip)).toBe(true);
+            // Every window is laid on the reference's tempo.
+            expect(w.bpm).toBe(BY_NAME.get(r.ref.clip)!.bpm);
+          }
+          const ref = BY_NAME.get(r.ref.clip)!;
+          const pos = BY_NAME.get(r.pos.clip)!;
+          const other = BY_NAME.get(r.otherCh.clip)!;
+          expect(pos.dancer).not.toBe(ref.dancer);
+          expect(pos.ch).toBe(ref.ch);
+          expect(r.cls).toBe(`${ref.genre}-${ref.ch}`);
+          expect(r.pos.beat).toBe(r.ref.beat);
+          expect(other.dancer).toBe(pos.dancer);
+          expect(other.ch).not.toBe(pos.ch);
+          expect(r.shift.clip).toBe(pos.name);
+          expect(Math.abs(r.shift.beat - r.pos.beat)).toBe(0.5);
+          if (r.freestyle) {
+            const free = BY_NAME.get(r.freestyle.clip)!;
+            expect([free.situation, free.dancer]).toEqual(["FM", pos.dancer]);
+          }
+        }
+      }
+    }
+  });
+});
+
+describe("features", () => {
+  it("sample training windows like the pairs the baselines see", () => {
+    const ref = clip("07", "01", 100);
+    const player = clip("08", "01", 130);
+    const half = beatMs(ref) / 2;
+    for (const [shift, offsetMs] of [
+      [0, 0],
+      [0.5, half],
+      [-0.5, -half],
+    ] as const) {
+      const pair = pairOf(ref, player, { beat: 5, offsetMs });
+      const w = windowAngles(ref, player, pair);
+      const mine = sampleWindow(player, { clip: player.name, beat: 5 + shift, bpm: 100 }, 0);
+      mine.forEach((a, i) => {
+        for (const [k, v] of Object.entries(w.player[i]!))
+          expect(a[k as keyof Angles]).toBeCloseTo(v as number, 6);
+        expect(Object.keys(a)).toEqual(Object.keys(w.player[i]!));
+      });
+      expect(sampleWindow(ref, { clip: ref.name, beat: 5, bpm: 100 }, 0)).toEqual(w.target);
+    }
+  });
+
+  it("jitter augmented windows reproducibly", () => {
+    const c = clip("07", "01");
+    const w = { clip: c.name, beat: 5, bpm: 100 };
+    expect(sampleWindow(c, w, 1)).toEqual(sampleWindow(c, w, 1));
+    expect(sampleWindow(c, w, 1)).not.toEqual(sampleWindow(c, w, 0));
+  });
+
+  it("encode centidegrees and mark missing angles", () => {
+    const out = new Int16Array(WINDOW_VALUES);
+    const c = clip("07", "01");
+    encodeWindow(sampleWindow(c, { clip: c.name, beat: 5, bpm: 100 }, 0), out, 0);
+    const k = ANGLE_ORDER.indexOf("leftShoulder");
+    expect(out[k]).toBe(Math.round(anglesAt(c, 5 * 600 - WINDOW_PAST_MS).leftShoulder! * 100));
+    expect(out[ANGLE_ORDER.indexOf("torsoLean")]).toBe(MISSING_ANGLE);
+    expect(() => encodeWindow([], out, 0)).toThrow();
+  });
+
+  /** A mocap track of a standing figure that raises and lowers its arms. */
+  function track() {
+    const joints = Array.from({ length: 120 }, (_, f) => {
+      const a = ((40 + 30 * Math.sin(f / 10)) * Math.PI) / 180;
+      const arm = (side: 1 | -1, n: number): [number, number, number] => [
+        side * (18 + Math.sin(a) * 28 * n),
+        145 - Math.cos(a) * 28 * n,
+        n * 9,
+      ];
+      const p = (x: number, y: number, z = 0): [number, number, number] => [x, y, z];
+      return [
+        p(0, 165, 8),
+        p(3, 168, 6),
+        p(-3, 168, 6),
+        p(7, 166),
+        p(-7, 166),
+        p(18, 145),
+        p(-18, 145),
+        arm(1, 1),
+        arm(-1, 1),
+        arm(1, 2),
+        arm(-1, 2),
+        p(10, 90),
+        p(-10, 90),
+        p(14, 48, 12),
+        p(-10, 48, 2),
+        p(14, 8),
+        p(-10, 8),
+      ];
+    });
+    return aistPoseTrack(
+      { fps: 60, joints },
+      { name: "gHO_sBM_cAll_d19_mHO0_ch01", bpm: 110 },
+      { now: 1 },
+    ).file;
+  }
+
+  const meanDifference = (a: Clip, b: Clip) => {
+    let sum = 0;
+    let n = 0;
+    a.frames.forEach((f, i) => {
+      for (const [k, v] of Object.entries(f.angles)) {
+        sum += Math.abs(angleDiff(b.frames[i]!.angles[k as keyof Angles]!, v as number));
+        n++;
+      }
+    });
+    return sum / n;
+  };
+
+  it("turn the camera in the convention of the stored landmarks", () => {
+    const file = track();
+    const clean = turnedClip(file, 0);
+    // Goes through the world points; a mirrored or swapped convention would show here.
+    expect(meanDifference(clean, turnedClip(file, 0.01))).toBeLessThan(0.5);
+    const turned = meanDifference(clean, turnedClip(file, 30));
+    expect(turned).toBeGreaterThan(1);
+    expect(turned).toBeLessThan(45);
+  });
+
+  it("draw a camera yaw within the range, none for the clean variant", () => {
+    expect(variantYaw("a", 0)).toBe(0);
+    for (const v of [1, 2, 3]) {
+      expect(Math.abs(variantYaw("a", v))).toBeLessThanOrEqual(YAW_RANGE_DEG);
+      expect(variantYaw("a", v)).toBe(variantYaw("a", v));
+      expect(variantYaw("a", v)).not.toBe(variantYaw("b", v));
+    }
+  });
+});
+
+describe("noise statistics", () => {
+  it("measure jitter and missing angles", () => {
+    const random = seededRandom(3);
+    const frames = Array.from({ length: 4000 }, (_, i) => ({
+      timeMs: i * 50,
+      landmarks: [],
+      angles: (i % 10 === 0
+        ? {}
+        : { leftElbow: random() * 2, ...(i % 2 ? { leftKnee: 1 } : {}) }) as Angles,
+    }));
+    const s = trackStats([{ frames }]);
+    expect(s.empty).toBeCloseTo(0.1);
+    expect(s.joints["leftKnee"]!.missing).toBeCloseTo(4 / 9);
+    expect(s.joints["leftElbow"]!.secondDiff).toBeGreaterThan(0.5);
+    expect(excessNoiseDeg(1, 2)).toBe(0);
+    expect(excessNoiseDeg(1.652, 0)).toBeCloseTo(1, 2);
+  });
+});
+
+describe("go criteria", () => {
+  const pairs = ["a", "b", "c"].flatMap((cls) =>
+    [0, 1, 2].flatMap((dancerFold) =>
+      (["pos", "otherCh", "shift"] as const).flatMap((type) =>
+        Array.from({ length: 20 }, () => pairOf(CLIPS[0]!, CLIPS[0]!, { cls, dancerFold, type })),
+      ),
+    ),
+  );
+  const random = seededRandom(9);
+  const noise = pairs.map(() => random());
+  /** Positives score `gain` above the negatives, plus noise. */
+  const method = (gain: number) => pairs.map((p, i) => (p.type === "pos" ? gain : 0) + noise[i]!);
+  const criteria = (model: number) =>
+    goCriteria(
+      compareNegatives(
+        pairs,
+        { B0: method(0.1), B1: method(0.3), M: method(model) },
+        [
+          ["M", "B0"],
+          ["M", "B1"],
+        ],
+        100,
+      ),
+      "M",
+      ["B0", "B1"],
+    ).map((c) => c.passed);
+
+  it("pass a clearly better model and fail a barely better one", () => {
+    expect(criteria(0.8)).toEqual([true, true, true]);
+    expect(criteria(0.31)).toEqual([false, true, true]);
+    expect(criteria(0)).toEqual([false, false, false]);
   });
 });
