@@ -3,18 +3,20 @@ import { Link } from "@tanstack/react-router";
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "framer-motion";
 import { Home, RotateCcw, Trophy } from "lucide-react";
 
+import { Glint, HeartGem, StarGem } from "@/components/Gems";
+import { LevelBars } from "@/components/PlayerDisplay";
 import { Button } from "@/components/ui/button";
 import { ChromeStar } from "@/components/Y2KIcons";
 import { localeOf, useT, type MessageKey } from "@/lib/i18n";
 import { rankTitle } from "@/lib/scoring";
 import type { GameResult, Rating } from "@/lib/types";
-import { CONFETTI, GOLD, RATING_COLORS, RESULT, SCRIM, SPRING } from "@/theme";
+import { CONFETTI, GOLD, PLAYER_MOTION, RATING_COLORS, RESULT, SCRIM, SPRING } from "@/theme";
 
 const RATINGS: Rating[] = ["PERFECT", "SUPER", "GOOD", "OK", "X"];
 /** Spoken names where the short label would be unclear. */
 const SPOKEN: Partial<Record<Rating, MessageKey>> = { X: "shell.result.missed" };
 const BTN =
-  "btn-pill h-14 gap-2 rounded-full px-8 text-lg focus-visible:ring-4 focus-visible:ring-gold landscape:h-12 landscape:px-6 [&_svg]:size-5";
+  "pixel-key h-12 gap-2 rounded-xl px-5 text-lg font-bold focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-5";
 
 const fmt = (n: number) => Math.round(n).toLocaleString(localeOf());
 
@@ -34,56 +36,86 @@ export function ResultScreen({ result: r }: { result: GameResult }) {
   return (
     <main className="safe-pad flex min-h-0 flex-1 flex-col items-center justify-center">
       {party && <Confetti />}
-      <div className="glass flex max-h-full w-full max-w-md flex-col items-center gap-4 overflow-y-auto rounded-3xl px-6 py-5 text-center text-white landscape:grid landscape:max-w-3xl landscape:grid-cols-2 landscape:items-center landscape:gap-x-8 landscape:gap-y-3">
-        <section className="flex flex-col items-center gap-3" aria-label={t("shell.result.score")}>
-          <h1
-            ref={headingRef}
-            tabIndex={-1}
-            className="font-title text-4xl outline-none landscape:text-3xl"
-          >
-            {rankTitle(r.stars, r.mega)}
-          </h1>
-          <p className="font-title chrome-text chrome-glow pb-[0.1em] text-7xl leading-none tabular-nums landscape:text-6xl">
-            <span className="sr-only" data-testid="result-score">
-              {t("shell.result.points", { score: fmt(r.score) })}
-            </span>
-            <ScoreCounter score={r.score} reduce={reduce} />
+      {/* The player again, now showing the result. */}
+      <div className="plastic-shell flex min-h-0 w-full max-w-[30rem] flex-1 flex-col justify-evenly gap-3 overflow-y-auto rounded-[clamp(2.5rem,17vw,4.5rem)] px-5 py-6 text-center landscape:grid landscape:max-h-[40rem] landscape:max-w-[64rem] landscape:grid-cols-2 landscape:content-center landscape:items-center landscape:gap-x-5 landscape:rounded-[2.5rem] landscape:py-4">
+        <section
+          className="flex flex-col items-center gap-3 landscape:gap-2"
+          aria-label={t("shell.result.score")}
+        >
+          <p className="font-title jelly-ink line-clamp-2 text-2xl leading-tight break-words [text-shadow:0_2px_0_white] landscape:line-clamp-1 landscape:text-xl">
+            {r.songTitle ?? "DanceBeat"}
           </p>
-          <div role="img" aria-label={starsLabel} className="flex items-center gap-1">
-            {[0, 1, 2, 3, 4].map((i) => (
-              <PopStar key={i} index={i} on={i < r.stars} reduce={reduce} />
-            ))}
-            <PopStar index={5} on={r.mega} reduce={reduce} mega />
+          <div className="relative w-full">
+            <div className="chrome-trim rounded-[1.4rem] p-2">
+              <div className="lcd flex flex-col items-center gap-2 rounded-2xl px-3 py-3 landscape:gap-1 landscape:py-2">
+                <div aria-hidden className="flex w-full items-center justify-between text-xs">
+                  <LevelBars />
+                  <span className="lcd-blink">♥</span>
+                  <span className="tracking-[-0.1em]">▮▮▮▯</span>
+                </div>
+                <h1
+                  ref={headingRef}
+                  tabIndex={-1}
+                  className="flex items-center justify-center gap-2 text-2xl leading-tight font-bold outline-none"
+                >
+                  <span aria-hidden className="lcd-note">
+                    ♫
+                  </span>
+                  <span className="lcd-type">{rankTitle(r.stars, r.mega)}</span>
+                  <span
+                    aria-hidden
+                    className="lcd-note"
+                    style={{ animationDelay: `-${PLAYER_MOTION.noteDelay}s` }}
+                  >
+                    ♫
+                  </span>
+                </h1>
+                <p className="w-full text-6xl leading-none font-bold tabular-nums landscape:text-5xl">
+                  <span className="sr-only" data-testid="result-score">
+                    {t("shell.result.points", { score: fmt(r.score) })}
+                  </span>
+                  <ScoreCounter score={r.score} reduce={reduce} />
+                </p>
+                <div role="img" aria-label={starsLabel} className="flex items-center gap-1">
+                  {[0, 1, 2, 3, 4].map((i) => (
+                    <PopStar key={i} index={i} on={i < r.stars} reduce={reduce} />
+                  ))}
+                  <PopStar index={5} on={r.mega} reduce={reduce} mega />
+                </div>
+                {r.newHighscore && (
+                  <motion.p
+                    data-testid="new-highscore"
+                    className="flex items-center gap-2 rounded-lg px-3 py-0.5 text-lg font-bold uppercase"
+                    style={{ background: GOLD, color: SCRIM.ink }}
+                    initial={reduce ? false : { scale: 0, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ ...SPRING, delay: reduce ? 0 : RESULT.countUpSeconds }}
+                  >
+                    <Trophy aria-hidden className="size-5" />
+                    {t("shell.result.newHighscore")}
+                  </motion.p>
+                )}
+              </div>
+            </div>
+            <HeartGem className="absolute -right-4 -bottom-4 w-14 rotate-12 drop-shadow-md" />
+            <StarGem className="absolute -top-5 -left-4 w-11 -rotate-12 drop-shadow-md" />
+            <Glint className="absolute -top-5 right-4 w-8" />
+            <Glint className="absolute -bottom-4 left-6 w-6" delay={PLAYER_MOTION.glintStep} />
           </div>
-          {r.newHighscore && (
-            <motion.p
-              data-testid="new-highscore"
-              className="flex items-center gap-2 rounded-full px-4 py-1 text-lg font-bold"
-              style={{ background: GOLD, color: SCRIM.ink }}
-              initial={reduce ? false : { scale: 0, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ ...SPRING, delay: reduce ? 0 : RESULT.countUpSeconds }}
-            >
-              <Trophy aria-hidden className="size-5" />
-              {t("shell.result.newHighscore")}
-            </motion.p>
-          )}
         </section>
         <section
-          className="flex flex-col items-center gap-4"
+          className="flex flex-col items-center gap-4 landscape:gap-3"
           aria-label={t("shell.result.details")}
         >
-          <dl className="grid w-full grid-cols-5 gap-2 text-base">
+          <dl className="grid w-full grid-cols-5 gap-1.5 rounded-2xl bg-(--jelly-ink-base) p-3 text-base text-white shadow-[0_0_0_3px_white]">
             {RATINGS.map((k) => {
               const spoken = SPOKEN[k];
               return (
                 <div key={k} className="flex min-w-0 flex-col">
-                  <dt className="flex flex-col items-center gap-1 text-xs font-bold">
-                    <span
-                      aria-hidden
-                      className="h-1.5 w-full max-w-10 rounded-full"
-                      style={{ background: RATING_COLORS[k] }}
-                    />
+                  <dt
+                    className="flex flex-col items-center gap-1 text-[0.7rem] font-bold"
+                    style={{ color: RATING_COLORS[k] }}
+                  >
                     {spoken ? (
                       <>
                         <span aria-hidden>{k}</span>
@@ -93,23 +125,22 @@ export function ResultScreen({ result: r }: { result: GameResult }) {
                       k
                     )}
                   </dt>
-                  <dd className="text-xl font-bold tabular-nums">{r.counts[k]}</dd>
+                  <dd className="font-pixel text-2xl font-bold tabular-nums">{r.counts[k]}</dd>
                 </div>
               );
             })}
           </dl>
-          <p className="text-lg">
-            {t("shell.result.maxCombo")}{" "}
-            <span className="font-bold tabular-nums">{r.maxCombo}</span>
+          <p className="jelly-ink text-lg font-bold">
+            {t("shell.result.maxCombo")} <span className="tabular-nums">{r.maxCombo}</span>
           </p>
-          <div className="flex flex-wrap justify-center gap-3">
-            <Button asChild size="lg" className={BTN}>
+          <div className="flex flex-wrap justify-center gap-4 pb-2">
+            <Button asChild size="lg" variant="ghost" className={BTN}>
               <Link to="/setup/$songId" params={{ songId: r.songId }}>
                 <RotateCcw aria-hidden />
                 {t("shell.result.again")}
               </Link>
             </Button>
-            <Button asChild size="lg" variant="secondary" className={BTN}>
+            <Button asChild size="lg" variant="ghost" className={BTN}>
               <Link to="/">
                 <Home aria-hidden />
                 {t("shell.result.other")}

@@ -9,10 +9,48 @@ export const SONG_PALETTES = [
 ] as const;
 
 /**
- * Night: the dark app background behind the song glow (`--night`, `--background` in src/styles.css).
- * Used for the web manifest and the theme-color meta; keep public/manifest.webmanifest and index.html in sync.
+ * The light page behind the player (`--background` in src/styles.css). Used for the web manifest
+ * and the theme-color meta; keep public/manifest.webmanifest and index.html in sync.
  */
-export const APP_BACKGROUND = "#14061F";
+export const APP_BACKGROUND = "#E4E9F1";
+
+/** Night: behind the camera picture in the game and on the label band of the song discs. */
+export const NIGHT = "#14061F";
+
+/**
+ * Clear candy plastic (menu, panels, dialogs). Text sits on white labels, on the LCD or on candy
+ * buttons, never directly on saturated song-colored plastic (contrast.test.ts).
+ */
+export const PLASTIC = {
+  pageTop: "#F6F8FB",
+  pageBottom: "#C9D1DE",
+  /** Text and focus rings on light surfaces. */
+  ink: "#10131C",
+  /** Secondary text on light surfaces. */
+  muted: "#3F4658",
+  label: "#FFFFFF",
+  /** Opacity of the white panel plastic over the page. */
+  panel: 0.88,
+  /** Warning icons and gold marks on light surfaces. */
+  amber: "#8A5200",
+} as const;
+
+/**
+ * Jelly plastic in the song color: shares of that color mixed into white (display, candy buttons)
+ * or into `inkBase` (text on display and buttons). Same maths in CSS (`color-mix in srgb`) and in
+ * contrast.test.ts.
+ */
+export const JELLY = {
+  page: 0.22,
+  body: 0.55,
+  lcd: 0.24,
+  candy: 0.45,
+  ink: 0.34,
+  inkBase: "#14000C",
+} as const;
+
+/** One turn of the selected song disc (s) per motion level; 0 = stands still. */
+export const DISC_SPIN_SECONDS = { full: 3, calm: 16, off: 0 } as const;
 
 export const GOLD = "#FFC93C";
 export const GOLD_DEEP = "#E89B00";
@@ -21,6 +59,8 @@ export const GOLD_LIGHT = "#FFF6CF";
 
 export const FONTS = {
   display: "'Bricolage Grotesque Variable', system-ui, sans-serif",
+  /** Pixel type for the player display and the game HUD only; long texts stay in `display`. */
+  pixel: "'Pixelify Sans Variable', ui-monospace, monospace",
 };
 
 /** Slightly pink white for text on night and glass. */
@@ -59,8 +99,10 @@ export const DEFAULT_SONG_THEME = {
   bpm: 110,
 } as const;
 
-/** Scale of the selected / unselected song tile in the library. */
-export const TILE_SCALE = { selected: 1.04, idle: 0.92 } as const;
+export const TILE_SCALE = { selected: 1.08, idle: 0.92 } as const;
+
+/** The old disc leaves the window towards the upper right while the new one slides in. */
+export const DISC_EJECT = { duration: 0.4, ease: [0.3, 0.7, 0.2, 1] } as const;
 
 /** Duration (ms) of the smooth background color change when another song is selected. */
 export const THEME_FADE_MS = 900;
@@ -110,9 +152,45 @@ export const MIN_CONTRAST = { text: 4.5, large: 3 } as const;
 
 export const FLAME = "#FF8A00";
 
-/** Glowing difficulty flame: tip, body and base of its gradient, plus the white-hot core. */
-/** Rainbow sheen over the song discs (conic gradient, screen-blended), like light on a real CD. */
-export const DISC_SHEEN = ["#FF9AE8", "#9AF3FF", "#FFF59A", "#C9A6FF", "#FF9AE8"] as const;
+/** Polished metal around display, disc window, wheel and knobs. */
+export const TRIM = {
+  light: "#FFFFFF",
+  shade: "#C3C8D4",
+  glint: "#F6F8FC",
+  dark: "#8E95A8",
+  edge: "#E8EBF2",
+  bezel: "#D9DDE7",
+} as const;
+
+/** Timing (s) of the moving lettering on the player display and of the twinkling rhinestones. */
+export const PLAYER_MOTION = {
+  note: 0.9,
+  noteDelay: 0.45,
+  level: 1,
+  /** Start offsets of the level bars, so they never move in step. */
+  levelDelays: [0, 0.35, 0.15, 0.55, 0.25],
+  ticker: 14,
+  type: 0.7,
+  blink: 1.1,
+  twinkle: 3.2,
+  /** Offset between neighboring glints. */
+  glintStep: 1.1,
+} as const;
+
+/** Holographic disc surface, once around the disc. */
+export const DISC_HOLO = [
+  "#FF9AE8",
+  "#FFFFFF",
+  "#9AF3FF",
+  "#FFF59A",
+  "#FFFFFF",
+  "#C9A6FF",
+  "#FFFFFF",
+  "#FF9AE8",
+] as const;
+
+/** Gold setting of the rhinestones on the player. */
+export const GEM = { setting: "#F3D38A", glint: "#E7C47A" } as const;
 
 export const FLAME_GRADIENT = {
   tip: "#FFE66B",
@@ -120,7 +198,8 @@ export const FLAME_GRADIENT = {
   base: "#FF2E93",
   core: "#FFF8E6",
 } as const;
-export const ICON_OFF = "rgb(255 255 255 / 45%)";
+/** Unlit stars and flames (always on light plastic or the LCD). */
+export const ICON_OFF = "rgb(16 19 28 / 55%)";
 
 /** Colors for the setup camera overlay (drawn on canvas, so no CSS variables). */
 export const OVERLAY_COLORS = {

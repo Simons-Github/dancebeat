@@ -32,9 +32,9 @@ import type { SourceSpec } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { getSettings, useSettings } from "@/lib/settings";
 
-const PANEL = "glass flex flex-col gap-4 rounded-3xl p-5 text-white";
+const PANEL = "panel flex flex-col gap-4 rounded-3xl p-5 text-foreground";
 const BTN =
-  "btn-pill h-14 gap-2 rounded-full px-8 text-lg focus-visible:ring-4 focus-visible:ring-gold [&_svg]:size-5";
+  "btn-pill h-14 gap-2 rounded-full px-8 text-lg focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-5";
 
 const MOTION_REFUSED: Record<Exclude<MotionPermission, "granted">, MessageKey> = {
   denied: "settings.setup.motionDenied",
@@ -215,7 +215,7 @@ export function SetupScreen({
   };
   const withoutCamera = (
     <div className="flex flex-col gap-2">
-      <p className="text-base text-white/90">{t("settings.setup.motionIntro")}</p>
+      <p className="text-base text-muted-foreground">{t("settings.setup.motionIntro")}</p>
       <Button
         size="lg"
         variant="secondary"
@@ -256,14 +256,26 @@ export function SetupScreen({
     >
       {!started ? (
         <div className={cn(PANEL, "my-auto w-full max-w-xl shrink-0 landscape:gap-3")}>
-          <h1 className="font-title text-3xl landscape:text-2xl">{t("settings.setup.title")}</h1>
-          <p className="text-base text-white/90">
+          <h1 className="lcd rounded-2xl px-4 py-2 text-2xl font-bold landscape:text-xl">
+            {t("settings.setup.title")}
+          </h1>
+          <p className="text-base text-muted-foreground">
             {t("settings.setup.intro", { title: songTitle })}
           </p>
-          <ol className="list-decimal space-y-1 pl-5 text-base">
-            <li>{t("settings.setup.step1")}</li>
-            <li>{t("settings.setup.step2")}</li>
-            <li>{t("settings.setup.step3")}</li>
+          <ol className="flex flex-col gap-2 text-base">
+            {(
+              ["settings.setup.step1", "settings.setup.step2", "settings.setup.step3"] as const
+            ).map((key, i) => (
+              <li key={key} className="panel flex items-center gap-3 rounded-2xl px-3 py-2">
+                <span
+                  aria-hidden
+                  className="candy grid size-8 shrink-0 place-items-center rounded-full font-bold"
+                >
+                  {i + 1}
+                </span>
+                {t(key)}
+              </li>
+            ))}
           </ol>
           <PrivacyNote source={songSource} />
           <div className="flex flex-wrap gap-3">
@@ -278,13 +290,13 @@ export function SetupScreen({
               </Link>
             </Button>
           </div>
-          <div className="border-t border-white/20 pt-4 landscape:pt-3">{withoutCamera}</div>
+          <div className="border-t border-border pt-4 landscape:pt-3">{withoutCamera}</div>
         </div>
       ) : (
         <>
           <div className="relative grid min-h-0 min-w-0 flex-1 place-items-center [container-type:size] portrait:min-h-[35dvh]">
             <div
-              className="relative overflow-hidden rounded-3xl border border-white/20 bg-black shadow-pop"
+              className="relative overflow-hidden rounded-3xl border border-border bg-black shadow-pop"
               style={{ aspectRatio: aspect, width: `min(100cqw, calc(100cqh * ${aspect}))` }}
             >
               <div className={cn("absolute inset-0", mirror && "-scale-x-100")}>
@@ -300,11 +312,11 @@ export function SetupScreen({
               {status === "loading" && (
                 <div
                   role="status"
-                  className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/60 p-4 text-center text-white"
+                  className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/70 p-4 text-center text-white"
                 >
                   <Loader2 aria-hidden className="size-8 motion-safe:animate-spin" />
                   <p className="text-base font-medium">{t("settings.setup.loading")}</p>
-                  <p className="text-sm text-white/90">{t("settings.setup.loadingSlow")}</p>
+                  <p className="text-sm text-white">{t("settings.setup.loadingSlow")}</p>
                 </div>
               )}
             </div>
@@ -341,11 +353,11 @@ export function SetupScreen({
 
             {cameras.length > 1 && (
               <div className="flex flex-col gap-1">
-                <label htmlFor="camera-select" className="text-sm text-white/90">
+                <label htmlFor="camera-select" className="text-sm text-muted-foreground">
                   {t("settings.setup.cameraLabel")}
                 </label>
                 <Select value={activeDeviceId} onValueChange={pickCamera}>
-                  <SelectTrigger id="camera-select" className="h-12 bg-white/10 text-base">
+                  <SelectTrigger id="camera-select" className="h-12 bg-ink/10 text-base">
                     <SelectValue placeholder={t("settings.setup.cameraPlaceholder")} />
                   </SelectTrigger>
                   <SelectContent>
@@ -379,7 +391,7 @@ export function SetupScreen({
                 aria-pressed={showDiag}
                 aria-label={t("settings.setup.diagToggle")}
                 onClick={() => setShowDiag((v) => !v)}
-                className="size-12 rounded-full text-white hover:bg-white/15 focus-visible:ring-4 focus-visible:ring-gold [&_svg]:size-6"
+                className="size-12 rounded-full text-foreground hover:bg-ink/10 focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-6"
               >
                 <Gauge aria-hidden />
               </Button>

@@ -217,6 +217,7 @@ export function GameScreen({
         if (!mountedRef.current) return;
         setLastResult({
           songId: song.id,
+          songTitle: song.title,
           score: snap.score,
           stars: snap.stars,
           mega: snap.mega,
@@ -511,7 +512,7 @@ export function GameScreen({
   const snap = scoring.snapshot;
   return (
     <main
-      className="fixed inset-0 z-50 select-none overflow-hidden bg-ink text-white"
+      className="fixed inset-0 z-50 select-none overflow-hidden bg-night text-white"
       style={style}
       aria-label={t("shell.game.aria", { title: song.title })}
     >
@@ -554,7 +555,8 @@ export function GameScreen({
       {/* No z-index here: it would make a stacking context, and the YouTube host could not rise
           above the blocked layer (z-30). Tree order already puts this above the tints. */}
       <div className="safe-pad relative flex h-full flex-col gap-3">
-        <div className="flex items-start gap-2">
+        {/* Top of the player: jelly bar with the display and the pause key. */}
+        <div className="plastic-shell flex items-center gap-3 rounded-[1.75rem] p-3">
           <Hud
             score={snap?.score ?? 0}
             combo={snap?.combo ?? 0}
@@ -564,11 +566,11 @@ export function GameScreen({
           />
           <Button
             size="icon"
-            variant="secondary"
+            variant="ghost"
             aria-label={t("shell.game.pause")}
             disabled={phase !== "playing" && phase !== "countdown"}
             onClick={() => controllerRef.current?.pause("user")}
-            className="bg-(--hud-scrim) size-12 shrink-0 rounded-full border border-white/15 text-white shadow-pop focus-visible:ring-4 focus-visible:ring-gold [&_svg]:size-6"
+            className="pixel-key size-12 shrink-0 rounded-xl focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-6"
           >
             <Pause aria-hidden />
           </Button>
@@ -623,7 +625,7 @@ export function GameScreen({
                 // in the iframe starts YouTube (on iOS the only way). Same node, so the player stays.
                 // Otherwise bottom right, so the coach keeps the bottom left corner.
                 phase === "blocked"
-                  ? "pointer-events-auto fixed inset-0 z-40 m-auto size-[max(200px,min(80vw,48dvh))] ring-4 ring-gold landscape:size-[max(200px,min(45vw,60dvh))]"
+                  ? "pointer-events-auto fixed inset-0 z-40 m-auto size-[max(200px,min(80vw,48dvh))] ring-4 ring-focus landscape:size-[max(200px,min(45vw,60dvh))]"
                   : "pointer-events-none absolute bottom-0 right-0 z-20 size-[max(200px,min(38vw,28dvh))] landscape:size-[max(200px,min(26vw,42dvh))]",
               )}
             />

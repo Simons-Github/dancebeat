@@ -1,4 +1,5 @@
 @import "@fontsource-variable/bricolage-grotesque/wdth.css";
+@import "@fontsource-variable/pixelify-sans/wght.css";
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
@@ -8,6 +9,7 @@
 @theme inline {
   --font-display: "Bricolage Grotesque Variable", system-ui, sans-serif;
   --font-sans: "Bricolage Grotesque Variable", system-ui, sans-serif;
+  --font-pixel: "Pixelify Sans Variable", ui-monospace, monospace;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -40,6 +42,8 @@
   --color-paper: var(--paper);
   --color-night: var(--night);
   --color-glass: var(--glass);
+  --color-focus: var(--focus);
+  --color-amber-ink: var(--amber);
 }
 
 :root {
@@ -48,37 +52,45 @@
   --song-2: #00e5ff;
   --gold: oklch(0.86 0.17 85);
   /* Defaults for dialogs (rendered outside AppShell); AppShell sets them from src/theme.ts. */
-  --ink: #1e0b36;
+  --ink: #10131c;
   --paper: #fff2fa;
   --night: #14061f;
-  --glass-bg: rgb(20 6 31 / 0.72);
+  --page-top: #f6f8fb;
+  --page-bottom: #c9d1de;
+  --panel-bg: rgb(255 255 255 / 0.88);
+  --amber: #8a5200;
+  --jelly-page: 22%;
+  --jelly-lcd: 24%;
+  --jelly-candy: 45%;
+  --jelly-ink: 34%;
+  --jelly-ink-base: #14000c;
+  --focus: #10131c;
+  --disc-spin: 16s;
   --chrome-light: #ffffff;
   --chrome-mid: #e6dcef;
   --chrome-dark: #857799;
   --chrome-tint: 28%;
-  --glow-song: 45%;
-  --glow-secondary: 22%;
   --glass: oklch(1 0 0 / 18%);
-  --background: var(--night);
-  --foreground: oklch(0.99 0 0);
-  --card: oklch(1 0 0 / 14%);
-  --card-foreground: oklch(0.99 0 0);
-  --popover: oklch(0.2 0.07 315);
-  --popover-foreground: oklch(0.99 0 0);
-  --primary: var(--paper);
-  --primary-foreground: var(--night);
-  --secondary: oklch(1 0 0 / 12%);
-  --secondary-foreground: var(--paper);
-  --muted: oklch(1 0 0 / 12%);
-  --muted-foreground: oklch(0.92 0.03 320);
-  --accent: oklch(1 0 0 / 22%);
-  --accent-foreground: oklch(0.99 0 0);
-  --destructive: oklch(0.63 0.24 25);
+  --background: #e4e9f1;
+  --foreground: #10131c;
+  --card: #ffffff;
+  --card-foreground: #10131c;
+  --popover: #f3f5f9;
+  --popover-foreground: #10131c;
+  --primary: #10131c;
+  --primary-foreground: #ffffff;
+  --secondary: #ffffff;
+  --secondary-foreground: #10131c;
+  --muted: rgb(16 19 28 / 8%);
+  --muted-foreground: #3f4658;
+  --accent: rgb(16 19 28 / 10%);
+  --accent-foreground: #10131c;
+  --destructive: oklch(0.52 0.22 25);
   --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(1 0 0 / 25%);
-  --input: oklch(1 0 0 / 30%);
-  --ring: oklch(1 0 0 / 70%);
-  --shadow-pop: 0 0.5rem 1.5rem -0.5rem rgb(0 0 0 / 0.6);
+  --border: rgb(16 19 28 / 20%);
+  --input: rgb(16 19 28 / 40%);
+  --ring: #10131c;
+  --shadow-pop: 0 0.5rem 1.5rem -0.5rem rgb(0 0 0 / 0.45);
 }
 
 @layer base {
@@ -134,31 +146,84 @@
   filter: drop-shadow(0 0.04em 0 var(--night))
     drop-shadow(0 0 0.35em color-mix(in srgb, var(--song) 55%, transparent));
 }
-/* Chrome surface for primary buttons and the active tab. */
-@utility chrome-fill {
+/* Candy jelly for primary buttons and the active tab, in the song color. */
+@utility candy {
   background-image: linear-gradient(
     180deg,
-    var(--chrome-light) 0%,
-    var(--chrome-mid) 44%,
-    color-mix(in srgb, var(--chrome-dark) 55%, var(--chrome-mid)) 52%,
-    color-mix(in srgb, var(--song) var(--chrome-tint), var(--chrome-mid)) 80%,
-    var(--chrome-light) 100%
+    white 0%,
+    color-mix(in srgb, var(--song) var(--jelly-candy), white) 45%,
+    color-mix(in srgb, var(--song) var(--jelly-candy), white) 100%
   );
-  color: var(--night);
+  color: color-mix(in srgb, var(--song) var(--jelly-ink), var(--jelly-ink-base));
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.9),
-    inset 0 -0.2rem 0.5rem rgb(40 0 50 / 0.18),
-    0 0 1.5rem -0.3rem var(--song);
+    inset 0 2px 1px rgb(255 255 255 / 0.9),
+    inset 0 -0.35rem 0.6rem color-mix(in srgb, var(--song) 55%, transparent),
+    0 0 0 2px white,
+    0 0.35rem 0.7rem -0.2rem color-mix(in srgb, var(--song) 55%, rgb(0 0 0 / 0.55));
 }
-/* Liquid glass: dark see-through night, bright top edge, faint rim, glow in the song color. */
-@utility glass {
-  background-color: var(--glass-bg);
-  -webkit-backdrop-filter: blur(18px) saturate(1.5);
-  backdrop-filter: blur(18px) saturate(1.5);
+/* White plastic: panels, secondary buttons, labels. */
+@utility panel {
+  background-color: var(--panel-bg);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.4),
-    inset 0 0 0 1px rgb(255 255 255 / 0.14),
-    0 0 2.5rem -1rem var(--song);
+    inset 0 2px 0 white,
+    inset 0 -0.25rem 0.5rem rgb(16 19 28 / 0.07),
+    0 0 0 1px rgb(16 19 28 / 0.16),
+    0 0.6rem 1.4rem -0.8rem color-mix(in srgb, var(--song) 55%, rgb(16 19 28));
+}
+/* Glossy jelly body in the song color. Text sits on panels, the display or candy, not on it. */
+@utility plastic-shell {
+  background-image: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--song) 22%, white),
+    color-mix(in srgb, var(--song) 52%, white) 45%,
+    color-mix(in srgb, var(--song) 38%, white)
+  );
+  box-shadow:
+    inset 0 0 0 0.2rem white,
+    inset 0 0 0 0.75rem rgb(255 255 255 / 0.35),
+    inset 0 0 0 0.85rem color-mix(in srgb, var(--song) 45%, transparent),
+    inset 0 -1.5rem 2rem color-mix(in srgb, var(--song) 50%, transparent),
+    inset 1rem 1rem 1.25rem rgb(255 255 255 / 0.65),
+    0 0.6rem 1.4rem -0.4rem color-mix(in srgb, var(--song) 55%, rgb(0 0 0 / 0.5));
+}
+/* Polished trim: bezel around display and disc window, wheel ring, knobs. */
+@utility chrome-trim {
+  background-image: linear-gradient(
+    160deg,
+    var(--trim-light),
+    var(--trim-shade) 35%,
+    var(--trim-glint) 55%,
+    var(--trim-dark) 80%,
+    var(--trim-edge)
+  );
+  box-shadow: 0 0.25rem 0.5rem rgb(40 0 25 / 0.35);
+}
+/* Backlit pixel display in the song color with fine scanlines. */
+@utility lcd {
+  background-color: color-mix(in srgb, var(--song) var(--jelly-lcd), white);
+  background-image: repeating-linear-gradient(
+    0deg,
+    transparent 0 3px,
+    rgb(255 255 255 / 0.3) 3px 4px
+  );
+  color: color-mix(in srgb, var(--song) var(--jelly-ink), var(--jelly-ink-base));
+  font-family: var(--font-pixel);
+  box-shadow:
+    inset 0 0.2rem 0.6rem color-mix(in srgb, var(--song) 55%, transparent),
+    0 0 0 2px color-mix(in srgb, var(--song) var(--jelly-ink), var(--jelly-ink-base)),
+    0 0 0 0.35rem var(--trim-bezel);
+}
+@utility jelly-ink {
+  color: color-mix(in srgb, var(--song) var(--jelly-ink), var(--jelly-ink-base));
+}
+/* Square pixel-player key with a solid bottom edge. */
+@utility pixel-key {
+  background-image: linear-gradient(180deg, white, color-mix(in srgb, var(--song) 45%, white));
+  color: color-mix(in srgb, var(--song) var(--jelly-ink), var(--jelly-ink-base));
+  box-shadow:
+    inset 0 0 0 2px white,
+    0 0 0 2px color-mix(in srgb, var(--song) var(--jelly-ink), var(--jelly-ink-base)),
+    0 0.3rem 0 2px color-mix(in srgb, var(--song) 70%, var(--jelly-ink-base));
 }
 @utility shadow-pop {
   box-shadow: var(--shadow-pop);
@@ -172,25 +237,10 @@
   padding-left: max(env(safe-area-inset-left), 1rem);
   padding-right: max(env(safe-area-inset-right), 1rem);
 }
-/* Night with fine glitter and the song glow from the top corners (strength: GLOW in theme.ts). */
-@utility bg-party {
-  background-color: var(--night);
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='1' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 5 0 0 0 -3.45'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"),
-    radial-gradient(
-      ellipse 95% 55% at 5% 0%,
-      color-mix(in srgb, var(--song) var(--glow-song), transparent),
-      transparent 75%
-    ),
-    radial-gradient(
-      ellipse 55% 40% at 100% 0%,
-      color-mix(in srgb, var(--song-2) var(--glow-secondary), transparent),
-      transparent 75%
-    );
-  background-size:
-    180px 180px,
-    auto,
-    auto;
+/* The page behind the device, tinted in the song color. */
+@utility bg-plastic {
+  background-color: color-mix(in srgb, var(--song) var(--jelly-page), white);
+  background-image: radial-gradient(120% 60% at 50% 0%, rgb(255 255 255 / 0.7), transparent 70%);
 }
 @utility btn-pill {
   border-radius: 9999px;
@@ -237,6 +287,127 @@
   animation: gold-pulse 0.6s ease-in-out infinite;
 }
 
+/* The selected song disc turns; the speed comes from the motion level (DISC_SPIN_SECONDS). */
+@keyframes disc-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+.animate-disc {
+  animation: disc-spin var(--disc-spin) linear infinite;
+}
+
+/*
+ * Player display: the lettering moves (bouncing notes, level bars, running info line, the title
+ * types in on a song change, a blinking cursor). Everything stands still with reduced motion.
+ */
+@keyframes lcd-note {
+  50% {
+    translate: 0 -0.22em;
+    rotate: 8deg;
+  }
+}
+.lcd-note {
+  display: inline-block;
+  animation: lcd-note var(--lcd-note) ease-in-out infinite;
+}
+@keyframes lcd-level {
+  0%,
+  100% {
+    scale: 1 0.3;
+  }
+  30% {
+    scale: 1 1;
+  }
+  60% {
+    scale: 1 0.55;
+  }
+  80% {
+    scale: 1 0.85;
+  }
+}
+.lcd-level {
+  transform-origin: bottom;
+  animation: lcd-level var(--lcd-level) steps(5) infinite;
+}
+@keyframes lcd-ticker {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: -50% 0;
+  }
+}
+/* Drawn from data-text twice, so the line runs without a gap and adds no text to the DOM. */
+.lcd-ticker::before {
+  content: attr(data-text) attr(data-text);
+  display: inline-block;
+  white-space: pre;
+  animation: lcd-ticker var(--lcd-ticker) linear infinite;
+}
+@keyframes lcd-type {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 -2% 0 0);
+  }
+}
+.lcd-type {
+  animation: lcd-type var(--lcd-type) steps(18) both;
+}
+@keyframes lcd-blink {
+  50% {
+    opacity: 0.15;
+  }
+}
+.lcd-blink {
+  animation: lcd-blink var(--lcd-blink) steps(1) infinite;
+}
+@keyframes gem-twinkle {
+  0%,
+  100% {
+    scale: 0.6;
+    opacity: 0.65;
+  }
+  50% {
+    scale: 1.15;
+    opacity: 1;
+  }
+}
+.gem-twinkle {
+  animation: gem-twinkle var(--gem-twinkle) ease-in-out infinite;
+}
+
+/*
+ * The player wheel: a chrome ring with previous, start, next, add and edit. In landscape it
+ * becomes a row of keys.
+ */
+.wheel {
+  display: grid;
+  grid-template:
+    ". add ." 1fr
+    "prev go next" 1.6fr
+    ". edit ." 1fr / 1fr 1.6fr 1fr;
+  place-items: center;
+  width: clamp(9.75rem, 24dvh, 13.5rem);
+  aspect-ratio: 1;
+  border-radius: 9999px;
+}
+@media (orientation: landscape) {
+  .wheel {
+    /* Previous, start and next end with the left column; add and edit sit at the far right. */
+    grid-template:
+      "prev go next . add edit" auto / 2.75rem calc(50% - 7.125rem) 2.75rem
+      1fr 2.75rem 2.75rem;
+    gap: 0.5rem;
+    width: 100%;
+    aspect-ratio: auto;
+    border-radius: 1.25rem;
+    padding: 0.4rem;
+  }
+}
+
 /* Registered so the song colors can fade smoothly when another song is selected. */
 @property --song {
   syntax: "<color>";
@@ -258,7 +429,14 @@
   .song-frame {
     transition-duration: 1ms;
   }
-  .animate-twinkle {
+  .animate-twinkle,
+  .animate-disc,
+  .lcd-note,
+  .lcd-level,
+  .lcd-ticker::before,
+  .lcd-type,
+  .lcd-blink,
+  .gem-twinkle {
     animation: none;
   }
 }

@@ -39,7 +39,7 @@ export function PrivacyNote({
   const extra = sourceSentence(source, t);
   if (!camera && !extra) return null;
   return (
-    <p className="flex items-start gap-2 text-sm text-white/90">
+    <p className="flex items-start gap-2 text-sm text-muted-foreground">
       <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0" />
       <span>
         {camera && t("settings.privacy.camera")}

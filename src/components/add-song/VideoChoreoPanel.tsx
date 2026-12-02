@@ -53,7 +53,7 @@ import {
 
 import { VideoImportDiagnostics } from "./VideoImportDiagnostics";
 
-const BTN = "h-11 rounded-full px-4 text-base focus-visible:ring-4 focus-visible:ring-gold";
+const BTN = "h-11 rounded-full px-4 text-base focus-visible:ring-4 focus-visible:ring-focus";
 const INPUT = "h-11 rounded-xl text-base md:text-base";
 const HINT = "text-sm text-muted-foreground";
 const FIELD_ERROR = "text-sm font-medium text-destructive";

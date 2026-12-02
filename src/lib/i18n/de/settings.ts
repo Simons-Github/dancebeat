@@ -52,6 +52,7 @@ export const deSettings = {
   "settings.licenses.loading": "Wird geladen …",
   "settings.licenses.apache": "Apache License 2.0 (MediaPipe, Pose-Modelle)",
   "settings.licenses.font": "SIL Open Font License 1.1 (Bricolage Grotesque)",
+  "settings.licenses.pixelFont": "SIL Open Font License 1.1 (Pixelify Sans)",
   "settings.licenses.bundled": "Mitgelieferte npm-Pakete",
   "settings.licenses.bundledNone": "Die Paketliste entsteht erst beim Produktions-Build.",
 

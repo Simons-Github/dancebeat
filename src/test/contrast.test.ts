@@ -3,59 +3,64 @@ import { describe, expect, it } from "vitest";
 import { contrast, hexToRgb, over, type Rgb } from "@/lib/contrast";
 import {
   APP_BACKGROUND,
-  BG_SHAPES,
-  CHROME,
   GAME,
-  GLOW,
+  JELLY,
   MIN_CONTRAST,
+  NIGHT as NIGHT_HEX,
+  PLASTIC,
   PAPER,
   SCRIM,
   SONG_PALETTES,
-  TEXT_SECONDARY_ALPHA,
 } from "@/theme";
 
 const WHITE: Rgb = [255, 255, 255];
 const INK = hexToRgb(SCRIM.ink);
-const NIGHT = hexToRgb(APP_BACKGROUND);
-const MOSAIC_OPACITY = BG_SHAPES.find((s) => s.kind === "mosaic")?.opacity ?? 0;
+const TEXT = hexToRgb(PLASTIC.ink);
+const MUTED = hexToRgb(PLASTIC.muted);
+const PAGES = [PLASTIC.pageTop, PLASTIC.pageBottom, APP_BACKGROUND].map(hexToRgb);
 
-function lum(c: Rgb) {
-  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-}
-
-/**
- * The lightest point behind glass for a song: the brighter song color glowing on the night, with the
- * mosaic star on top (its squares are the plain song color).
- */
-function worstBackdrop(accent: string, secondary: string): Rgb {
-  const [a, b] = [hexToRgb(accent), hexToRgb(secondary)];
-  const bright = lum(a) > lum(b) ? a : b;
-  return over(bright, MOSAIC_OPACITY, over(bright, Math.max(GLOW.song, GLOW.secondary), NIGHT));
-}
-
-describe.each(SONG_PALETTES)("text on $accent / $secondary", ({ accent, secondary }) => {
-  const glass = over(NIGHT, SCRIM.glass, worstBackdrop(accent, secondary));
-  const secondaryText = (surface: Rgb) => over(WHITE, TEXT_SECONDARY_ALPHA, surface);
-
-  it("glass panels and tiles (worst case: over the mosaic star in the glow)", () => {
-    expect(contrast(WHITE, glass)).toBeGreaterThanOrEqual(MIN_CONTRAST.text);
-    expect(contrast(secondaryText(glass), glass)).toBeGreaterThanOrEqual(MIN_CONTRAST.text);
+// Rule: text never sits directly on saturated song-colored plastic (ink on violet is below 4.5:1),
+// only on the page, white labels and panels, the LCD and candy buttons.
+describe("text on light plastic", () => {
+  it("ink and secondary text on the page and on panels", () => {
+    for (const page of PAGES) {
+      for (const surface of [page, over(WHITE, PLASTIC.panel, page)]) {
+        expect(contrast(TEXT, surface)).toBeGreaterThanOrEqual(MIN_CONTRAST.text);
+        expect(contrast(MUTED, surface)).toBeGreaterThanOrEqual(MIN_CONTRAST.text);
+      }
+      expect(
+        contrast(hexToRgb(PLASTIC.amber), over(WHITE, PLASTIC.panel, page)),
+      ).toBeGreaterThanOrEqual(MIN_CONTRAST.large);
+    }
   });
-  it("chrome titles: darkest band on the night with a quarter of the glow (large text)", () => {
-    // Titles sit low (portrait) or in the right column (landscape), where the corner glows have
-    // mostly faded; the mosaic star stays in the upper left.
-    const behind = over(hexToRgb(accent), GLOW.song / 4, NIGHT);
-    expect(contrast(hexToRgb(CHROME.dark), behind)).toBeGreaterThanOrEqual(MIN_CONTRAST.large);
+
+  it.each(SONG_PALETTES.map((p) => p.accent))("ink and secondary text on the %s page", (accent) => {
+    const page = over(hexToRgb(accent), JELLY.page, WHITE);
+    expect(contrast(TEXT, page)).toBeGreaterThanOrEqual(MIN_CONTRAST.text);
+    expect(contrast(MUTED, page)).toBeGreaterThanOrEqual(MIN_CONTRAST.text);
   });
+
+  it.each(SONG_PALETTES.map((p) => p.accent))("song ink on the %s jelly body", (accent) => {
+    const song = hexToRgb(accent);
+    const ink = over(song, JELLY.ink, hexToRgb(JELLY.inkBase));
+    expect(contrast(ink, over(song, JELLY.body, WHITE))).toBeGreaterThanOrEqual(MIN_CONTRAST.text);
+  });
+
+  // Imported choreographies may carry any accent color, so black and white are checked too.
+  it.each([...SONG_PALETTES.map((p) => p.accent), "#000000", "#FFFFFF"])(
+    "song ink on the display and the candy buttons of %s",
+    (accent) => {
+      const song = hexToRgb(accent);
+      const ink = over(song, JELLY.ink, hexToRgb(JELLY.inkBase));
+      for (const share of [JELLY.lcd, JELLY.candy]) {
+        expect(contrast(ink, over(song, share, WHITE))).toBeGreaterThanOrEqual(MIN_CONTRAST.text);
+      }
+    },
+  );
 });
 
-it("night text on chrome buttons (darkest stop mixed with mid, as in chrome-fill)", () => {
-  const band = over(hexToRgb(CHROME.dark), 0.55, hexToRgb(CHROME.mid));
-  expect(contrast(NIGHT, band)).toBeGreaterThanOrEqual(MIN_CONTRAST.text);
-});
-
-it("paper text on the plain night", () => {
-  expect(contrast(hexToRgb(PAPER), NIGHT)).toBeGreaterThanOrEqual(MIN_CONTRAST.text);
+it("paper text on the night of the game screen", () => {
+  expect(contrast(hexToRgb(PAPER), hexToRgb(NIGHT_HEX))).toBeGreaterThanOrEqual(MIN_CONTRAST.text);
 });
 
 describe.each(SONG_PALETTES)("gameplay HUD on $accent", ({ accent }) => {
