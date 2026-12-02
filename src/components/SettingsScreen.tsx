@@ -27,10 +27,10 @@ import { LATENCY_MAX, LATENCY_MIN, LATENCY_STEP, useSettings, type Settings } fr
 import { formatOffsetMs } from "@/lib/sync";
 import { cn } from "@/lib/utils";
 
-const CARD = "glass flex flex-col gap-4 rounded-3xl p-5 text-white";
+const CARD = "panel flex flex-col gap-4 rounded-3xl p-5 text-foreground";
 const BTN =
-  "btn-pill h-12 gap-2 rounded-full px-6 text-base focus-visible:ring-4 focus-visible:ring-gold [&_svg]:size-5";
-const HINT = "text-sm text-white/85";
+  "btn-pill h-12 gap-2 rounded-full px-6 text-base focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-5";
+const HINT = "text-sm text-muted-foreground";
 
 const DIFFICULTY_LABELS: Record<Difficulty, MessageKey> = {
   leicht: "settings.game.difficulty.leicht",
@@ -145,10 +145,10 @@ function SpotifySettings({
           aria-invalid={showIdError ? true : undefined}
           aria-describedby={showIdError ? "spotify-client-id-err" : undefined}
           onChange={(e) => save({ spotifyClientId: e.target.value.trim() })}
-          className="h-11 rounded-xl border-white/40 text-base placeholder:text-white/60 md:text-base"
+          className="h-11 rounded-xl border-border text-base placeholder:text-muted-foreground md:text-base"
         />
         {showIdError && (
-          <p id="spotify-client-id-err" className="text-sm font-medium text-white">
+          <p id="spotify-client-id-err" className="text-sm font-medium text-foreground">
             {t("settings.spotify.clientIdError")}
           </p>
         )}
@@ -157,11 +157,11 @@ function SpotifySettings({
         <>
           <div className="flex flex-col gap-1">
             <span className="text-base font-medium">{t("settings.spotify.redirectLabel")}</span>
-            <code className="break-all rounded-lg bg-black/30 px-3 py-2 text-sm">
+            <code className="break-all rounded-lg bg-ink/5 px-3 py-2 text-sm">
               {env.redirectUri}
             </code>
             {!env.redirect.ok && (
-              <p className="text-sm font-medium text-white">
+              <p className="text-sm font-medium text-foreground">
                 {env.redirect.reason === "localhost"
                   ? t("settings.spotify.redirectLocalhost")
                   : t("settings.spotify.redirectHttps")}
@@ -189,7 +189,7 @@ function SpotifySettings({
             )}
           </div>
           {error && (
-            <p role="alert" className="text-sm font-medium text-white">
+            <p role="alert" className="text-sm font-medium text-foreground">
               {error}
             </p>
           )}
@@ -236,7 +236,7 @@ export function CreditList({ credits }: { credits: readonly Credit[] }) {
   );
 }
 
-const LICENSE_PRE = "whitespace-pre-wrap break-words rounded-lg bg-black/30 p-3 text-xs";
+const LICENSE_PRE = "whitespace-pre-wrap break-words rounded-lg bg-ink/5 p-3 text-xs";
 
 /** Full license texts, loaded on first open (lazy chunks plus licenses.json from our origin). */
 export function LicenseTexts() {
@@ -263,6 +263,8 @@ export function LicenseTexts() {
           <pre className={LICENSE_PRE}>{texts.apache}</pre>
           <h3 className="text-base font-medium">{t("settings.licenses.font")}</h3>
           <pre className={LICENSE_PRE}>{texts.font}</pre>
+          <h3 className="text-base font-medium">{t("settings.licenses.pixelFont")}</h3>
+          <pre className={LICENSE_PRE}>{texts.pixelFont}</pre>
           <h3 className="text-base font-medium">{t("settings.licenses.bundled")}</h3>
           {texts.bundled === null ? (
             <p className={HINT}>{t("settings.licenses.bundledNone")}</p>
@@ -322,7 +324,7 @@ export function SettingsScreen() {
     <main className="safe-pad flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div className="mx-auto flex w-full max-w-160 flex-col gap-4 pb-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="font-title chrome-text chrome-glow min-w-0 pb-[0.1em] text-4xl sm:text-5xl">
+          <h1 className="font-title min-w-0 pb-[0.1em] text-4xl sm:text-5xl">
             {t("settings.title")}
           </h1>
           <Button asChild size="lg" variant="secondary" className={BTN}>

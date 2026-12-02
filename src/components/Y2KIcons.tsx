@@ -48,7 +48,7 @@ export function ChromeStar({
       <path
         d={STAR_PATH}
         fill={variant === "off" ? "none" : `url(#${id})`}
-        stroke={variant === "off" ? ICON_OFF : light}
+        stroke={variant === "off" ? ICON_OFF : "var(--ink)"}
         strokeWidth={variant === "off" ? 1.6 : 0.8}
         strokeLinejoin="round"
       />

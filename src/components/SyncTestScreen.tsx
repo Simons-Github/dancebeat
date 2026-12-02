@@ -33,10 +33,10 @@ import { SYNC_PREVIEW } from "@/theme";
 import type { Song } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-const CARD = "glass flex flex-col gap-4 rounded-3xl p-5 text-white";
+const CARD = "panel flex flex-col gap-4 rounded-3xl p-5 text-foreground";
 const BTN =
-  "btn-pill h-12 gap-2 rounded-full px-6 text-base focus-visible:ring-4 focus-visible:ring-gold [&_svg]:size-5";
-const HINT = "text-sm text-white/85";
+  "btn-pill h-12 gap-2 rounded-full px-6 text-base focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-5";
+const HINT = "text-sm text-muted-foreground";
 const ERROR =
   "rounded-xl bg-destructive px-3 py-2 text-base font-medium text-destructive-foreground";
 /** Deviations shown in the live list (newest first). */
@@ -313,7 +313,7 @@ export function SyncTestScreen({
     <main className="safe-pad flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div className="mx-auto flex w-full max-w-240 flex-col gap-4 pb-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="font-title chrome-text chrome-glow min-w-0 pb-[0.1em] text-4xl sm:text-5xl">
+          <h1 className="font-title min-w-0 pb-[0.1em] text-4xl sm:text-5xl">
             {t("settings.sync.title")}
           </h1>
           <Button asChild size="lg" variant="secondary" className={BTN}>
@@ -340,7 +340,7 @@ export function SyncTestScreen({
             </p>
             {lowPrecision && (
               <p role="note" className="flex items-start gap-2 text-base font-medium">
-                <AlertTriangle aria-hidden className="mt-0.5 size-5 shrink-0 text-gold" />
+                <AlertTriangle aria-hidden className="mt-0.5 size-5 shrink-0 text-amber-ink" />
                 <span>
                   {t("settings.sync.lowPrecision", { source: isYouTube ? "YouTube" : "Spotify" })}
                 </span>
@@ -421,11 +421,11 @@ export function SyncTestScreen({
                 tap(e.timeStamp);
               }}
               className={cn(
-                "shadow-pop flex h-48 w-full touch-none select-none flex-col items-center justify-center gap-1 rounded-3xl border-4 bg-night/60 text-white transition-[filter] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-gold landscape:h-36",
-                playing ? "border-song active:brightness-150" : "border-white/30 opacity-70",
+                "shadow-pop flex h-48 w-full touch-none select-none flex-col items-center justify-center gap-1 rounded-3xl border-4 bg-white/80 text-foreground transition-[filter] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus landscape:h-36",
+                playing ? "border-song active:brightness-95" : "border-border opacity-70",
               )}
             >
-              <span className="font-title text-stroke text-3xl">
+              <span className="font-title text-3xl">
                 {playing ? t("settings.sync.tapNow") : t("settings.sync.tapStartFirst")}
               </span>
               <span className="text-base tabular-nums" data-testid="tap-count">
@@ -445,7 +445,7 @@ export function SyncTestScreen({
                     {deviations.map((d, i) => (
                       <li
                         key={taps.length - i}
-                        className="rounded-full bg-white/15 px-2.5 py-0.5 text-sm tabular-nums"
+                        className="rounded-full bg-ink/10 px-2.5 py-0.5 text-sm tabular-nums"
                       >
                         {formatOffsetMs(d)}
                       </li>
@@ -466,7 +466,10 @@ export function SyncTestScreen({
                   </p>
                   {isUneven(proposal) && (
                     <p className="flex items-start gap-2 text-base font-medium">
-                      <AlertTriangle aria-hidden className="mt-0.5 size-5 shrink-0 text-gold" />
+                      <AlertTriangle
+                        aria-hidden
+                        className="mt-0.5 size-5 shrink-0 text-amber-ink"
+                      />
                       {t("settings.sync.uneven")}
                     </p>
                   )}

@@ -44,7 +44,7 @@ import { t as translate, useT, type MessageKey } from "@/lib/i18n";
 import { SONG_PALETTES } from "@/theme";
 
 const BTN =
-  "btn-pill h-12 gap-2 rounded-full px-6 text-base focus-visible:ring-4 focus-visible:ring-gold [&_svg]:size-5";
+  "btn-pill h-12 gap-2 rounded-full px-6 text-base focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-5";
 const INPUT = "h-11 rounded-xl text-base md:text-base";
 const ERROR =
   "rounded-xl bg-destructive px-3 py-2 text-base font-medium text-destructive-foreground";
@@ -81,6 +81,8 @@ interface AddSongDialogProps {
   onAdded?: (song: Song) => void;
   /** Pose estimator for the video import; injected in tests. Default: MediaPipe. */
   createEstimator?: (model: PoseModel) => PoseEstimator;
+  /** Render the trigger as an icon key (player wheel) with these classes. */
+  keyClassName?: string;
 }
 
 const stripExtension = (name: string) => name.replace(/\.[^./\\]+$/, "");
@@ -89,7 +91,12 @@ const stripExtension = (name: string) => name.replace(/\.[^./\\]+$/, "");
  * Add-song button plus dialog: audio file, direct URL, YouTube or Spotify; choreography generated,
  * imported from a file or built from a dance video.
  */
-export function AddSongDialog({ onAdd, onAdded, createEstimator }: AddSongDialogProps) {
+export function AddSongDialog({
+  onAdd,
+  onAdded,
+  createEstimator,
+  keyClassName,
+}: AddSongDialogProps) {
   const t = useT();
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -531,13 +538,24 @@ export function AddSongDialog({ onAdd, onAdded, createEstimator }: AddSongDialog
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
-        <Button
-          variant="secondary"
-          className="btn-pill h-12 min-w-0 flex-1 gap-2 px-5 text-base focus-visible:ring-4 focus-visible:ring-gold [&_svg]:size-5"
-        >
-          <Plus aria-hidden />
-          {t("songs.add.title")}
-        </Button>
+        {keyClassName ? (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t("songs.add.title")}
+            className={keyClassName}
+          >
+            <Plus aria-hidden />
+          </Button>
+        ) : (
+          <Button
+            variant="secondary"
+            className="btn-pill h-12 min-w-0 flex-1 gap-2 px-5 text-base focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-5"
+          >
+            <Plus aria-hidden />
+            {t("songs.add.title")}
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-3xl">
         <DialogHeader>
