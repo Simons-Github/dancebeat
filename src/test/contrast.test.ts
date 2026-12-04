@@ -11,6 +11,7 @@ import {
   PAPER,
   SCRIM,
   SONG_PALETTES,
+  TRIM,
 } from "@/theme";
 
 const WHITE: Rgb = [255, 255, 255];
@@ -19,8 +20,16 @@ const TEXT = hexToRgb(PLASTIC.ink);
 const MUTED = hexToRgb(PLASTIC.muted);
 const PAGES = [PLASTIC.pageTop, PLASTIC.pageBottom, APP_BACKGROUND].map(hexToRgb);
 
-// Rule: text never sits directly on saturated song-colored plastic (ink on violet is below 4.5:1),
-// only on the page, white labels and panels, the LCD and candy buttons.
+// Same maths as the color-mix calls in src/styles.css.
+const jellyInk = (song: Rgb, share: number = JELLY.ink) =>
+  over(song, share, hexToRgb(JELLY.inkBase));
+const body = (song: Rgb) =>
+  over(hexToRgb(JELLY.dust), JELLY.dustShare, over(song, JELLY.body, WHITE));
+/** Any accent an imported choreography may bring. */
+const ANY_ACCENT = [...SONG_PALETTES.map((p) => p.accent), "#000000", "#FFFFFF"];
+
+// Rule: text sits on the page, white labels and panels, the display, enamel and silver keys, and on
+// the player body only in the song ink.
 describe("text on light plastic", () => {
   it("ink and secondary text on the page and on panels", () => {
     for (const page of PAGES) {
@@ -40,23 +49,33 @@ describe("text on light plastic", () => {
     expect(contrast(MUTED, page)).toBeGreaterThanOrEqual(MIN_CONTRAST.text);
   });
 
-  it.each(SONG_PALETTES.map((p) => p.accent))("song ink on the %s jelly body", (accent) => {
+  it.each(SONG_PALETTES.map((p) => p.accent))("song ink on the %s player body", (accent) => {
     const song = hexToRgb(accent);
-    const ink = over(song, JELLY.ink, hexToRgb(JELLY.inkBase));
-    expect(contrast(ink, over(song, JELLY.body, WHITE))).toBeGreaterThanOrEqual(MIN_CONTRAST.text);
+    const face = body(song);
+    for (const surface of [face, over(hexToRgb(JELLY.shade), JELLY.bodyShade, face)]) {
+      expect(contrast(jellyInk(song), surface)).toBeGreaterThanOrEqual(MIN_CONTRAST.text);
+    }
   });
 
   // Imported choreographies may carry any accent color, so black and white are checked too.
-  it.each([...SONG_PALETTES.map((p) => p.accent), "#000000", "#FFFFFF"])(
-    "song ink on the display and the candy buttons of %s",
-    (accent) => {
-      const song = hexToRgb(accent);
-      const ink = over(song, JELLY.ink, hexToRgb(JELLY.inkBase));
-      for (const share of [JELLY.lcd, JELLY.candy]) {
-        expect(contrast(ink, over(song, share, WHITE))).toBeGreaterThanOrEqual(MIN_CONTRAST.text);
-      }
-    },
-  );
+  it.each(ANY_ACCENT)("song ink on the display and the enamel buttons of %s", (accent) => {
+    const song = hexToRgb(accent);
+    for (const share of [JELLY.lcd, JELLY.candy, JELLY.candyLight]) {
+      expect(contrast(jellyInk(song), over(song, share, WHITE))).toBeGreaterThanOrEqual(
+        MIN_CONTRAST.text,
+      );
+    }
+  });
+
+  it.each(ANY_ACCENT)("song ink and engraved icons of %s on silver", (accent) => {
+    const song = hexToRgb(accent);
+    for (const silver of [TRIM.light, TRIM.mid].map(hexToRgb)) {
+      expect(contrast(jellyInk(song), silver)).toBeGreaterThanOrEqual(MIN_CONTRAST.text);
+      expect(contrast(jellyInk(song, JELLY.icon), silver)).toBeGreaterThanOrEqual(
+        MIN_CONTRAST.large,
+      );
+    }
+  });
 });
 
 it("paper text on the night of the game screen", () => {

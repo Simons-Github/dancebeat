@@ -12,9 +12,9 @@ import { useT } from "@/lib/i18n";
 
 // Keys on the wheel: round icons on the chrome ring in portrait, square pixel keys in landscape.
 const KEY =
-  "jelly-ink size-12 shrink-0 rounded-full focus-visible:ring-4 focus-visible:ring-focus landscape:pixel-key landscape:size-11 landscape:rounded-xl [&_svg]:size-6";
+  "engraved size-12 shrink-0 rounded-full focus-visible:ring-4 focus-visible:ring-focus landscape:pixel-key landscape:size-11 landscape:rounded-xl [&_svg]:size-6";
 const GO =
-  "btn-pill aspect-square size-[92%] rounded-full px-1 text-center text-lg leading-tight whitespace-normal [grid-area:go] focus-visible:ring-4 focus-visible:ring-focus landscape:aspect-auto landscape:h-11 landscape:w-full landscape:rounded-xl landscape:text-base";
+  "wheel-go btn-pill aspect-square size-[92%] rounded-full px-1 text-center text-lg leading-tight whitespace-normal [grid-area:go] focus-visible:ring-4 focus-visible:ring-focus landscape:aspect-auto landscape:h-11 landscape:w-full landscape:rounded-xl landscape:text-base";
 
 interface SongBannerProps {
   song: Song | undefined;
@@ -71,7 +71,7 @@ export function SongBanner({
       <PlayerDisplay
         song={song}
         loading={loading}
-        className="w-full landscape:col-start-1 landscape:row-start-1 landscape:self-center"
+        className="well w-full !p-2.5 landscape:col-start-1 landscape:row-start-1 landscape:self-center"
       />
       <div className="wheel portrait:chrome-trim landscape:col-span-2 landscape:row-start-2">
         <Button
