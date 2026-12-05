@@ -28,8 +28,7 @@ React rendert nur, wenn ein Move bewertet wurde (etwa einmal pro Move), nie pro 
 
 `new Scorer(choreo, difficulty, { movementCheck: true })` wertet einen Move als X, wenn der Spieler
 stillsteht, obwohl sich die Choreografie bewegt (`src/lib/movement.ts`). Im Spiel ist der Check
-**aus**: Im [Benchmark](benchmark/README.md#fix-2-movement-check-built-switched-off) hat er sein
-vorab gesetztes Ziel knapp verfehlt.
+**aus**: Im [Benchmark](benchmark/README.md#fix-2-movement-check-built-switched-off) hat er sein vorab gesetztes Ziel verfehlt (0,11 statt höchstens 0,05 bei den neuen Tänzern).
 
 ## Zeitbasis
 

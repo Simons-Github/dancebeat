@@ -68,7 +68,10 @@ choreographies of the genre. AUC is the chance that a move scores better against
 | MediaPipe | 0.61 (0.45-0.71)                    |
 | mocap     | 0.60 (0.46-0.70)                    |
 
-The intervals are wide: 12 clips are few.
+**Both intervals include 0.5.** With 12 clips this benchmark cannot show that today's rule tells
+these choreographies apart better than chance. The
+[earlier benchmark on 815 motion-capture clips](scoring-model.md) is far larger, and a learned
+scoring model did not clearly beat a good hand-written baseline there.
 
 ## Fix 1: sequence matching (rejected)
 

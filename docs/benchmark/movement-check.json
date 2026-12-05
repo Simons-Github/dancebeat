@@ -35,11 +35,7 @@
         "high": -0.0056
       }
     },
-    "criteria": [
-      true,
-      true,
-      true
-    ]
+    "criteria": [true, true, true]
   },
   "test": {
     "clips": 12,
@@ -77,11 +73,7 @@
         "high": 0
       }
     },
-    "criteria": [
-      false,
-      true,
-      true
-    ]
+    "criteria": [false, true, true]
   },
   "fresh": {
     "clips": 10,
@@ -119,10 +111,6 @@
         "high": 0
       }
     },
-    "criteria": [
-      false,
-      true,
-      true
-    ]
+    "criteria": [false, true, true]
   }
 }
