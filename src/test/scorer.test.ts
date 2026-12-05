@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { movementTimes } from "@/lib/movement";
 import * as pose from "@/lib/pose";
 import { MOVE_WINDOW_MS, Scorer } from "@/lib/scorer";
 import { GOLD_FACTOR, POINTS } from "@/lib/scoring";
@@ -180,8 +179,7 @@ describe("seekTo und startOffsetMs", () => {
     const spy = vi.spyOn(pose, "frameAt");
     const s = new Scorer(c);
     const calls = spy.mock.calls.length;
-    // per move: the target at the move and on the grid of the movement check
-    expect(calls).toBe(4 * (1 + movementTimes(0).length));
+    expect(calls).toBe(4);
     run(s, c, { noiseDeg: 0, missRate: 0 });
     // simulatedAngles itself uses frameAt; the scorer adds none.
     const simCalls = Math.floor(12_000 / 100) + 1;
@@ -219,12 +217,12 @@ describe("Bewegungsmodus (intensityRating)", () => {
 describe("Bewegungs-Check", () => {
   it("wertet Stillstehen als X, wo die Choreo sich bewegt", () => {
     const c = choreo(6);
-    const s = new Scorer(c);
+    const s = new Scorer(c, "normal", { movementCheck: true });
     const still = s.target(0)!;
     for (let t = 0; t <= 8000; t += 100) s.sample(t, still);
     // Ohne Check wären die Moves mit derselben Zielpose PERFECT.
     expect(s.snapshot().counts.X).toBeGreaterThanOrEqual(5);
-    const poseOnly = new Scorer(c, "normal", { movementCheck: false });
+    const poseOnly = new Scorer(c);
     for (let t = 0; t <= 8000; t += 100) poseOnly.sample(t, still);
     expect(poseOnly.snapshot().counts.PERFECT).toBeGreaterThanOrEqual(3);
   });
@@ -235,7 +233,7 @@ describe("Bewegungs-Check", () => {
       { la: 90, ra: 90 },
       { la: 90, ra: 90 },
     ]);
-    const s = new Scorer(c);
+    const s = new Scorer(c, "normal", { movementCheck: true });
     for (let t = 0; t <= 4000; t += 100) s.sample(t, s.target(0)!);
     expect(s.snapshot().counts.X).toBe(0);
   });

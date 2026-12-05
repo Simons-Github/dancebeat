@@ -24,6 +24,13 @@ Abweichungen von der ursprünglichen Beschreibung sind mit **Abweichung** markie
 
 React rendert nur, wenn ein Move bewertet wurde (etwa einmal pro Move), nie pro Probe.
 
+## Bewegungs-Check (aus)
+
+`new Scorer(choreo, difficulty, { movementCheck: true })` wertet einen Move als X, wenn der Spieler
+stillsteht, obwohl sich die Choreografie bewegt (`src/lib/movement.ts`). Im Spiel ist der Check
+**aus**: Im [Benchmark](benchmark/README.md#fix-2-movement-check-built-switched-off) hat er sein
+vorab gesetztes Ziel knapp verfehlt.
+
 ## Zeitbasis
 
 - Spielzeit kommt nur aus `useAudioClock().timeMs()`:

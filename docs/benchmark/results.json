@@ -1,0 +1,1016 @@
+{
+  "summaries": {
+    "dev/front-lite": {
+      "clips": 12,
+      "joints": {
+        "leftShoulder": {
+          "median": 4.2548,
+          "p90": 15.8663,
+          "bias": -0.0407,
+          "missing": 0.0434
+        },
+        "rightShoulder": {
+          "median": 3.4807,
+          "p90": 16.2533,
+          "bias": 0.3957,
+          "missing": 0.0439
+        },
+        "leftElbow": {
+          "median": 6.7833,
+          "p90": 30.6651,
+          "bias": 0.6803,
+          "missing": 0.0548
+        },
+        "rightElbow": {
+          "median": 5.8245,
+          "p90": 31.2064,
+          "bias": -0.213,
+          "missing": 0.0587
+        },
+        "leftHip": {
+          "median": 2.6233,
+          "p90": 8.5376,
+          "bias": 0.0306,
+          "missing": 0.0012
+        },
+        "rightHip": {
+          "median": 2.3221,
+          "p90": 7.2861,
+          "bias": 0.5743,
+          "missing": 0.0012
+        },
+        "leftKnee": {
+          "median": 3.2622,
+          "p90": 10.1684,
+          "bias": -0.6156,
+          "missing": 0.0012
+        },
+        "rightKnee": {
+          "median": 3.2267,
+          "p90": 9.5342,
+          "bias": -1.2442,
+          "missing": 0.0012
+        },
+        "torsoLean": {
+          "median": 0.9614,
+          "p90": 2.7305,
+          "bias": 0.1071,
+          "missing": 0.0012
+        }
+      },
+      "median": 3.0721,
+      "p90": 13.9951,
+      "missing": 0.023,
+      "own": {
+        "moves": 180,
+        "share": {
+          "PERFECT": 0.9056,
+          "SUPER": 0.0778,
+          "GOOD": 0.0167,
+          "OK": 0,
+          "X": 0
+        },
+        "ratio": 0.9667,
+        "stars": 5
+      },
+      "otherDancer": {
+        "moves": 180,
+        "share": {
+          "PERFECT": 0.2556,
+          "SUPER": 0.3167,
+          "GOOD": 0.2611,
+          "OK": 0.1167,
+          "X": 0.05
+        },
+        "ratio": 0.605,
+        "stars": 3.1667
+      },
+      "wrongChoreoRatio": 0.5161,
+      "auc": 0.6053
+    },
+    "dev/front-full": {
+      "clips": 12,
+      "joints": {
+        "leftShoulder": {
+          "median": 3.8476,
+          "p90": 13.9496,
+          "bias": -0.0942,
+          "missing": 0.0407
+        },
+        "rightShoulder": {
+          "median": 3.9568,
+          "p90": 15.0522,
+          "bias": -1.0109,
+          "missing": 0.0665
+        },
+        "leftElbow": {
+          "median": 6.1422,
+          "p90": 25.9443,
+          "bias": 0.9192,
+          "missing": 0.0851
+        },
+        "rightElbow": {
+          "median": 6.0066,
+          "p90": 26.0803,
+          "bias": 1.5129,
+          "missing": 0.0992
+        },
+        "leftHip": {
+          "median": 2.4039,
+          "p90": 7.4721,
+          "bias": 0.3377,
+          "missing": 0.0015
+        },
+        "rightHip": {
+          "median": 2.5279,
+          "p90": 6.6678,
+          "bias": -0.1361,
+          "missing": 0.0015
+        },
+        "leftKnee": {
+          "median": 3.4214,
+          "p90": 9.0339,
+          "bias": -0.6017,
+          "missing": 0.0015
+        },
+        "rightKnee": {
+          "median": 2.9682,
+          "p90": 8.7022,
+          "bias": -0.1566,
+          "missing": 0.0015
+        },
+        "torsoLean": {
+          "median": 0.9473,
+          "p90": 2.4822,
+          "bias": 0.1596,
+          "missing": 0.0015
+        }
+      },
+      "median": 3.0328,
+      "p90": 12.3056,
+      "missing": 0.0332,
+      "own": {
+        "moves": 180,
+        "share": {
+          "PERFECT": 0.9556,
+          "SUPER": 0.0444,
+          "GOOD": 0,
+          "OK": 0,
+          "X": 0
+        },
+        "ratio": 0.9867,
+        "stars": 5
+      },
+      "otherDancer": {
+        "moves": 180,
+        "share": {
+          "PERFECT": 0.2722,
+          "SUPER": 0.3,
+          "GOOD": 0.2389,
+          "OK": 0.1389,
+          "X": 0.05
+        },
+        "ratio": 0.6056,
+        "stars": 3
+      },
+      "wrongChoreoRatio": 0.5291,
+      "auc": 0.5964
+    },
+    "test/front-lite": {
+      "clips": 12,
+      "joints": {
+        "leftShoulder": {
+          "median": 3.689,
+          "p90": 12.0773,
+          "bias": -0.8293,
+          "missing": 0.0529
+        },
+        "rightShoulder": {
+          "median": 3.5659,
+          "p90": 12.7682,
+          "bias": 0.4193,
+          "missing": 0.0478
+        },
+        "leftElbow": {
+          "median": 6.4424,
+          "p90": 26.738,
+          "bias": 1.5473,
+          "missing": 0.0575
+        },
+        "rightElbow": {
+          "median": 6.4143,
+          "p90": 26.4455,
+          "bias": 0.2106,
+          "missing": 0.0565
+        },
+        "leftHip": {
+          "median": 2.7124,
+          "p90": 8.6174,
+          "bias": 1.0241,
+          "missing": 0.0041
+        },
+        "rightHip": {
+          "median": 2.9874,
+          "p90": 8.902,
+          "bias": 0.627,
+          "missing": 0.0172
+        },
+        "leftKnee": {
+          "median": 4.2185,
+          "p90": 13.83,
+          "bias": -1.2439,
+          "missing": 0.0041
+        },
+        "rightKnee": {
+          "median": 4.1223,
+          "p90": 15.5715,
+          "bias": 0.0328,
+          "missing": 0.0177
+        },
+        "torsoLean": {
+          "median": 1.0386,
+          "p90": 2.8189,
+          "bias": 0.1413,
+          "missing": 0.0041
+        }
+      },
+      "median": 3.4346,
+      "p90": 13.9262,
+      "missing": 0.0291,
+      "own": {
+        "moves": 180,
+        "share": {
+          "PERFECT": 0.9167,
+          "SUPER": 0.0444,
+          "GOOD": 0.0278,
+          "OK": 0,
+          "X": 0.0111
+        },
+        "ratio": 0.9589,
+        "stars": 4.9167
+      },
+      "otherDancer": {
+        "moves": 180,
+        "share": {
+          "PERFECT": 0.2222,
+          "SUPER": 0.4167,
+          "GOOD": 0.2,
+          "OK": 0.1111,
+          "X": 0.05
+        },
+        "ratio": 0.6161,
+        "stars": 3.25
+      },
+      "wrongChoreoRatio": 0.5204,
+      "auc": 0.6067
+    },
+    "test/front-full": {
+      "clips": 12,
+      "joints": {
+        "leftShoulder": {
+          "median": 3.9519,
+          "p90": 10.948,
+          "bias": -0.8908,
+          "missing": 0.0589
+        },
+        "rightShoulder": {
+          "median": 3.5115,
+          "p90": 12.9405,
+          "bias": -0.1401,
+          "missing": 0.0478
+        },
+        "leftElbow": {
+          "median": 6.3282,
+          "p90": 23.3217,
+          "bias": 1.7981,
+          "missing": 0.0645
+        },
+        "rightElbow": {
+          "median": 6.1861,
+          "p90": 25.2565,
+          "bias": 0.7139,
+          "missing": 0.0601
+        },
+        "leftHip": {
+          "median": 2.7222,
+          "p90": 7.9958,
+          "bias": 1.2497,
+          "missing": 0.0041
+        },
+        "rightHip": {
+          "median": 2.6546,
+          "p90": 7.7864,
+          "bias": 0.4541,
+          "missing": 0.0121
+        },
+        "leftKnee": {
+          "median": 3.7333,
+          "p90": 12.2052,
+          "bias": -1.8579,
+          "missing": 0.0041
+        },
+        "rightKnee": {
+          "median": 3.5321,
+          "p90": 13.1729,
+          "bias": -0.4768,
+          "missing": 0.0136
+        },
+        "torsoLean": {
+          "median": 1.0859,
+          "p90": 2.9284,
+          "bias": 0.2047,
+          "missing": 0.0041
+        }
+      },
+      "median": 3.2972,
+      "p90": 12.6679,
+      "missing": 0.0299,
+      "own": {
+        "moves": 180,
+        "share": {
+          "PERFECT": 0.9278,
+          "SUPER": 0.0389,
+          "GOOD": 0.0222,
+          "OK": 0,
+          "X": 0.0111
+        },
+        "ratio": 0.9639,
+        "stars": 4.9167
+      },
+      "otherDancer": {
+        "moves": 180,
+        "share": {
+          "PERFECT": 0.2,
+          "SUPER": 0.3944,
+          "GOOD": 0.2611,
+          "OK": 0.0889,
+          "X": 0.0556
+        },
+        "ratio": 0.5983,
+        "stars": 3.0833
+      },
+      "wrongChoreoRatio": 0.5185,
+      "auc": 0.5981
+    },
+    "test/mocap": {
+      "clips": 12,
+      "joints": {
+        "leftShoulder": {
+          "median": 0,
+          "p90": 0,
+          "bias": 0,
+          "missing": 0
+        },
+        "rightShoulder": {
+          "median": 0,
+          "p90": 0,
+          "bias": 0,
+          "missing": 0
+        },
+        "leftElbow": {
+          "median": 0,
+          "p90": 0,
+          "bias": 0,
+          "missing": 0
+        },
+        "rightElbow": {
+          "median": 0,
+          "p90": 0,
+          "bias": 0,
+          "missing": 0
+        },
+        "leftHip": {
+          "median": 0,
+          "p90": 0,
+          "bias": 0,
+          "missing": 0
+        },
+        "rightHip": {
+          "median": 0,
+          "p90": 0,
+          "bias": 0,
+          "missing": 0
+        },
+        "leftKnee": {
+          "median": 0,
+          "p90": 0,
+          "bias": 0,
+          "missing": 0
+        },
+        "rightKnee": {
+          "median": 0,
+          "p90": 0,
+          "bias": 0,
+          "missing": 0
+        },
+        "torsoLean": {
+          "median": 0,
+          "p90": 0,
+          "bias": 0,
+          "missing": 0
+        }
+      },
+      "median": 0,
+      "p90": 0,
+      "missing": 0,
+      "own": {
+        "moves": 180,
+        "share": {
+          "PERFECT": 0.9778,
+          "SUPER": 0.0222,
+          "GOOD": 0,
+          "OK": 0,
+          "X": 0
+        },
+        "ratio": 0.9933,
+        "stars": 5
+      },
+      "otherDancer": {
+        "moves": 180,
+        "share": {
+          "PERFECT": 0.1556,
+          "SUPER": 0.4722,
+          "GOOD": 0.2111,
+          "OK": 0.1056,
+          "X": 0.0556
+        },
+        "ratio": 0.5917,
+        "stars": 3.25
+      },
+      "wrongChoreoRatio": 0.5017,
+      "auc": 0.6007
+    },
+    "test-views/c01": {
+      "clips": 6,
+      "joints": {
+        "leftShoulder": {
+          "median": 3.8361,
+          "p90": 15.0276,
+          "bias": -0.8293,
+          "missing": 0.0242
+        },
+        "rightShoulder": {
+          "median": 4.1677,
+          "p90": 17.8192,
+          "bias": 0.9508,
+          "missing": 0.0024
+        },
+        "leftElbow": {
+          "median": 7.2254,
+          "p90": 32.5275,
+          "bias": 0.5096,
+          "missing": 0.0335
+        },
+        "rightElbow": {
+          "median": 7.623,
+          "p90": 37.9129,
+          "bias": -0.7675,
+          "missing": 0.0194
+        },
+        "leftHip": {
+          "median": 2.533,
+          "p90": 8.3762,
+          "bias": 0.9823,
+          "missing": 0.001
+        },
+        "rightHip": {
+          "median": 3.4126,
+          "p90": 12.0473,
+          "bias": 1.2274,
+          "missing": 0.001
+        },
+        "leftKnee": {
+          "median": 4.3816,
+          "p90": 13.6572,
+          "bias": -1.3502,
+          "missing": 0.001
+        },
+        "rightKnee": {
+          "median": 4.8959,
+          "p90": 24.7393,
+          "bias": 0.3814,
+          "missing": 0.001
+        },
+        "torsoLean": {
+          "median": 0.9651,
+          "p90": 2.6537,
+          "bias": -0.0631,
+          "missing": 0.001
+        }
+      },
+      "median": 3.7678,
+      "p90": 17.7796,
+      "missing": 0.0094,
+      "own": {
+        "moves": 90,
+        "share": {
+          "PERFECT": 0.8667,
+          "SUPER": 0.0556,
+          "GOOD": 0.0556,
+          "OK": 0,
+          "X": 0.0222
+        },
+        "ratio": 0.9278,
+        "stars": 4.8333
+      },
+      "otherDancer": {
+        "moves": 90,
+        "share": {
+          "PERFECT": 0.2556,
+          "SUPER": 0.3,
+          "GOOD": 0.2,
+          "OK": 0.1556,
+          "X": 0.0889
+        },
+        "ratio": 0.5767,
+        "stars": 3
+      },
+      "wrongChoreoRatio": 0.5226,
+      "auc": 0.54
+    },
+    "test-views/c02": {
+      "clips": 6,
+      "joints": {
+        "leftShoulder": {
+          "median": 4.8468,
+          "p90": 28.8404,
+          "bias": -0.38,
+          "missing": 0.3167
+        },
+        "rightShoulder": {
+          "median": 4.3723,
+          "p90": 26.677,
+          "bias": 1.3868,
+          "missing": 0.0213
+        },
+        "leftElbow": {
+          "median": 9.8097,
+          "p90": 50.174,
+          "bias": -1.2801,
+          "missing": 0.3501
+        },
+        "rightElbow": {
+          "median": 8.7562,
+          "p90": 47.4394,
+          "bias": -0.4994,
+          "missing": 0.049
+        },
+        "leftHip": {
+          "median": 4.9632,
+          "p90": 12.7613,
+          "bias": -2.2595,
+          "missing": 0.0218
+        },
+        "rightHip": {
+          "median": 4.9195,
+          "p90": 20.0835,
+          "bias": 3.0207,
+          "missing": 0.0015
+        },
+        "leftKnee": {
+          "median": 5.4104,
+          "p90": 17.0767,
+          "bias": 0.5796,
+          "missing": 0.0296
+        },
+        "rightKnee": {
+          "median": 6.7496,
+          "p90": 24.1831,
+          "bias": -3.1928,
+          "missing": 0.0015
+        },
+        "torsoLean": {
+          "median": 1.7157,
+          "p90": 4.3219,
+          "bias": -1.2286,
+          "missing": 0.0015
+        }
+      },
+      "median": 4.9361,
+      "p90": 24.1289,
+      "missing": 0.0881,
+      "own": {
+        "moves": 90,
+        "share": {
+          "PERFECT": 0.8333,
+          "SUPER": 0.0889,
+          "GOOD": 0.0222,
+          "OK": 0.0222,
+          "X": 0.0333
+        },
+        "ratio": 0.9089,
+        "stars": 4.6667
+      },
+      "otherDancer": {
+        "moves": 90,
+        "share": {
+          "PERFECT": 0.2333,
+          "SUPER": 0.3556,
+          "GOOD": 0.2333,
+          "OK": 0.1,
+          "X": 0.0778
+        },
+        "ratio": 0.5956,
+        "stars": 3
+      },
+      "wrongChoreoRatio": 0.5663,
+      "auc": 0.5632
+    },
+    "test-views/c09": {
+      "clips": 6,
+      "joints": {
+        "leftShoulder": {
+          "median": 3.9782,
+          "p90": 14.4471,
+          "bias": -1.0349,
+          "missing": 0.0315
+        },
+        "rightShoulder": {
+          "median": 3.819,
+          "p90": 13.4526,
+          "bias": 0.8748,
+          "missing": 0.0019
+        },
+        "leftElbow": {
+          "median": 7.7326,
+          "p90": 34.744,
+          "bias": 0.7675,
+          "missing": 0.0407
+        },
+        "rightElbow": {
+          "median": 7.2759,
+          "p90": 35.0635,
+          "bias": -1.2775,
+          "missing": 0.0233
+        },
+        "leftHip": {
+          "median": 2.5518,
+          "p90": 7.3653,
+          "bias": 0.5671,
+          "missing": 0.001
+        },
+        "rightHip": {
+          "median": 3.1616,
+          "p90": 13.6647,
+          "bias": 0.9832,
+          "missing": 0.001
+        },
+        "leftKnee": {
+          "median": 4.1515,
+          "p90": 13.0211,
+          "bias": -1.0859,
+          "missing": 0.001
+        },
+        "rightKnee": {
+          "median": 5.1513,
+          "p90": 24.5452,
+          "bias": 0.651,
+          "missing": 0.001
+        },
+        "torsoLean": {
+          "median": 0.9429,
+          "p90": 2.5713,
+          "bias": -0.0259,
+          "missing": 0.001
+        }
+      },
+      "median": 3.6732,
+      "p90": 17.5355,
+      "missing": 0.0114,
+      "own": {
+        "moves": 90,
+        "share": {
+          "PERFECT": 0.8444,
+          "SUPER": 0.1111,
+          "GOOD": 0.0222,
+          "OK": 0,
+          "X": 0.0222
+        },
+        "ratio": 0.9311,
+        "stars": 4.8333
+      },
+      "otherDancer": {
+        "moves": 90,
+        "share": {
+          "PERFECT": 0.1667,
+          "SUPER": 0.3444,
+          "GOOD": 0.2333,
+          "OK": 0.1556,
+          "X": 0.1
+        },
+        "ratio": 0.5322,
+        "stars": 2.8333
+      },
+      "wrongChoreoRatio": 0.5044,
+      "auc": 0.5269
+    },
+    "test/dark": {
+      "clips": 12,
+      "joints": {
+        "leftShoulder": {
+          "median": 4.2847,
+          "p90": 13.4299,
+          "bias": -1.1246,
+          "missing": 0.0798
+        },
+        "rightShoulder": {
+          "median": 3.8034,
+          "p90": 15.0401,
+          "bias": 0.1273,
+          "missing": 0.0749
+        },
+        "leftElbow": {
+          "median": 7.1306,
+          "p90": 26.8919,
+          "bias": 1.9574,
+          "missing": 0.0887
+        },
+        "rightElbow": {
+          "median": 6.6543,
+          "p90": 29.6489,
+          "bias": -0.2178,
+          "missing": 0.0812
+        },
+        "leftHip": {
+          "median": 2.982,
+          "p90": 9.6931,
+          "bias": 0.9777,
+          "missing": 0.0065
+        },
+        "rightHip": {
+          "median": 3.0682,
+          "p90": 11.4908,
+          "bias": 0.7329,
+          "missing": 0.015
+        },
+        "leftKnee": {
+          "median": 4.4148,
+          "p90": 14.5109,
+          "bias": -0.9401,
+          "missing": 0.0075
+        },
+        "rightKnee": {
+          "median": 3.9326,
+          "p90": 20.5724,
+          "bias": 0.2543,
+          "missing": 0.0158
+        },
+        "torsoLean": {
+          "median": 1.1382,
+          "p90": 3.533,
+          "bias": 0.1434,
+          "missing": 0.0036
+        }
+      },
+      "median": 3.6446,
+      "p90": 16.464,
+      "missing": 0.0415,
+      "own": {
+        "moves": 180,
+        "share": {
+          "PERFECT": 0.8722,
+          "SUPER": 0.0611,
+          "GOOD": 0.0278,
+          "OK": 0.0111,
+          "X": 0.0278
+        },
+        "ratio": 0.9283,
+        "stars": 4.75
+      },
+      "otherDancer": {
+        "moves": 180,
+        "share": {
+          "PERFECT": 0.1778,
+          "SUPER": 0.4333,
+          "GOOD": 0.2389,
+          "OK": 0.0889,
+          "X": 0.0611
+        },
+        "ratio": 0.5944,
+        "stars": 3.0833
+      },
+      "wrongChoreoRatio": 0.5148,
+      "auc": 0.5937
+    },
+    "test/small": {
+      "clips": 12,
+      "joints": {
+        "leftShoulder": {
+          "median": 4.2111,
+          "p90": 15.5999,
+          "bias": -0.7429,
+          "missing": 0.0565
+        },
+        "rightShoulder": {
+          "median": 4.2474,
+          "p90": 17.7654,
+          "bias": 0.2926,
+          "missing": 0.0475
+        },
+        "leftElbow": {
+          "median": 7.5517,
+          "p90": 41.3053,
+          "bias": -0.0976,
+          "missing": 0.0696
+        },
+        "rightElbow": {
+          "median": 7.713,
+          "p90": 39.4777,
+          "bias": -0.7083,
+          "missing": 0.0664
+        },
+        "leftHip": {
+          "median": 3.2483,
+          "p90": 9.9745,
+          "bias": 1.2856,
+          "missing": 0.0012
+        },
+        "rightHip": {
+          "median": 3.1006,
+          "p90": 10.5772,
+          "bias": 0.6333,
+          "missing": 0.0109
+        },
+        "leftKnee": {
+          "median": 5.0607,
+          "p90": 15.1438,
+          "bias": -1.8121,
+          "missing": 0.0012
+        },
+        "rightKnee": {
+          "median": 4.5033,
+          "p90": 18.1973,
+          "bias": 0.1722,
+          "missing": 0.0109
+        },
+        "torsoLean": {
+          "median": 1.0854,
+          "p90": 3.3567,
+          "bias": 0.1656,
+          "missing": 0.0012
+        }
+      },
+      "median": 3.8991,
+      "p90": 18.0712,
+      "missing": 0.0295,
+      "own": {
+        "moves": 180,
+        "share": {
+          "PERFECT": 0.8833,
+          "SUPER": 0.0778,
+          "GOOD": 0.0167,
+          "OK": 0.0111,
+          "X": 0.0111
+        },
+        "ratio": 0.9467,
+        "stars": 4.8333
+      },
+      "otherDancer": {
+        "moves": 180,
+        "share": {
+          "PERFECT": 0.2111,
+          "SUPER": 0.4222,
+          "GOOD": 0.2167,
+          "OK": 0.1,
+          "X": 0.05
+        },
+        "ratio": 0.6133,
+        "stars": 3.25
+      },
+      "wrongChoreoRatio": 0.5248,
+      "auc": 0.6079
+    },
+    "test/portrait": {
+      "clips": 12,
+      "joints": {
+        "leftShoulder": {
+          "median": 3.8406,
+          "p90": 12.4847,
+          "bias": -0.9284,
+          "missing": 0.049
+        },
+        "rightShoulder": {
+          "median": 3.5634,
+          "p90": 13.0966,
+          "bias": 0.4364,
+          "missing": 0.0436
+        },
+        "leftElbow": {
+          "median": 6.595,
+          "p90": 27.0389,
+          "bias": 1.5759,
+          "missing": 0.0541
+        },
+        "rightElbow": {
+          "median": 6.6554,
+          "p90": 28.0419,
+          "bias": -0.0762,
+          "missing": 0.0514
+        },
+        "leftHip": {
+          "median": 2.7019,
+          "p90": 8.5843,
+          "bias": 1.0181,
+          "missing": 0
+        },
+        "rightHip": {
+          "median": 2.9805,
+          "p90": 8.8052,
+          "bias": 0.6588,
+          "missing": 0.0133
+        },
+        "leftKnee": {
+          "median": 4.1531,
+          "p90": 13.6254,
+          "bias": -1.1235,
+          "missing": 0
+        },
+        "rightKnee": {
+          "median": 4.1286,
+          "p90": 15.8513,
+          "bias": -0.1277,
+          "missing": 0.0138
+        },
+        "torsoLean": {
+          "median": 1.0501,
+          "p90": 2.7745,
+          "bias": 0.1713,
+          "missing": 0
+        }
+      },
+      "median": 3.4548,
+      "p90": 14.1531,
+      "missing": 0.025,
+      "own": {
+        "moves": 180,
+        "share": {
+          "PERFECT": 0.9333,
+          "SUPER": 0.0278,
+          "GOOD": 0.0278,
+          "OK": 0,
+          "X": 0.0111
+        },
+        "ratio": 0.9639,
+        "stars": 4.9167
+      },
+      "otherDancer": {
+        "moves": 180,
+        "share": {
+          "PERFECT": 0.2056,
+          "SUPER": 0.4111,
+          "GOOD": 0.2222,
+          "OK": 0.0889,
+          "X": 0.0722
+        },
+        "ratio": 0.6,
+        "stars": 3.1667
+      },
+      "wrongChoreoRatio": 0.5026,
+      "auc": 0.6032
+    }
+  },
+  "intervals": {
+    "ratioOwn": {
+      "value": 0.9589,
+      "low": 0.9261,
+      "high": 0.9917
+    },
+    "auc": {
+      "value": 0.6067,
+      "low": 0.4516,
+      "high": 0.7053
+    },
+    "aucMocap": {
+      "value": 0.6007,
+      "low": 0.4627,
+      "high": 0.7012
+    }
+  },
+  "latency": {
+    "lite GPU": {
+      "median": 10.4,
+      "p95": 13.8,
+      "calls": 8128,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)"
+    },
+    "full GPU": {
+      "median": 11.6,
+      "p95": 18.9,
+      "calls": 8128,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)"
+    },
+    "lite CPU": {
+      "median": 14.5,
+      "p95": 16.4,
+      "calls": 2032,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)"
+    },
+    "full CPU": {
+      "median": 21,
+      "p95": 21.4,
+      "calls": 2032,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)"
+    }
+  },
+  "iterations": 1000
+}

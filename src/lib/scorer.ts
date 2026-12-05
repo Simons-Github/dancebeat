@@ -59,7 +59,8 @@ const emptyCounts = (): Record<Rating, number> => ({ PERFECT: 0, SUPER: 0, GOOD:
  *   judging the moves before it (intro skipped via `startOffsetMs`). They do not count, also not in
  *   the reference maximum for the stars. Seeking only goes forward; restarts use `reset()`.
  * - Non-finite times are ignored, so a broken clock never judges the whole song at once.
- * - A move is X when the player stands still although the choreography moves (movement.ts).
+ * - With `movementCheck`, a move is X when the player stands still although the choreography
+ *   moves (movement.ts).
  */
 export class Scorer {
   readonly moves: readonly Move[];
@@ -85,16 +86,21 @@ export class Scorer {
   constructor(
     choreo: Pick<Choreography, "moves" | "frames">,
     difficulty: Difficulty = "normal",
-    /** `movementCheck: false` is for the benchmark only (rating by pose alone). */
-    { movementCheck = true }: { movementCheck?: boolean } = {},
+    /**
+     * Off in the game: the check missed its target on the benchmark's fresh dancers
+     * (docs/benchmark/README.md).
+     */
+    { movementCheck = false }: { movementCheck?: boolean } = {},
   ) {
     this.moves = choreo.moves;
     this.difficulty = difficulty;
     this.targets = choreo.moves.map((m) => frameAt(choreo.frames, m.timeMs)?.angles ?? {});
     this.movementCheck = movementCheck;
-    this.travelTargets = choreo.moves.map((m) =>
-      movementTimes(m.timeMs).map((t) => frameAt(choreo.frames, t)?.angles ?? {}),
-    );
+    this.travelTargets = movementCheck
+      ? choreo.moves.map((m) =>
+          movementTimes(m.timeMs).map((t) => frameAt(choreo.frames, t)?.angles ?? {}),
+        )
+      : [];
     this.reset();
   }
 
