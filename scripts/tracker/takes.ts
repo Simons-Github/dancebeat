@@ -1,5 +1,5 @@
 // The takes of one condition (view, model, degradation) of one split.
-import { CLIPS, VIDEO_FPS, type View } from "./data.ts";
+import { CLIPS, VIDEO_FPS, type BenchClip, type View } from "./data.ts";
 import { degradedName, runName } from "./degrade.ts";
 import type { PoseModel } from "../../src/lib/mediapipe.ts";
 import {
@@ -21,7 +21,7 @@ export interface Condition {
 }
 
 export function loadTakes(
-  split: "dev" | "test",
+  split: BenchClip["split"],
   { view, model, degradation }: Condition,
   only?: (clip: string) => boolean,
 ): Take[] {

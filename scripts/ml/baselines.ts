@@ -3,7 +3,6 @@
  * deviation in degrees (lower = better match), null = not judgeable.
  */
 import { MOVE_WINDOW_MS } from "../../src/lib/scorer.ts";
-import { dtwDeviation } from "../../src/lib/sequence.ts";
 import { angleDeviation } from "../../src/lib/scoring.ts";
 import type { Angles } from "../../src/lib/types.ts";
 import { anglesAt, beatMs, mirrorAngles, type Clip } from "./clips.ts";
@@ -11,6 +10,11 @@ import { SAMPLE_MS, playerTime, windowTimes, type Pair } from "./pairs.ts";
 
 /** DTW band: samples may be matched at most this far apart. */
 export const DTW_BAND_MS = 200;
+/**
+ * Cost of a single unjudgeable cell between two otherwise usable samples: the largest deviation,
+ * so the path never prefers it.
+ */
+const MISSING_COST = 180;
 
 const playerAngles = (ref: Clip, player: Clip, pair: Pair, t: number): Angles => {
   const a = anglesAt(player, playerTime(ref, player, pair.offsetMs, t));
@@ -37,7 +41,49 @@ export function b0Deviation(ref: Clip, player: Clip, pair: Pair): number | null 
   return best;
 }
 
-export { dtwDeviation };
+/**
+ * Dynamic time warping over two equally long sequences inside a band: mean cost along the path of
+ * least total cost. A sample without any judgeable cell (nobody in the picture) is skipped: no
+ * cost and no length. Null when fewer than half of the diagonal cells are judgeable.
+ */
+export function dtwDeviation(
+  target: readonly Angles[],
+  player: readonly Angles[],
+  band: number,
+): number | null {
+  const n = target.length;
+  if (!n || player.length !== n) return null;
+  const cost = target.map((t) => player.map((p) => angleDeviation(p, t)));
+  if (cost.filter((row, i) => row[i] != null).length * 2 < n) return null;
+  const deadRow = cost.map((row) => row.every((c) => c == null));
+  const deadColumn = player.map((_, j) => cost.every((row) => row[j] == null));
+  // total and length of the best path into each cell
+  const total = cost.map((row) => row.map(() => Infinity));
+  const steps = cost.map((row) => row.map(() => 0));
+  for (let i = 0; i < n; i++) {
+    for (let j = Math.max(0, i - band); j <= Math.min(n - 1, i + band); j++) {
+      let from = i === 0 && j === 0 ? 0 : Infinity;
+      let length = 0;
+      // Diagonal first: it wins ties, which keeps paths short.
+      for (const [a, b] of [
+        [i - 1, j - 1],
+        [i - 1, j],
+        [i, j - 1],
+      ] as const) {
+        const v = total[a]?.[b] ?? Infinity;
+        if (v < from) {
+          from = v;
+          length = steps[a]![b]!;
+        }
+      }
+      const skip = deadRow[i]! || deadColumn[j]!;
+      total[i]![j] = from + (skip ? 0 : (cost[i]![j] ?? MISSING_COST));
+      steps[i]![j] = length + (skip ? 0 : 1);
+    }
+  }
+  const length = steps[n - 1]![n - 1]!;
+  return length ? total[n - 1]![n - 1]! / length : null;
+}
 
 /**
  * The window a sequence method sees, [t − 750 ms, t + 250 ms] at 10 Hz in reference time: target

@@ -62,7 +62,9 @@ for (const [name, model, suffix] of [
   ["lite CPU", "lite", ".cpu"],
   ["full CPU", "full", ".cpu"],
 ] as const) {
-  const runs = CLIPS.flatMap((c) => readRun(`${runName(c.clip, "c01", model)}${suffix}`) ?? []);
+  const runs = CLIPS.filter((c) => c.split !== "fresh").flatMap(
+    (c) => readRun(`${runName(c.clip, "c01", model)}${suffix}`) ?? [],
+  );
   // The first calls of a video include warm-up.
   const ms = runs.flatMap((r) => r.detectMs.slice(5));
   latency[name] = {

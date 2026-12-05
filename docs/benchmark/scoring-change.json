@@ -1,0 +1,114 @@
+{
+  "dev": {
+    "clips": 12,
+    "today": {
+      "aucChoreo": 0.6053,
+      "aucTiming": 0.5293,
+      "own": 0.9667,
+      "right": 0.605,
+      "wrong": 0.5161
+    },
+    "candidate": {
+      "aucChoreo": 0.7037,
+      "aucTiming": 0.6296,
+      "own": 0.9933,
+      "right": 0.6189,
+      "wrong": 0.4743
+    },
+    "differences": {
+      "aucChoreo": {
+        "value": 0.0984,
+        "low": 0.0498,
+        "high": 0.1657
+      },
+      "aucTiming": {
+        "value": 0.1004,
+        "low": 0.0833,
+        "high": 0.1444
+      },
+      "gap": {
+        "value": 0.0557,
+        "low": 0.0256,
+        "high": 0.087
+      },
+      "right": {
+        "value": 0.0139,
+        "low": -0.0122,
+        "high": 0.0422
+      }
+    },
+    "criteria": [true, true, true, true, true],
+    "still": {
+      "today": {
+        "aucChoreo": 0.4453,
+        "aucTiming": 0.5,
+        "own": 0.5339,
+        "right": 0.4467,
+        "wrong": 0.5059
+      },
+      "candidate": {
+        "aucChoreo": 0.4222,
+        "aucTiming": 0.5006,
+        "own": 0.65,
+        "right": 0.565,
+        "wrong": 0.6469
+      }
+    }
+  },
+  "test": {
+    "clips": 12,
+    "today": {
+      "aucChoreo": 0.6067,
+      "aucTiming": 0.5227,
+      "own": 0.9589,
+      "right": 0.6161,
+      "wrong": 0.5204
+    },
+    "candidate": {
+      "aucChoreo": 0.6369,
+      "aucTiming": 0.5428,
+      "own": 0.9789,
+      "right": 0.6167,
+      "wrong": 0.4702
+    },
+    "differences": {
+      "aucChoreo": {
+        "value": 0.0302,
+        "low": -0.0092,
+        "high": 0.1108
+      },
+      "aucTiming": {
+        "value": 0.0201,
+        "low": -0.0614,
+        "high": 0.1176
+      },
+      "gap": {
+        "value": 0.0507,
+        "low": 0.0056,
+        "high": 0.0939
+      },
+      "right": {
+        "value": 0.0006,
+        "low": -0.0456,
+        "high": 0.045
+      }
+    },
+    "criteria": [false, false, true, true, true],
+    "still": {
+      "today": {
+        "aucChoreo": 0.459,
+        "aucTiming": 0.5,
+        "own": 0.5356,
+        "right": 0.5139,
+        "wrong": 0.5272
+      },
+      "candidate": {
+        "aucChoreo": 0.4814,
+        "aucTiming": 0.5013,
+        "own": 0.6878,
+        "right": 0.6817,
+        "wrong": 0.6606
+      }
+    }
+  }
+}

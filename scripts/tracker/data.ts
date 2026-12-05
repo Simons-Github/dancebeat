@@ -26,7 +26,8 @@ export type View = (typeof VIEWS)[number];
 export interface BenchClip {
   /** AIST++ name with camera "cAll". */
   clip: string;
-  split: "dev" | "test";
+  /** "fresh": third dancers, added for the movement check after "test" had been looked at. */
+  split: "dev" | "test" | "fresh";
   genre: string;
   views: View[];
 }

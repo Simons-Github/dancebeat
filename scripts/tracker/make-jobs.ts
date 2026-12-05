@@ -1,12 +1,13 @@
 // Writes the job lists of the tracker bench (run: `bun scripts/tracker/make-jobs.ts`):
-// jobs-main.json (live model on every video, "full" on the front views, CPU timing) and
-// jobs-degraded.json (front views of the test clips made worse with ffmpeg).
+// jobs-main.json (live model on every video, "full" on the front views, CPU timing),
+// jobs-degraded.json (front views of the test clips made worse with ffmpeg) and
+// jobs-still.json (a player who stands still, one per clip).
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { CLIPS, base, dataDir, videoName, videoPath } from "./data.ts";
-import { DEGRADATIONS, degradedName, runName } from "./degrade.ts";
+import { DEGRADATIONS, STILL_FILTER, degradedName, runName, stillName } from "./degrade.ts";
 import type { Job } from "./jobs.ts";
 
 /** The camera of a phone: about 30 frames per second of the 59.94 fps video. */
@@ -50,6 +51,19 @@ for (const { clip, split } of CLIPS) {
   }
   console.log(videoName(clip, "c01"));
 }
+const still: Job[] = [];
+for (const { clip } of CLIPS) {
+  const name = stillName(clip);
+  const file = path.join(dataDir, "degraded", `${name}.mp4`);
+  if (!existsSync(file))
+    execFileSync("ffmpeg", [
+      ...["-v", "error", "-i", videoPath(clip, "c01"), "-vf", STILL_FILTER, "-an"],
+      ...["-frames:v", "480", "-r", "60000/1001", "-c:v", "libx264", "-crf", "20"],
+      ...["-pix_fmt", "yuv420p", file],
+    ]);
+  still.push(job(name, file, "lite", "GPU"));
+}
+writeFileSync(path.join(base, "jobs-still.json"), JSON.stringify(still, null, 1));
 writeFileSync(path.join(base, "jobs-main.json"), JSON.stringify(main, null, 1));
 writeFileSync(path.join(base, "jobs-degraded.json"), JSON.stringify(degraded, null, 1));
 console.log(`${main.length} main jobs, ${degraded.length} degraded jobs`);

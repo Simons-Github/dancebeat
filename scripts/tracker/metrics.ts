@@ -125,8 +125,13 @@ export function moveDeviations(ref: Reference, samples: readonly TimedAngles[]):
   });
 }
 
-export function playThrough(ref: Reference, samples: readonly TimedAngles[]): ScoreSnapshot {
-  const scorer = new Scorer(ref);
+/** The game's own Scorer over the samples; without the movement check it rates by pose alone. */
+export function playThrough(
+  ref: Reference,
+  samples: readonly TimedAngles[],
+  movementCheck = false,
+): ScoreSnapshot {
+  const scorer = new Scorer(ref, "normal", { movementCheck });
   for (const s of samples) scorer.sample(s.timeMs, s.angles);
   scorer.sample((ref.moves.at(-1)?.timeMs ?? 0) + 10 * MOVE_WINDOW_MS, null);
   return scorer.snapshot();

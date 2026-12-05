@@ -25,3 +25,7 @@ export const runName = (clip: string, view: string, model: PoseModel) =>
   `${clip.replace("_cAll_", `_${view}_`)}.${model}`;
 export const degradedName = (clip: string, kind: string) =>
   `${runName(clip, "c01", "lite")}.${kind}`;
+
+/** A player who stands still: the first picture of the video, held, with fresh sensor noise. */
+export const STILL_FILTER = "trim=end_frame=1,loop=loop=-1:size=1,noise=alls=8:allf=t";
+export const stillName = (clip: string) => `${runName(clip, "c01", "lite")}.still`;

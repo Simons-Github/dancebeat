@@ -4,7 +4,8 @@ import { frameAt } from "../../src/lib/pose.ts";
 import { MOVE_WINDOW_MS } from "../../src/lib/scorer.ts";
 import { accuracyPoints } from "../../src/lib/scoring.ts";
 import type { Angles } from "../../src/lib/types.ts";
-import { anglesBetween, dtwDeviation, sequenceTimes } from "../../src/lib/sequence.ts";
+import { anglesBetween, movementTimes } from "../../src/lib/movement.ts";
+import { dtwDeviation } from "../ml/baselines.ts";
 import { auc, similarity, type ScoredRow } from "../ml/metrics.ts";
 import { liveSamples, moveDeviations, referenceChoreo, type TimedAngles } from "./metrics.ts";
 import type { Take } from "./summary.ts";
@@ -19,14 +20,14 @@ const endOf = (take: Take) => take.player.at(-1)?.timeMs ?? 0;
 export const single: Method = (truth, take, shiftMs) =>
   moveDeviations(referenceChoreo(truth, take.bpm, endOf(take)), prepare(take, shiftMs));
 
-/** Sequence matching as the game implements it (src/lib/sequence.ts). */
+/** Sequence matching (candidate 1, rejected on the test dancers; docs/benchmark). */
 export const sequence =
   (bandSteps: number): Method =>
   (truth, take, shiftMs) => {
     const ref = referenceChoreo(truth, take.bpm, endOf(take));
     const player = prepare(take, shiftMs);
     return ref.moves.map((m) => {
-      const times = sequenceTimes(m.timeMs).filter((t) => t >= (player[0]?.timeMs ?? 0) - 50);
+      const times = movementTimes(m.timeMs).filter((t) => t >= (player[0]?.timeMs ?? 0) - 50);
       return dtwDeviation(
         times.map((t): Angles => frameAt(ref.frames, t)?.angles ?? {}),
         times.map((t) => anglesBetween(player, t)),

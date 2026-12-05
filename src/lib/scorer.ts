@@ -1,3 +1,10 @@
+import {
+  STILL_SHARE,
+  anglesBetween,
+  movementShare,
+  movementTimes,
+  type AngleSample,
+} from "./movement";
 import { frameAt } from "./pose";
 import {
   accuracyPoints,
@@ -52,11 +59,17 @@ const emptyCounts = (): Record<Rating, number> => ({ PERFECT: 0, SUPER: 0, GOOD:
  *   judging the moves before it (intro skipped via `startOffsetMs`). They do not count, also not in
  *   the reference maximum for the stars. Seeking only goes forward; restarts use `reset()`.
  * - Non-finite times are ignored, so a broken clock never judges the whole song at once.
+ * - A move is X when the player stands still although the choreography moves (movement.ts).
  */
 export class Scorer {
   readonly moves: readonly Move[];
   private readonly targets: Angles[];
   private readonly difficulty: Difficulty;
+  private readonly movementCheck: boolean;
+  /** Target angles on the grid of the movement check, per move. */
+  private readonly travelTargets: Angles[][];
+  /** The player's samples of about the last second, oldest first. */
+  private history: AngleSample[] = [];
   private best: (number | null)[] = [];
   private skipped: boolean[] = [];
   private next = 0;
@@ -69,10 +82,19 @@ export class Scorer {
   private counts = emptyCounts();
   private refMax = 1;
 
-  constructor(choreo: Pick<Choreography, "moves" | "frames">, difficulty: Difficulty = "normal") {
+  constructor(
+    choreo: Pick<Choreography, "moves" | "frames">,
+    difficulty: Difficulty = "normal",
+    /** `movementCheck: false` is for the benchmark only (rating by pose alone). */
+    { movementCheck = true }: { movementCheck?: boolean } = {},
+  ) {
     this.moves = choreo.moves;
     this.difficulty = difficulty;
     this.targets = choreo.moves.map((m) => frameAt(choreo.frames, m.timeMs)?.angles ?? {});
+    this.movementCheck = movementCheck;
+    this.travelTargets = choreo.moves.map((m) =>
+      movementTimes(m.timeMs).map((t) => frameAt(choreo.frames, t)?.angles ?? {}),
+    );
     this.reset();
   }
 
@@ -82,6 +104,7 @@ export class Scorer {
   }
 
   reset() {
+    this.history = [];
     this.best = this.moves.map(() => null);
     this.skipped = this.moves.map(() => false);
     this.next = 0;
@@ -117,6 +140,7 @@ export class Scorer {
   sample(t: number, player: Angles | null, intensityRating?: IntensityRating): MoveResult[] {
     if (!Number.isFinite(t)) return [];
     const moves = this.moves;
+    if (this.movementCheck && !intensityRating) this.remember(t, player);
     if (player) {
       for (let i = this.next; i < moves.length; i++) {
         const m = moves[i];
@@ -134,10 +158,30 @@ export class Scorer {
       const i = this.next++;
       const rating = intensityRating
         ? intensityRating(m, m.timeMs - MOVE_WINDOW_MS, m.timeMs + MOVE_WINDOW_MS)
-        : judge(this.best[i] ?? null, this.difficulty);
+        : this.ratePose(i, m);
       out.push(this.finalize(i, m, rating));
     }
     return out;
+  }
+
+  private remember(t: number, angles: Angles | null) {
+    const last = this.history[this.history.length - 1];
+    if (last && t <= last.timeMs) return;
+    this.history.push({ timeMs: t, angles });
+    // Keep what the next open move may still look at.
+    const from = (this.moves[this.next]?.timeMs ?? t) - 2 * MOVE_WINDOW_MS - 1000;
+    while (this.history.length && this.history[0]!.timeMs < from) this.history.shift();
+  }
+
+  private ratePose(i: number, m: Move): Rating {
+    const rating = judge(this.best[i] ?? null, this.difficulty);
+    if (rating === "X" || !this.movementCheck) return rating;
+    const start = this.history[0]?.timeMs ?? Infinity;
+    const times = movementTimes(m.timeMs);
+    // Before the first sample nothing is known about the player: those grid points do not count.
+    const known = times.map((t) => (t >= start - 50 ? anglesBetween(this.history, t) : {}));
+    const share = movementShare(this.travelTargets[i] ?? [], known);
+    return share != null && share < STILL_SHARE ? "X" : rating;
   }
 
   private finalize(index: number, m: Move, rating: Rating): MoveResult {
