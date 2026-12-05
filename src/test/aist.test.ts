@@ -3,7 +3,9 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 import {
+  AIST_BENCHMARK_GENRES,
   AIST_STANDING_GENRES,
+  AistBenchmarkClipListSchema,
   AIST_STEP_MS,
   AistClipListSchema,
   AistClipSchema,
@@ -554,5 +556,25 @@ describe("end to end: AIST clip to video motion source", () => {
     expect(res.source.clips.length).toBeGreaterThan(0);
     for (const id of ids) expect(id.startsWith("video:aist-")).toBe(true);
     expect(res.source.sequences.flat().sort()).toEqual([...ids].sort());
+  });
+});
+
+describe("benchmark genres", () => {
+  const clip = (genre: string) => ({ name: `${genre}_sBM_cAll_d01_mBR0_ch01`, bpm: 80 });
+
+  it("stay out of the default clip list", () => {
+    for (const genre of AIST_BENCHMARK_GENRES) {
+      expect(AistClipSchema.safeParse(clip(genre)).success).toBe(false);
+      expect(AistClipListSchema.safeParse([clip(genre)]).success).toBe(false);
+      expect((AIST_STANDING_GENRES as readonly string[]).includes(genre)).toBe(false);
+    }
+  });
+
+  it("are only accepted by their own list, which rejects standing genres and duplicates", () => {
+    expect(AistBenchmarkClipListSchema.safeParse(AIST_BENCHMARK_GENRES.map(clip)).success).toBe(
+      true,
+    );
+    expect(AistBenchmarkClipListSchema.safeParse([clip("gHO")]).success).toBe(false);
+    expect(AistBenchmarkClipListSchema.safeParse([clip("gBR"), clip("gBR")]).success).toBe(false);
   });
 });

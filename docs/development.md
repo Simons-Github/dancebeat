@@ -31,10 +31,12 @@ certificate warning once.
 
 The app needs no `.env` file. Secrets are never stored in the repo.
 
-| Variable              | Used by                 | Purpose                                                       |
-| --------------------- | ----------------------- | ------------------------------------------------------------- |
-| `DEV_HTTPS`           | `vite.config.ts`        | Set to `1` by `bun run dev:https`; enables HTTPS and LAN host |
-| `DANCEBEAT_VIDEO_DIR` | `scripts/eval-video.ts` | Folder with dance videos for the video-import benchmark only  |
+| Variable                   | Used by                 | Purpose                                                           |
+| -------------------------- | ----------------------- | ----------------------------------------------------------------- |
+| `DEV_HTTPS`                | `vite.config.ts`        | Set to `1` by `bun run dev:https`; enables HTTPS and LAN host     |
+| `DANCEBEAT_VIDEO_DIR`      | `scripts/eval-video.ts` | Folder with dance videos for the video-import benchmark only      |
+| `DANCEBEAT_AIST_DIR`       | `scripts/ml/bench.ts`   | AIST++ pose tracks of the benchmark (default `Rohdaten/aist`)     |
+| `DANCEBEAT_AIST_EXTRA_DIR` | `scripts/ml/load.ts`    | Tracks of the other AIST++ genres (default `Rohdaten/aist-extra`) |
 
 The Spotify client ID is entered by the user under Settings and stored on the device; Spotify
 tokens live only in `sessionStorage`. The Spotify app needs the redirect URI
@@ -62,7 +64,55 @@ tokens live only in `sessionStorage`. The Spotify app needs the redirect URI
 | `bun run tune-video`        | Parameter search for the video import                                    |
 | `bun run aist-track`        | Convert AIST++ keypoints into pose tracks                                |
 | `bun run aist-music`        | Check tempo and beat phase of AIST music (needs ffmpeg)                  |
+| `bun run ml-bench`          | Scoring benchmark on AIST++ pose tracks (`DANCEBEAT_AIST_DIR`)           |
+| `bun run ml-noise`          | Jitter and missing joints of real pose tracks against AIST++             |
+| `bun run ml-export`         | Training and evaluation features of the scoring model                    |
+| `bun run ml-report`         | Compare a trained scoring model with the baselines (`--name=…`)          |
+| `bun run ml-gates`          | Data checks of AIST++ genres before they are used                        |
+| `bun run ml-export-v2`      | Features of round 2 (leave-one-genre-out, test on Pop and Street Jazz)   |
+| `bun run ml-select`         | Choose the round 2 model on the validation pairs                         |
+| `bun run ml-report-v2`      | Test report of round 2                                                   |
 | `bun run measure-audio`     | Measure tempo, beat phase and energy of demo songs (needs ffmpeg)        |
+
+## Scoring model (Python)
+
+Training runs outside the app on the CPU. Install PyTorch and NumPy into a venv outside the repo
+and always run the scripts isolated (`-I`):
+
+```sh
+uv venv ~/.venvs/dancebeat-ml
+```
+
+```sh
+uv pip install --python ~/.venvs/dancebeat-ml/bin/python -r scripts/ml/requirements.txt
+```
+
+Order: `bun run ml-bench`, `bun run ml-export`, then
+
+```sh
+~/.venvs/dancebeat-ml/bin/python -I scripts/ml/train.py train --name base
+```
+
+```sh
+~/.venvs/dancebeat-ml/bin/python -I scripts/ml/train.py score --name base --split val
+```
+
+```sh
+bun run ml-report --name=base
+```
+
+The test split is scored once per model name (`score --split test`). Features, weights and scores
+land in `eval-results/ml/` (ignored by git). Python tests (not part of `bun run test`):
+`~/.venvs/dancebeat-ml/bin/python -I scripts/ml/test_train.py`.
+
+### Round 2 (more genres)
+
+Break, Pop, Krump and Street Jazz are only converted on request and never into
+`eval-results/aist/` (input of the shipped motion pack):
+`convert.py --benchmark-genres --ignore=ignore_list.txt --out=DIR *.pkl`, then
+`bun run aist-track --benchmark-genres --list=DIR/clips.json --out=Rohdaten/aist-extra DIR/*.aist.json`.
+Then `bun run ml-gates`, `bun run ml-export-v2`, train with `--base eval-results/ml/v2`,
+`bun run ml-select`, score with `train.py score-all`, `bun run ml-report-v2`.
 
 ## Dev-only URLs
 
