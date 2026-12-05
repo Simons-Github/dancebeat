@@ -5,23 +5,33 @@ Piktogramme. Alle Farben, Fonts und Animationskonstanten stehen in `src/theme.ts
 
 ## Grundstil
 
-Y2K als „Gelee-Player“: die App ist ein glänzendes MP3-Gerät aus Gelee-Plastik mit Chrom,
-Pixeldisplay und Strasssteinen. Die Songfarbe färbt das ganze Gerät und die Seite dahinter. Nur
-der Spielbildschirm bleibt dunkel um das Kamerabild.
+Y2K als „Player“: die App ist ein MP3-Gerät, das wie ein echtes Objekt aussehen soll: Gehäuse aus
+mattem Plastik in der Songfarbe, gebürstetes Silber, vertieftes Pixeldisplay hinter Glas und in
+Gold gefasste Steine. Die Songfarbe färbt Gerät und Unterlage. Nur der Spielbildschirm bleibt
+dunkel um das Kamerabild.
 
-- **Farben:** Seite und Gerät sind Mischungen der Songfarbe mit Weiß, Text auf Gerät, Display und
-  Tasten ist die Songfarbe fast schwarz abgedunkelt (`JELLY` in `src/theme.ts`). Text auf weißen
-  Panels in `PLASTIC.ink` / `muted`. Spielbildschirm auf `NIGHT` mit `PAPER`.
+- **Licht:** eine Quelle von oben links. Glanz sitzt oben links, Schlagschatten und die sichtbare
+  Seitenwand liegen rechts unten. Neue Elemente folgen dem.
+- **Tiefe:** nur mit CSS-Verläufen und Schatten, keine Bilddateien und kein WebGL. Die Körnung ist
+  ein SVG-Rauschfilter im Stylesheet.
+- **Farben:** Seite, Gehäuse, Display und Tasten sind Mischungen der Songfarbe mit Weiß (das
+  Gehäuse leicht mit Grau gedämpft), Text darauf ist die Songfarbe fast schwarz abgedunkelt
+  (`JELLY` in `src/theme.ts`). Silber: `TRIM`. Schatten und Seitenwand: `JELLY.shade`. Text auf
+  weißen Panels in `PLASTIC.ink` / `muted`. Spielbildschirm auf `NIGHT` mit `PAPER`. Die
+  Startwerte in `:root` (`src/styles.css`, für Dialoge) müssen zu `theme.ts` passen.
 - **Material** (Utilities in `src/styles.css`):
-  - `plastic-shell`: Gelee-Gehäuse (Menü, Ergebnis, Leiste oben im Spiel).
-  - `chrome-trim`: Chrom um Display, Disc-Fenster, Rad und Knöpfe.
-  - `lcd`: hinterleuchtetes Pixeldisplay in der Songfarbe mit Zeilenraster.
-  - `pixel-key`: eckige Taste mit fester Unterkante.
-  - `candy`: Hauptbutton und aktiver Tab; `panel`: weißes Plastik für Textflächen.
-- **Strass** (`Gems.tsx`): Herz, Stern und funkelnde Glanzpunkte (`GEM`), reine Dekoration, nie
-  über dem Kamerabild.
-- **Lesbarkeit:** `contrast.test.ts` prüft die Textfarben auf Seite, Gehäuse, Display und Tasten
-  für alle Song-Paletten. Importierte Choreografien dürfen beliebige Farben mitbringen; Seite,
+  - `device-case`: das Gerät als Körper mit Seitenwand und Schatten (Menü, Ergebnis).
+  - `plastic-shell`: dasselbe Plastik ohne Wand (Leiste oben im Spiel).
+  - `chrome-trim`: gebürstetes Silber um Display, Disc-Fenster, Rad und Knöpfe.
+  - `well`: in das Gehäuse eingelassene Blende (Display, Disc-Fenster).
+  - `lcd`: hinterleuchtetes Pixeldisplay mit Zeilenraster und Glasreflex in den Ecken.
+  - `candy`: gewölbtes Email in Songfarbe für Hauptbutton, aktiven Tab und Mitteltaste.
+  - `pixel-key`: silberne Taste mit Unterkante; `engraved`: eingeprägte Symbole auf dem Rad.
+  - `panel`: weißes Plastik für Textflächen.
+- **Strass** (`Gems.tsx`, `DeviceDecor.tsx`): Herz, Stern, funkelnde Glanzpunkte, gefasste Steine,
+  Trageschlaufe und Lautsprecherlöcher (`GEM`), reine Dekoration, nie über dem Kamerabild.
+- **Lesbarkeit:** `contrast.test.ts` prüft die Textfarben auf Seite, Gehäuse, Display, Email- und
+  Silbertasten sowie die Radsymbole (mindestens 3:1) für alle Song-Paletten. Importierte Choreografien dürfen beliebige Farben mitbringen; Seite,
   Gehäuse und Panels sind dafür nicht garantiert.
 - **Fokusring:** `--focus`, auf Hell Tinte, über dem Kamerabild Weiß.
 - **Schrift:** Bricolage Grotesque für Titel, Buttons und Fließtext; Pixelify Sans
@@ -50,7 +60,7 @@ der Spielbildschirm bleibt dunkel um das Kamerabild.
 Das Menü ist ein einziges Gerät ohne App-Kopfzeile, mit eigenem Einstellungsknopf.
 
 - **Hochformat** von oben: Schriftzug, Disc-Fenster mit Strass, Display (Titel, Infozeile, Tempo,
-  Schwierigkeit, Sterne), rundes Rad (Mitte „Los geht's“, links und rechts voriger und nächster
+  Schwierigkeit, Sterne), rundes Silberrad (gewölbte Mitteltaste „Los geht's“, links und rechts voriger und nächster
   Song, oben hinzufügen, unten bearbeiten), unten das Disc-Regal.
 - **Querformat:** links Schriftzug und Display, rechts die Disc; unten eine Tastenreihe
   (voriger Song, „Los geht's“, nächster Song), daneben Regal, hinzufügen und bearbeiten.
@@ -73,7 +83,7 @@ sie für den gewählten Song im Display.
   Sternenexplosion, bei Misserfolg rotes „X“.
 - **Wertungs-Popups** (PERFECT, SUPER, GOOD, OK, X): große animierte Schriftzüge, die aufsteigen
   und ausblenden. Farben: `RATING_COLORS`.
-- Oben eine Gelee-Leiste mit einem deckenden Pixeldisplay (Score, Combo, Sternleiste, ohne
+- Oben eine Plastikleiste mit einem deckenden Pixeldisplay (Score, Combo, Sternleiste, ohne
   Unschärfe über dem Video) und eckiger Pausetaste. Die Piktoleiste hat einen Rand in Songfarbe.
   Coach-Silhouette (gefüllt, Verlauf in Songfarbe, heller Rand,
   Glow; Maße in `COACH`) in der linken unteren Ecke, flüssig aus Landmarks bzw. Winkeln interpoliert. Bei YouTube-Songs sitzt
