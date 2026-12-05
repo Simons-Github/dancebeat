@@ -3,23 +3,28 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { Settings } from "lucide-react";
 import { MotionConfig } from "framer-motion";
 
-import { PartyBackground } from "@/components/PartyBackground";
 import { Button } from "@/components/ui/button";
 import { UpdateBanner } from "@/components/UpdateBanner";
 import { SongThemeContext, useSongTheme, type SongTheme } from "@/hooks/useSongTheme";
 import { scrimCss } from "@/lib/contrast";
+import { cn } from "@/lib/utils";
 import {
   APP_BACKGROUND,
   CHROME,
+  DEFAULT_MOTION_LEVEL,
   DEFAULT_SONG_THEME,
-  GLOW,
+  DISC_SPIN_SECONDS,
+  JELLY,
+  NIGHT,
   PAPER,
-  SCRIM,
+  PLASTIC,
+  PLAYER_MOTION,
   THEME_FADE_MS,
+  TRIM,
 } from "@/theme";
 import { useT } from "@/lib/i18n";
 
-/** Full-screen frame: song colors as CSS variables, animated background, header, content slot. */
+/** Full-screen frame: song colors as CSS variables, light plastic page, header, content slot. */
 export function AppShell({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<SongTheme>(DEFAULT_SONG_THEME);
   const value = useMemo(() => ({ theme, setTheme }), [theme]);
@@ -35,28 +40,58 @@ export function AppShell({ children }: { children: ReactNode }) {
 function Frame({ children }: { children: ReactNode }) {
   const { theme } = useSongTheme();
   // The game screen covers everything: no header, no decorative background behind it.
-  const immersive = useRouterState({ select: (s) => s.location.pathname.startsWith("/play/") });
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const immersive = path.startsWith("/play/");
+  // Menu and result are the player device itself and carry their own wordmark and settings knob.
+  const device = path === "/" || path.startsWith("/result/");
   const style = {
     "--song": theme.accent,
     "--song-2": theme.secondary,
     "--theme-fade": `${THEME_FADE_MS}ms`,
-    "--ink": SCRIM.ink,
+    "--ink": PLASTIC.ink,
     "--paper": PAPER,
-    "--night": APP_BACKGROUND,
-    "--glass-bg": scrimCss(APP_BACKGROUND, SCRIM.glass),
+    "--night": NIGHT,
+    "--background": APP_BACKGROUND,
+    "--page-top": PLASTIC.pageTop,
+    "--page-bottom": PLASTIC.pageBottom,
+    "--panel-bg": scrimCss(PLASTIC.label, PLASTIC.panel),
+    "--amber": PLASTIC.amber,
+    "--jelly-page": `${JELLY.page * 100}%`,
+    "--jelly-lcd": `${JELLY.lcd * 100}%`,
+    "--jelly-candy": `${JELLY.candy * 100}%`,
+    "--jelly-ink": `${JELLY.ink * 100}%`,
+    "--jelly-ink-base": JELLY.inkBase,
+    "--lcd-note": `${PLAYER_MOTION.note}s`,
+    "--lcd-level": `${PLAYER_MOTION.level}s`,
+    "--lcd-ticker": `${PLAYER_MOTION.ticker}s`,
+    "--lcd-type": `${PLAYER_MOTION.type}s`,
+    "--lcd-blink": `${PLAYER_MOTION.blink}s`,
+    "--gem-twinkle": `${PLAYER_MOTION.twinkle}s`,
+    "--trim-light": TRIM.light,
+    "--trim-shade": TRIM.shade,
+    "--trim-glint": TRIM.glint,
+    "--trim-dark": TRIM.dark,
+    "--trim-edge": TRIM.edge,
+    "--trim-bezel": TRIM.bezel,
+    "--disc-spin": `${DISC_SPIN_SECONDS[DEFAULT_MOTION_LEVEL]}s`,
+    // Focus rings: ink on light plastic, white over the camera picture.
+    "--focus": immersive ? "#ffffff" : PLASTIC.ink,
     "--chrome-light": CHROME.light,
     "--chrome-mid": CHROME.mid,
     "--chrome-dark": CHROME.dark,
     "--chrome-tint": `${CHROME.tint * 100}%`,
-    "--glow-song": `${GLOW.song * 100}%`,
-    "--glow-secondary": `${GLOW.secondary * 100}%`,
   } as CSSProperties;
   return (
-    <div className="song-frame bg-party relative flex h-dvh flex-col overflow-hidden" style={style}>
+    <div
+      className={cn(
+        "song-frame relative flex h-dvh flex-col overflow-hidden",
+        immersive ? "bg-night text-foreground" : "bg-plastic text-foreground",
+      )}
+      style={style}
+    >
       {!immersive && (
         <>
-          <PartyBackground />
-          <AppHeader />
+          {!device && <AppHeader />}
           <UpdateBanner />
         </>
       )}
@@ -69,20 +104,18 @@ function AppHeader() {
   const t = useT();
   return (
     <header className="safe-pad relative z-20 flex items-center justify-between gap-3 !pb-1">
-      {/* Chrome wordmark, slanted like a Y2K logo. */}
+      {/* Wordmark, slanted like a Y2K logo. */}
       <Link
         to="/"
-        className="rounded-lg px-1 focus-visible:ring-4 focus-visible:ring-gold focus-visible:outline-none"
+        className="rounded-lg px-1 focus-visible:ring-4 focus-visible:ring-focus focus-visible:outline-none"
       >
-        <span className="font-title chrome-text chrome-glow inline-block -skew-x-8 text-3xl leading-tight">
-          DanceBeat
-        </span>
+        <span className="font-title inline-block -skew-x-8 text-3xl leading-tight">DanceBeat</span>
       </Link>
       <Button
         asChild
         variant="secondary"
         size="icon"
-        className="size-11 rounded-full focus-visible:ring-4 focus-visible:ring-gold [&_svg]:size-6"
+        className="size-11 rounded-full focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-6"
       >
         <Link to="/settings" aria-label={t("shell.header.settings")}>
           <Settings aria-hidden />

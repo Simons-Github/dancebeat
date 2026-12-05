@@ -4,6 +4,8 @@
 
 A dance game for one player that runs entirely in the browser. You put your phone down, step back and dance along. The front camera tracks your pose and the game scores every move in real time.
 
+The look is a Y2K jelly MP3 player: the whole device takes the color of the selected song, with a pixel display, a holographic disc and rhinestones.
+
 **Live demo:** [dancebeat.berger-labs.com](https://dancebeat.berger-labs.com). No account needed. The interface is in German or English; switch the language in the settings.
 
 <picture>
@@ -20,6 +22,7 @@ A dance game for one player that runs entirely in the browser. You put your phon
 - Motion mode without the camera: hold the phone and the motion sensor measures your movement on the beat
 - Choreography editor, latency calibration, installable and playable offline
 - Interface in German or English
+- Animated pixel display, a disc that changes with the song, portrait and landscape layouts
 
 <p>
   <img src="docs/screenshots/setup.png" alt="Setup check before the song" width="32%">
@@ -83,4 +86,4 @@ Vitest with Testing Library, jsdom and fake-indexeddb covers scoring, the choreo
 
 [PolyForm Noncommercial 1.0.0](LICENSE.md). The license is non-commercial on purpose, because the AIST dance data may only be used non-commercially.
 
-Credits: AIST++ motion data (Google, CC BY 4.0), choreographies from the AIST Dance Video Database (non-commercial use), MediaPipe and its models (Apache 2.0), Bricolage Grotesque (SIL OFL 1.1). The app lists all third-party content under Settings.
+Credits: AIST++ motion data (Google, CC BY 4.0), choreographies from the AIST Dance Video Database (non-commercial use), MediaPipe and its models (Apache 2.0), Bricolage Grotesque and Pixelify Sans (SIL OFL 1.1). The app lists all third-party content under Settings.

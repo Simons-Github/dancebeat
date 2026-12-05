@@ -13,8 +13,8 @@ import { useT, type MessageKey } from "@/lib/i18n";
 import { SPRING } from "@/theme";
 
 export const GAME_BTN =
-  "btn-pill h-14 gap-2 rounded-full px-8 text-lg focus-visible:ring-4 focus-visible:ring-gold [&_svg]:size-5";
-const PANEL = "glass flex max-w-md flex-col gap-4 rounded-3xl p-6 text-white";
+  "btn-pill h-14 gap-2 rounded-full px-8 text-lg focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-5";
+const PANEL = "panel flex max-w-md flex-col gap-4 rounded-3xl p-6 text-foreground";
 
 /** Dimmed full-screen layer with a centered panel. */
 function Layer({ children, label }: { children: ReactNode; label?: string }) {
@@ -158,7 +158,7 @@ export function PauseMenu({
   return (
     <Layer label={t("shell.pause.title")}>
       <div className={cn(PANEL, "max-h-full w-full overflow-y-auto")}>
-        <h2 className="font-title text-3xl">{t("shell.pause.title")}</h2>
+        <h2 className="lcd rounded-xl px-4 py-2 text-3xl font-bold">{t("shell.pause.title")}</h2>
         {reasonKey && <p className="text-base">{t(reasonKey)}</p>}
         {cameraError && <CameraErrorPanel error={cameraError} onRetry={onRetryCamera} />}
         <div className="flex flex-col gap-3">
@@ -187,7 +187,7 @@ export function PauseMenu({
             {t("shell.pause.quit")}
           </Button>
         </div>
-        <div className="flex flex-col gap-3 border-t border-white/20 pt-4">
+        <div className="flex flex-col gap-3 border-t border-border pt-4">
           {skeleton !== null && (
             <div className="flex items-center justify-between gap-3">
               <Label htmlFor="toggle-skeleton" className="text-base">

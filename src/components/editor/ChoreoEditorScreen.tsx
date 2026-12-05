@@ -248,10 +248,8 @@ export function ChoreoEditorScreen({
       <div className="mx-auto flex w-full max-w-240 flex-col gap-4 pb-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="font-title chrome-text chrome-glow truncate pb-[0.1em] text-4xl sm:text-5xl">
-              {song.title}
-            </h1>
-            <p className="text-base text-white/90">{t("editor.choreo.subtitle")}</p>
+            <h1 className="font-title truncate pb-[0.1em] text-4xl sm:text-5xl">{song.title}</h1>
+            <p className="text-base text-muted-foreground">{t("editor.choreo.subtitle")}</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button asChild size="lg" variant="secondary" className={BTN}>
@@ -303,9 +301,9 @@ export function ChoreoEditorScreen({
                   )}
                   onClick={() => setSelected(i)}
                   className={cn(
-                    "flex w-24 flex-col items-center gap-1 rounded-2xl border-4 p-1.5 text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-gold",
-                    i === nowIndex ? "glow-song bg-song/60" : "bg-black/25",
-                    i === sel ? "border-white" : m.gold ? "border-gold" : "border-white/20",
+                    "flex w-24 flex-col items-center gap-1 rounded-2xl border-4 p-1.5 text-foreground focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus",
+                    i === nowIndex ? "glow-song bg-song/30" : "bg-ink/5",
+                    i === sel ? "border-ink" : m.gold ? "border-gold" : "border-border",
                   )}
                 >
                   <MoveCanvas
@@ -316,7 +314,7 @@ export function ChoreoEditorScreen({
                     className="h-24 w-full"
                   />
                   <span className="flex items-center gap-1 text-sm tabular-nums">
-                    {m.gold && <Star aria-hidden className="size-3.5 fill-gold text-gold" />}
+                    {m.gold && <Star aria-hidden className="size-3.5 fill-gold text-amber-ink" />}
                     {formatMoveTime(moveAudioMs(choreo, i))}
                   </span>
                 </button>
@@ -346,8 +344,8 @@ export function ChoreoEditorScreen({
                   accent={accent}
                   secondary={secondary}
                   className={cn(
-                    "size-36 shrink-0 rounded-2xl border-4 bg-black/25",
-                    move.gold ? "border-gold" : "border-white/20",
+                    "size-36 shrink-0 rounded-2xl border-4 bg-ink/5",
+                    move.gold ? "border-gold" : "border-border",
                   )}
                 />
                 <div className="flex min-w-0 flex-col gap-1">
@@ -503,7 +501,7 @@ export function ChoreoEditorScreen({
                   role="note"
                   className="flex items-start gap-2 text-base font-medium"
                 >
-                  <AlertTriangle aria-hidden className="mt-0.5 size-5 shrink-0 text-gold" />
+                  <AlertTriangle aria-hidden className="mt-0.5 size-5 shrink-0 text-amber-ink" />
                   <span>{t("editor.choreo.tempoSpotify")}</span>
                 </p>
               )}

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { importOptions, type PoseTrackFile } from "@/lib/poseTrackFile";
 import { trackMetrics } from "@/lib/videoChoreo";
 
-const BTN = "h-11 rounded-full px-4 text-base focus-visible:ring-4 focus-visible:ring-gold";
+const BTN = "h-11 rounded-full px-4 text-base focus-visible:ring-4 focus-visible:ring-focus";
 
 const pct = (v: number) => `${Math.round(v * 100)} %`;
 const deg = (v: number | null) => (v === null ? "–" : `${v.toFixed(2)}°`);

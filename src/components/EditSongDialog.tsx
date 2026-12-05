@@ -56,7 +56,7 @@ const TITLE_MAX = 120;
 const ARTIST_MAX = 120;
 
 const BTN =
-  "btn-pill h-12 gap-2 rounded-full px-6 text-base focus-visible:ring-4 focus-visible:ring-gold [&_svg]:size-5";
+  "btn-pill h-12 gap-2 rounded-full px-6 text-base focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-5";
 const INPUT = "h-11 rounded-xl text-base md:text-base";
 const ERROR =
   "rounded-xl bg-destructive px-3 py-2 text-base font-medium text-destructive-foreground";
@@ -90,6 +90,8 @@ interface EditSongDialogProps {
   /** JSON text of the song's choreography export. */
   onExport: (song: Song) => Promise<string>;
   /** Called once the dialogs are gone after a delete; the caller moves focus somewhere useful. */
+  /** Classes for the edit key on the player wheel. */
+  keyClassName?: string;
   onDeleted: () => void;
 }
 
@@ -109,6 +111,7 @@ export function EditSongDialog({
   onCheckMusicVideo,
   onExport,
   onDeleted,
+  keyClassName,
 }: EditSongDialogProps) {
   const t = useT();
   const id = useId();
@@ -309,10 +312,13 @@ export function EditSongDialog({
       {song && (
         <DialogTrigger asChild>
           <Button
-            variant="secondary"
+            variant={keyClassName ? "ghost" : "secondary"}
             size="icon"
             aria-label={t("editor.edit.trigger")}
-            className="btn-pill size-12 shrink-0 focus-visible:ring-4 focus-visible:ring-gold [&_svg]:size-5"
+            className={
+              keyClassName ??
+              "btn-pill size-12 shrink-0 focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-5"
+            }
           >
             <Pencil aria-hidden />
           </Button>

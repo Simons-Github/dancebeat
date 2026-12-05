@@ -16,14 +16,14 @@ function NotFoundComponent() {
   const t = useT();
   return (
     <main className="safe-pad flex min-h-0 flex-1 flex-col items-center justify-center gap-3 text-center">
-      <div className="glass flex max-w-full flex-col items-center gap-3 rounded-3xl px-8 py-6 text-white">
+      <div className="panel flex max-w-full flex-col items-center gap-3 rounded-3xl px-8 py-6 text-foreground">
         <h1 className="font-title text-7xl">404</h1>
         <h2 className="text-2xl font-bold">{t("shell.notFound.title")}</h2>
-        <p className="text-base text-white/90">{t("shell.notFound.body")}</p>
+        <p className="text-base text-muted-foreground">{t("shell.notFound.body")}</p>
         <Button
           asChild
           size="lg"
-          className="btn-pill mt-2 h-14 rounded-full px-8 text-lg focus-visible:ring-4 focus-visible:ring-gold"
+          className="btn-pill mt-2 h-14 rounded-full px-8 text-lg focus-visible:ring-4 focus-visible:ring-focus"
         >
           <Link to="/">{t("shell.home")}</Link>
         </Button>
@@ -38,23 +38,23 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   const t = useT();
 
   return (
-    <div className="bg-party safe-pad flex h-dvh items-center justify-center">
+    <div className="bg-plastic safe-pad flex h-dvh items-center justify-center">
       <div className="max-w-md text-center">
-        <h1 className="font-title text-3xl text-paper">{t("shell.error.title")}</h1>
-        <p className="mt-2 text-xl font-bold text-paper">{t("shell.error.body")}</p>
+        <h1 className="font-title text-3xl text-foreground">{t("shell.error.title")}</h1>
+        <p className="mt-2 text-xl font-bold text-foreground">{t("shell.error.body")}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
               router.invalidate();
               reset();
             }}
-            className="btn-pill inline-flex h-12 items-center justify-center rounded-full bg-primary px-6 text-base text-primary-foreground focus-visible:ring-4 focus-visible:ring-gold focus-visible:outline-none"
+            className="btn-pill inline-flex h-12 items-center justify-center rounded-full bg-primary px-6 text-base text-primary-foreground focus-visible:ring-4 focus-visible:ring-focus focus-visible:outline-none"
           >
             {t("shell.error.retry")}
           </button>
           <a
             href="/"
-            className="btn-pill inline-flex h-12 items-center justify-center rounded-full bg-secondary px-6 text-base text-secondary-foreground focus-visible:ring-4 focus-visible:ring-gold focus-visible:outline-none"
+            className="btn-pill inline-flex h-12 items-center justify-center rounded-full bg-secondary px-6 text-base text-secondary-foreground focus-visible:ring-4 focus-visible:ring-focus focus-visible:outline-none"
           >
             {t("shell.home")}
           </a>

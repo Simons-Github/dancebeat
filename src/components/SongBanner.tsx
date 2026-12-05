@@ -1,15 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { AnimatePresence, motion } from "framer-motion";
+import { FastForward, Rewind } from "lucide-react";
 
 import { AddSongDialog } from "@/components/AddSongDialog";
 import { EditSongDialog } from "@/components/EditSongDialog";
+import { PlayerDisplay } from "@/components/PlayerDisplay";
 import { Button } from "@/components/ui/button";
 import type { SongDetailsPatch } from "@/hooks/useSongLibrary";
-import { Sparkle } from "@/components/Sparkle";
 import type { Song } from "@/lib/types";
-import { SPRING } from "@/theme";
 import { useT } from "@/lib/i18n";
+
+// Keys on the wheel: round icons on the chrome ring in portrait, square pixel keys in landscape.
+const KEY =
+  "jelly-ink size-12 shrink-0 rounded-full focus-visible:ring-4 focus-visible:ring-focus landscape:pixel-key landscape:size-11 landscape:rounded-xl [&_svg]:size-6";
+const GO =
+  "btn-pill aspect-square size-[92%] rounded-full px-1 text-center text-lg leading-tight whitespace-normal [grid-area:go] focus-visible:ring-4 focus-visible:ring-focus landscape:aspect-auto landscape:h-11 landscape:w-full landscape:rounded-xl landscape:text-base";
 
 interface SongBannerProps {
   song: Song | undefined;
@@ -21,6 +26,8 @@ interface SongBannerProps {
   onExport: (song: Song) => Promise<string>;
   onAdd: (song: Song, audio?: Blob, video?: Blob) => Promise<void>;
   onAdded: (song: Song) => void;
+  /** Wheel arrows: select the previous (-1) or next (1) song; absent with fewer than two songs. */
+  onStep?: ((step: -1 | 1) => void) | undefined;
   /** While the library loads, the title stays empty instead of "Kein Song gewählt". */
   loading?: boolean;
 }
@@ -35,6 +42,7 @@ export function SongBanner({
   onExport,
   onAdd,
   onAdded,
+  onStep,
   loading = false,
 }: SongBannerProps) {
   const t = useT();
@@ -53,51 +61,53 @@ export function SongBanner({
     target?.focus();
   }, [refocus]);
 
+  const go = t("shell.banner.go");
   return (
     <section
       ref={sectionRef}
       aria-label={t("shell.banner.aria")}
-      className="flex shrink-0 flex-col gap-3 text-paper landscape:w-[clamp(15rem,34vw,30rem)] landscape:justify-end"
+      className="flex shrink-0 flex-col items-center gap-3 landscape:col-span-2 landscape:col-start-1 landscape:row-span-2 landscape:row-start-2 landscape:grid landscape:grid-cols-subgrid landscape:grid-rows-subgrid landscape:gap-y-3"
     >
-      <div aria-live="polite" className="min-w-0 pb-1">
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.div
-            key={song?.id ?? "none"}
-            initial={{ opacity: 0, x: 28 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -28 }}
-            transition={SPRING}
-            className="relative"
-          >
-            {/* Chrome title; bottom and right padding keep descenders inside the clamp's clip box. */}
-            <p className="font-title chrome-text chrome-glow line-clamp-2 pr-[0.1em] pb-[0.14em] text-[clamp(2.5rem,12vw,5.5rem)] leading-[1.02] break-words landscape:text-[clamp(2rem,5.5vw,5.5rem)]">
-              {loading ? "\u00a0" : (song?.title ?? t("shell.banner.noSong"))}
-            </p>
-            {/* The one ambient motion: a glint on the title's top left corner. */}
-            {!loading && song && (
-              <Sparkle className="animate-twinkle absolute -top-3 -left-3 size-10" />
-            )}
-            <p className="mt-2 truncate text-xl font-bold">{song?.artist ?? " "}</p>
-          </motion.div>
-        </AnimatePresence>
-      </div>
-      {song ? (
+      <PlayerDisplay
+        song={song}
+        loading={loading}
+        className="w-full landscape:col-start-1 landscape:row-start-1 landscape:self-center"
+      />
+      <div className="wheel portrait:chrome-trim landscape:col-span-2 landscape:row-start-2">
         <Button
-          asChild
-          size="lg"
-          className="btn-pill h-16 rounded-full px-10 text-2xl focus-visible:ring-4 focus-visible:ring-gold"
+          type="button"
+          variant="ghost"
+          size="icon"
+          disabled={!onStep}
+          onClick={() => onStep?.(-1)}
+          aria-label={t("shell.banner.prev")}
+          className={`${KEY} [grid-area:prev]`}
         >
-          <Link to="/setup/$songId" params={{ songId: song.id }}>
-            {t("shell.banner.go")}
-          </Link>
+          <Rewind aria-hidden fill="currentColor" />
         </Button>
-      ) : (
-        <Button size="lg" disabled className="btn-pill h-16 rounded-full px-10 text-2xl">
-          {t("shell.banner.go")}
+        {song ? (
+          <Button asChild className={GO}>
+            <Link to="/setup/$songId" params={{ songId: song.id }}>
+              {go}
+            </Link>
+          </Button>
+        ) : (
+          <Button disabled className={GO}>
+            {go}
+          </Button>
+        )}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          disabled={!onStep}
+          onClick={() => onStep?.(1)}
+          aria-label={t("shell.banner.next")}
+          className={`${KEY} [grid-area:next]`}
+        >
+          <FastForward aria-hidden fill="currentColor" />
         </Button>
-      )}
-      <div className="flex items-center gap-3">
-        <AddSongDialog onAdd={onAdd} onAdded={onAdded} />
+        <AddSongDialog onAdd={onAdd} onAdded={onAdded} keyClassName={`${KEY} [grid-area:add]`} />
         <EditSongDialog
           song={song}
           onSave={onSaveDetails}
@@ -107,6 +117,7 @@ export function SongBanner({
           onCheckMusicVideo={onCheckMusicVideo}
           onExport={onExport}
           onDeleted={() => setRefocus((n) => n + 1)}
+          keyClassName={`${KEY} [grid-area:edit]`}
         />
       </div>
     </section>

@@ -43,6 +43,8 @@ export type Rating = "PERFECT" | "SUPER" | "GOOD" | "OK" | "X";
 
 export interface GameResult {
   songId: string;
+  /** Shown on the result display. */
+  songTitle?: string;
   score: number;
   stars: number;
   mega: boolean;

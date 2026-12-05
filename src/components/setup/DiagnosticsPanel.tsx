@@ -23,15 +23,15 @@ export function DiagnosticsPanel({ statsRef }: { statsRef: RefObject<PoseStatsRe
   return (
     <dl
       aria-label={t("settings.diag.label")}
-      className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 rounded-xl bg-black/40 px-3 py-2 text-sm text-white tabular-nums"
+      className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 rounded-xl bg-ink/5 px-3 py-2 text-sm text-foreground tabular-nums"
     >
-      <dt className="text-white/80">{t("settings.diag.detection")}</dt>
+      <dt className="text-muted-foreground">{t("settings.diag.detection")}</dt>
       <dd>{t("settings.diag.fps", { fps: read.fps.toFixed(0) })}</dd>
-      <dt className="text-white/80">{t("settings.diag.inference")}</dt>
+      <dt className="text-muted-foreground">{t("settings.diag.inference")}</dt>
       <dd>{read.inferenceMs.toFixed(1)} ms</dd>
-      <dt className="text-white/80">{t("settings.diag.delegate")}</dt>
+      <dt className="text-muted-foreground">{t("settings.diag.delegate")}</dt>
       <dd>{statsRef.current.delegate ?? "–"}</dd>
-      <dt className="text-white/80">{t("settings.diag.model")}</dt>
+      <dt className="text-muted-foreground">{t("settings.diag.model")}</dt>
       <dd>{statsRef.current.model || "–"}</dd>
     </dl>
   );

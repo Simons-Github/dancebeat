@@ -96,6 +96,15 @@ const FONT_CREDIT: Credit = {
   ],
 };
 
+// Copyright line as in node_modules/@fontsource-variable/pixelify-sans/LICENSE.
+const PIXEL_FONT_CREDIT: Credit = {
+  title: "Schrift Pixelify Sans",
+  lines: [
+    "Copyright 2021 The Pixelify Sans Project Authors (https://github.com/eifetx/Pixelify-Sans). Lizenziert unter der SIL Open Font License 1.1, eingebunden über @fontsource-variable/pixelify-sans.",
+  ],
+  links: [{ label: "Pixelify Sans", href: "https://github.com/eifetx/Pixelify-Sans" }],
+};
+
 const PACKAGES_CREDIT: Credit = {
   title: "Open-Source-Pakete",
   lines: [
@@ -110,5 +119,6 @@ export const CREDITS: readonly Credit[] = [
   ...(SHIPS_AIST ? AIST_CREDITS : []),
   MEDIAPIPE_CREDIT,
   FONT_CREDIT,
+  PIXEL_FONT_CREDIT,
   PACKAGES_CREDIT,
 ];
