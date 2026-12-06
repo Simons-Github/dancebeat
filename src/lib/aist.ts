@@ -51,6 +51,12 @@ export const COCO_TO_MEDIAPIPE: readonly (readonly [coco: number, mediapipe: num
  */
 export const AIST_STANDING_GENRES = ["gHO", "gLH", "gMH", "gLO", "gWA", "gJB"] as const;
 
+/**
+ * The remaining AIST genres. Never part of the motion pack; only the scoring benchmark reads them
+ * (Etappe 16b-v2, `aist-track --benchmark-genres`).
+ */
+export const AIST_BENCHMARK_GENRES = ["gBR", "gPO", "gKR", "gJS"] as const;
+
 /** Genre code (first name token, e.g. "gHO") of an AIST clip name, null without one. */
 export function aistGenre(name: string): string | null {
   return /^(g[A-Z]{2})_/.exec(name)?.[1] ?? null;
@@ -120,9 +126,25 @@ export const AistMusicTableSchema = z.record(
 );
 export type AistMusicTable = z.infer<typeof AistMusicTableSchema>;
 
-export const AistClipListSchema = z
-  .array(AistClipSchema)
-  .refine((list) => new Set(list.map((c) => c.name)).size === list.length, "Clipnamen doppelt");
+const uniqueNames = (list: readonly { name: string }[]) =>
+  new Set(list.map((c) => c.name)).size === list.length;
+
+export const AistClipListSchema = z.array(AistClipSchema).refine(uniqueNames, "Clipnamen doppelt");
+
+/** Clip list of the genres outside the motion pack, only for the scoring benchmark. */
+export const AistBenchmarkClipListSchema = z
+  .array(
+    AistClipSchema.extend({
+      name: z
+        .string()
+        .max(80)
+        .refine(
+          (n) => (AIST_BENCHMARK_GENRES as readonly string[]).includes(aistGenre(n) ?? ""),
+          "Kein Genre des Benchmarks",
+        ),
+    }),
+  )
+  .refine(uniqueNames, "Clipnamen doppelt");
 
 const MISSING: Landmark3d = [0, 0, 0, 0];
 
@@ -176,7 +198,7 @@ export function clipYawDeg(frames: readonly (Landmark3d[] | null)[]): number | n
 }
 
 /** Turns MediaPipe world points about the vertical by `deg` (world yaw convention). */
-function turnWorld(frame: Landmark3d[], deg: number): Landmark3d[] {
+export function turnWorld(frame: Landmark3d[], deg: number): Landmark3d[] {
   return frame.map((p) => {
     // MediaPipe (y down, z away) and the world system (y up, z toward the viewer) share x.
     const [x, y, z] = rotateYaw([p[0], -p[1], -p[2]], deg);
@@ -192,6 +214,12 @@ function median(values: number[]): number {
   const s = [...values].sort((a, b) => a - b);
   const mid = s.length >> 1;
   return s.length % 2 ? s[mid]! : (s[mid - 1]! + s[mid]!) / 2;
+}
+
+/** Skeleton and 2D landmarks of world points as the front camera of a track sees them. */
+export function cameraView(world: Landmark3d[]) {
+  const skeleton = fromLandmarks3d(world);
+  return { skeleton, landmarks: toCamera(project(skeleton)) };
 }
 
 /**
@@ -225,9 +253,9 @@ export function aistPoseTrack(
       return { timeMs, landmarks: null, world: null };
     }
     const turned = turnWorld(world, -yaw);
-    const sk = fromLandmarks3d(turned);
-    if (sk.bones.neck) forward.push(sk.bones.neck[2]);
-    return { timeMs, landmarks: toCamera(project(sk)), world: turned };
+    const { skeleton, landmarks } = cameraView(turned);
+    if (skeleton.bones.neck) forward.push(skeleton.bones.neck[2]);
+    return { timeMs, landmarks, world: turned };
   });
 
   const warnings: string[] = [];

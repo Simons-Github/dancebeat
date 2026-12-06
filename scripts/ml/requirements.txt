@@ -1,0 +1,4 @@
+# Training of the scoring model (scripts/ml/train.py). Install into a venv outside the repo,
+# run isolated: <venv>/bin/python -I scripts/ml/train.py
+numpy==2.5.5
+torch==2.15.0

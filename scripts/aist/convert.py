@@ -29,6 +29,9 @@ JOINTS = 17
 
 # Same set as AIST_STANDING_GENRES in src/lib/aist.ts.
 STANDING_GENRES = ("gHO", "gLH", "gMH", "gLO", "gWA", "gJB")
+# The other genres, only converted on request (scoring benchmark, Etappe 16b-v2). Same set as
+# AIST_BENCHMARK_GENRES in src/lib/aist.ts.
+EXTRA_GENRES = ("gBR", "gPO", "gKR", "gJS")
 
 # Tempo of the music pieces m<genre>0..5 (AIST Dance DB, data formats page): House 110-135 in
 # steps of 5, all other genres 80-130 in steps of 10.
@@ -91,10 +94,10 @@ def to_json(arr: np.ndarray) -> dict:
     return {"fps": FPS, "joints": joints}
 
 
-def clip_entry(name: str) -> dict | None:
+def clip_entry(name: str, genres: tuple = STANDING_GENRES) -> dict | None:
     """Clip list entry with the music BPM, None for other genres or names."""
     m = NAME.match(name)
-    if not m or f"g{m[1]}" not in STANDING_GENRES or m[2] != m[1]:
+    if not m or f"g{m[1]}" not in genres or m[2] != m[1]:
         return None
     return {"name": name, "bpm": music_bpm(m[2], int(m[3]))}
 
@@ -103,6 +106,11 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--ignore", type=Path, help="ignore_list.txt von AIST++")
+    parser.add_argument(
+        "--benchmark-genres",
+        action="store_true",
+        help="nur die Genres ohne stehenden Tanz (Break, Pop, Krump, Street Jazz) für den Benchmark",
+    )
     parser.add_argument("inputs", nargs="+", type=Path)
     args = parser.parse_args(argv)
 
@@ -114,7 +122,7 @@ def main(argv: list[str]) -> int:
     clips, failed, skipped = [], 0, 0
     for path in args.inputs:
         name = path.name.removesuffix(".pkl")
-        entry = clip_entry(name)
+        entry = clip_entry(name, EXTRA_GENRES if args.benchmark_genres else STANDING_GENRES)
         if entry is None or name in ignored:
             skipped += 1
             continue

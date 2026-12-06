@@ -32,13 +32,13 @@ The look is a Y2K jelly MP3 player: the whole device takes the color of the sele
 
 ## Tech stack
 
-| | |
-| --- | --- |
-| UI | React 19, TypeScript (strict), TanStack Router and Query, Tailwind CSS 4, shadcn/ui |
-| Pose detection | MediaPipe Pose Landmarker, models hosted with the app |
-| Storage | IndexedDB, validated with zod |
-| Offline | Custom service worker built by a Vite plugin |
-| Tooling | Bun, Vite, Vitest, Testing Library, GitHub Actions, Vercel |
+|                |                                                                                     |
+| -------------- | ----------------------------------------------------------------------------------- |
+| UI             | React 19, TypeScript (strict), TanStack Router and Query, Tailwind CSS 4, shadcn/ui |
+| Pose detection | MediaPipe Pose Landmarker, models hosted with the app                               |
+| Storage        | IndexedDB, validated with zod                                                       |
+| Offline        | Custom service worker built by a Vite plugin                                        |
+| Tooling        | Bun, Vite, Vitest, Testing Library, GitHub Actions, Vercel                          |
 
 ## How it works
 
@@ -74,6 +74,13 @@ The first run downloads the MediaPipe models (about 15 MB). No `.env` is needed.
 ## Tests
 
 Vitest with Testing Library, jsdom and fake-indexeddb covers scoring, the choreography generator, the song library, data migrations and the main screens. CI runs the type check, lint, tests and build on every push.
+
+## Benchmark
+
+How good is the scoring, measured without dancing: professional dancers' videos go through the app's
+own tracker and are compared with 3D motion capture. The tracker's median joint angle error on
+frontal studio video is 3.4°; the scoring rule turned out to be the weaker part.
+[Method, results and limits](docs/benchmark/README.md).
 
 ## Limitations
 

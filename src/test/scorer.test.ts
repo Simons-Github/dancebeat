@@ -213,3 +213,28 @@ describe("Bewegungsmodus (intensityRating)", () => {
     expect(results[1]?.points).toBe(POINTS.GOOD * GOLD_FACTOR);
   });
 });
+
+describe("Bewegungs-Check", () => {
+  it("wertet Stillstehen als X, wo die Choreo sich bewegt", () => {
+    const c = choreo(6);
+    const s = new Scorer(c, "normal", { movementCheck: true });
+    const still = s.target(0)!;
+    for (let t = 0; t <= 8000; t += 100) s.sample(t, still);
+    // Ohne Check wären die Moves mit derselben Zielpose PERFECT.
+    expect(s.snapshot().counts.X).toBeGreaterThanOrEqual(5);
+    const poseOnly = new Scorer(c);
+    for (let t = 0; t <= 8000; t += 100) poseOnly.sample(t, still);
+    expect(poseOnly.snapshot().counts.PERFECT).toBeGreaterThanOrEqual(3);
+  });
+
+  it("lässt eine gehaltene Pose gelten, wo auch die Choreo stillsteht", () => {
+    const c = makeChoreo([
+      { la: 90, ra: 90 },
+      { la: 90, ra: 90 },
+      { la: 90, ra: 90 },
+    ]);
+    const s = new Scorer(c, "normal", { movementCheck: true });
+    for (let t = 0; t <= 4000; t += 100) s.sample(t, s.target(0)!);
+    expect(s.snapshot().counts.X).toBe(0);
+  });
+});
