@@ -37,7 +37,7 @@ export function ResultScreen({ result: r }: { result: GameResult }) {
     <main className="safe-pad flex min-h-0 flex-1 flex-col items-center justify-center">
       {party && <Confetti />}
       {/* The player again, now showing the result. */}
-      <div className="plastic-shell flex min-h-0 w-full max-w-[30rem] flex-1 flex-col justify-evenly gap-3 overflow-y-auto rounded-[clamp(2.5rem,17vw,4.5rem)] px-5 py-6 text-center landscape:grid landscape:max-h-[40rem] landscape:max-w-[64rem] landscape:grid-cols-2 landscape:content-center landscape:items-center landscape:gap-x-5 landscape:rounded-[2.5rem] landscape:py-4">
+      <div className="device-case mr-4 mb-4 flex min-h-0 w-full max-w-[30rem] flex-1 flex-col justify-evenly gap-3 overflow-y-auto rounded-[clamp(2.5rem,17vw,4.5rem)] px-5 py-6 text-center landscape:grid landscape:max-h-[40rem] landscape:max-w-[64rem] landscape:grid-cols-2 landscape:content-center landscape:items-center landscape:gap-x-5 landscape:rounded-[2.5rem] landscape:py-4">
         <section
           className="flex flex-col items-center gap-3 landscape:gap-2"
           aria-label={t("shell.result.score")}
@@ -46,7 +46,7 @@ export function ResultScreen({ result: r }: { result: GameResult }) {
             {r.songTitle ?? "DanceBeat"}
           </p>
           <div className="relative w-full">
-            <div className="chrome-trim rounded-[1.4rem] p-2">
+            <div className="chrome-trim well rounded-[1.4rem] p-2.5">
               <div className="lcd flex flex-col items-center gap-2 rounded-2xl px-3 py-3 landscape:gap-1 landscape:py-2">
                 <div aria-hidden className="flex w-full items-center justify-between text-xs">
                   <LevelBars />

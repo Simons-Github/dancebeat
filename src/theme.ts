@@ -36,17 +36,25 @@ export const PLASTIC = {
 } as const;
 
 /**
- * Jelly plastic in the song color: shares of that color mixed into white (display, candy buttons)
- * or into `inkBase` (text on display and buttons). Same maths in CSS (`color-mix in srgb`) and in
- * contrast.test.ts.
+ * The player's plastic in the song color. Shares of that color mixed into white (page, body,
+ * display, enamel buttons) or into `inkBase` (text, engraved wheel icons). The body is dulled a
+ * little with `dust`; `shade` colors every shadow and the side wall; `bodyShade` is the darkest
+ * share of `shade` over the body face. Same maths in CSS (`color-mix in srgb`) and in
+ * contrast.test.ts; the defaults in src/styles.css (used by dialogs) must stay in sync.
  */
 export const JELLY = {
-  page: 0.22,
-  body: 0.55,
-  lcd: 0.24,
-  candy: 0.45,
-  ink: 0.34,
+  page: 0.14,
+  body: 0.52,
+  dust: "#8C7684",
+  dustShare: 0.14,
+  bodyShade: 0.12,
+  lcd: 0.13,
+  candy: 0.5,
+  candyLight: 0.26,
+  ink: 0.28,
+  icon: 0.38,
   inkBase: "#14000C",
+  shade: "#2D081C",
 } as const;
 
 /** One turn of the selected song disc (s) per motion level; 0 = stands still. */
@@ -152,14 +160,12 @@ export const MIN_CONTRAST = { text: 4.5, large: 3 } as const;
 
 export const FLAME = "#FF8A00";
 
-/** Polished metal around display, disc window, wheel and knobs. */
+/** Brushed, slightly warm silver around display, disc window, wheel and knobs; light top left. */
 export const TRIM = {
-  light: "#FFFFFF",
-  shade: "#C3C8D4",
-  glint: "#F6F8FC",
-  dark: "#8E95A8",
-  edge: "#E8EBF2",
-  bezel: "#D9DDE7",
+  light: "#EEEBE7",
+  mid: "#C4BFBA",
+  dark: "#86807C",
+  deep: "#5F5956",
 } as const;
 
 /** Timing (s) of the moving lettering on the player display and of the twinkling rhinestones. */
@@ -190,7 +196,14 @@ export const DISC_HOLO = [
 ] as const;
 
 /** Gold setting of the rhinestones on the player. */
-export const GEM = { setting: "#F3D38A", glint: "#E7C47A" } as const;
+export const GEM = {
+  setting: "#F3D38A",
+  glint: "#E7C47A",
+  /** Gold of the stones set into the case: highlight, body, shaded side. */
+  goldLight: "#F8E6AC",
+  gold: "#C6A04D",
+  goldDark: "#7B5C20",
+} as const;
 
 export const FLAME_GRADIENT = {
   tip: "#FFE66B",

@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 
 import { getSettings, saveSettings } from "@/lib/settings";
 
+import { CaseStones, StrapLoop } from "@/components/DeviceDecor";
 import { Glint, HeartGem, StarGem } from "@/components/Gems";
 import { SongBanner } from "@/components/SongBanner";
 import { SongCover } from "@/components/SongCover";
@@ -105,27 +106,24 @@ export function SongLibrary({
   return (
     <main className="safe-pad flex min-h-0 flex-1 flex-col items-center !pt-2">
       <h1 className="sr-only">{t("shell.library.title")}</h1>
-      <div className="relative flex min-h-0 w-full max-w-[30rem] flex-1 flex-col pt-5 landscape:max-h-[40rem] landscape:max-w-[64rem] landscape:self-center landscape:pt-0 landscape:my-auto">
+      <div className="relative flex min-h-0 w-full max-w-[30rem] flex-1 flex-col pt-11 landscape:max-h-[40rem] landscape:max-w-[64rem] landscape:self-center landscape:pt-0 landscape:my-auto">
         {/* Strap loop on top of the case, and the settings knob. */}
-        <span
-          aria-hidden
-          className="chrome-trim absolute top-0 left-10 size-11 rounded-full [mask-image:radial-gradient(circle,transparent_40%,black_42%)] landscape:hidden"
-        />
+        <StrapLoop className="absolute -top-0.5 left-10 w-[4.4rem] landscape:hidden" />
         <Link
           to="/settings"
           aria-label={t("shell.header.settings")}
-          className="chrome-trim jelly-ink absolute top-0 right-6 z-20 flex size-12 items-center justify-center rounded-full outline-none focus-visible:ring-4 focus-visible:ring-focus landscape:top-3 landscape:right-4 landscape:size-11"
+          className="knob chrome-trim jelly-ink absolute top-1.5 right-7 z-20 flex size-[3.4rem] items-center justify-center rounded-full outline-none focus-visible:ring-4 focus-visible:ring-focus landscape:top-3 landscape:right-6 landscape:size-11"
         >
           <Settings aria-hidden className="size-6" />
         </Link>
-        <div className="plastic-shell relative z-10 flex min-h-0 flex-1 flex-col gap-3 rounded-[clamp(2.5rem,17vw,4.5rem)] px-5 pt-5 pb-5 landscape:grid landscape:grid-cols-2 landscape:grid-rows-[auto_1fr_auto] landscape:gap-x-5 landscape:gap-y-2 landscape:rounded-[2.5rem] landscape:px-6 landscape:py-4">
+        <div className="device-case relative z-10 mr-4 mb-4 ml-1 flex min-h-0 flex-1 flex-col gap-3 rounded-[clamp(2.5rem,17vw,4.5rem)] px-5 pt-5 pb-5 landscape:ml-2 landscape:grid landscape:grid-cols-2 landscape:grid-rows-[auto_1fr_auto] landscape:gap-x-5 landscape:gap-y-2 landscape:rounded-[2.5rem] landscape:px-6 landscape:py-4">
           {/* Side keys of the case. */}
           <span
             aria-hidden
-            className="absolute top-[34%] -left-1.5 flex flex-col gap-2 landscape:hidden"
+            className="absolute top-[34%] -left-2 flex flex-col gap-3 landscape:hidden"
           >
-            <span className="chrome-trim h-12 w-2.5 rounded-full" />
-            <span className="chrome-trim h-8 w-2.5 rounded-full" />
+            <span className="chrome-trim h-12 w-3 rounded-md" />
+            <span className="chrome-trim h-8 w-3 rounded-md" />
           </span>
           <p
             aria-hidden
@@ -133,6 +131,7 @@ export function SongLibrary({
           >
             DanceBeat
           </p>
+          <CaseStones className="absolute inset-x-5 bottom-[7.5rem] h-[clamp(10.25rem,25dvh,14rem)] landscape:hidden" />
           {/* Disc window; gems sit on its rim. */}
           <div className="flex min-h-24 flex-1 items-center justify-center [container-type:size] landscape:col-start-2 landscape:row-span-2 landscape:row-start-1 landscape:h-full">
             {!loading && songs.length === 0 ? (
@@ -142,7 +141,7 @@ export function SongLibrary({
               </div>
             ) : (
               <div className="relative aspect-square size-[min(94cqw,94cqh,22rem)]">
-                <div className="chrome-trim absolute inset-0 rounded-full p-[4%]">
+                <div className="chrome-trim well absolute inset-0 rounded-full p-[4%]">
                   <div className="relative size-full">
                     <AnimatePresence initial={false}>
                       {selected && (
@@ -188,7 +187,7 @@ export function SongLibrary({
             loading={loading}
           />
           {/* The rack. In landscape it sits right of the keys and leaves room for add and edit. */}
-          <div className="z-10 h-[4.5rem] min-w-0 shrink-0 landscape:col-start-2 landscape:row-start-3 landscape:mr-[6.5rem] landscape:self-center">
+          <div className="z-10 rounded-full shadow-[inset_3px_5px_8px_color-mix(in_srgb,var(--shade)_45%,transparent),0_2px_0_rgb(255_255_255/0.45)] bg-[color-mix(in_srgb,var(--shade)_16%,transparent)] h-[4.5rem] min-w-0 shrink-0 landscape:col-start-2 landscape:row-start-3 landscape:mr-[6.5rem] landscape:self-center">
             {loading ? (
               <div
                 role="status"
