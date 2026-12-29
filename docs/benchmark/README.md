@@ -14,8 +14,9 @@ AIST++ 3D keypoints of the same performances are the reference.
   dancer) earns an accuracy
   ratio of 0.62, a different choreography of the same genre and music 0.52. The gap is the same when mocap replaces the tracker, so a better tracker would not close it.
 - **A player who stands still collects 26-43 % of the accuracy points.**
-- **Neither of two fixes met its criteria**, so the game's scoring is unchanged. The second one
-  (a movement check) is in the code, switched off.
+- **None of three fixes met all its criteria.** The second one (a movement check) and the third one
+  (sequence matching, imported videos only) were switched on in the game afterwards anyway; the
+  measurements below of the rule "today" are without them.
 
 ## Setup
 
@@ -89,7 +90,7 @@ numbers in [scoring-change.json](scoring-change.json)).
 On the development dancers the same candidate had gained about 0.10 in both AUCs. It also rewarded
 a motionless standing pose more than today's rule (ratio 0.68 instead of 0.51 on the test clips).
 
-## Fix 2: movement check (built, switched off)
+## Fix 2: movement check
 
 A move is X when the player's joints travel less than 5 % as far as the choreography's
 (`src/lib/movement.ts`). "Standing still" is a video that holds the first picture, with fresh
@@ -105,10 +106,30 @@ sensor noise, run through the tracker. Criteria fixed before the fresh dancers w
 | own mocap, today → check          | 0.967 → 0.967 | 0.959 → 0.959 | 0.988 → 0.988 |
 
 On the fresh dancers the check cuts the points for standing still by about three quarters and costs
-the dancers nothing measurable, but it misses the target of at most 0.05. By the rule set
-beforehand it is therefore not switched on. What is left comes from moves the check skips because
-the choreography hardly moves (20 % of the fresh moves) and from tracker jitter that passes as
-movement.
+the dancers nothing measurable. It did not meet every criterion fixed beforehand, and it was switched
+on in the game afterwards anyway, because it is clearly better than no check. What still gets through
+comes from moves the check skips because the choreography hardly moves (20 % of the fresh moves) and
+from tracker jitter that passes as movement.
+
+## Fix 3: sequence matching for imported moves
+
+A second attempt at fix 1, together with the movement check, with rating limits from the validation
+pairs of the earlier benchmark and only for moves imported from a video
+(`src/lib/sequence.ts`, criteria in [preregistration-sequence.md](preregistration-sequence.md),
+numbers in [sequence-mocap.json](sequence-mocap.json) and [sequence.json](sequence.json)).
+
+| change against the pose rule    | mocap, Pop and Street Jazz (478 pairs) | tracker, fresh (10 clips) |
+| ------------------------------- | -------------------------------------- | ------------------------- |
+| gap right − other choreography  | +0.012 (+0.000 to +0.025)              | +0.059 (+0.001 to +0.117) |
+| gap right − half a beat late    | +0.007 (−0.001 to +0.016)              | +0.061 (+0.027 to +0.095) |
+| ratio of the right choreography | +0.070 (+0.057 to +0.083)              | +0.085 (+0.032 to +0.137) |
+
+The tracker criteria were met. On motion capture both gaps had to grow with an interval above 0,
+and both intervals reach 0, so by the rule set beforehand it
+should have stayed off. It was **switched on in the game afterwards anyway**, for imported videos. Both the right
+and the other choreography earn more points than before: with these limits the rule is more lenient,
+and most of the gain in AUC does not arrive in the points. On the fresh clips standing still rises
+from 0.11 to 0.13.
 
 ## Speed (Apple M4, headless Chrome, 1920 × 1080 video)
 
@@ -146,6 +167,8 @@ bun scripts/tracker/check-alignment.ts
 bun scripts/tracker/report.ts           # results.json
 bun scripts/tracker/compare.ts          # scoring-change.json
 bun scripts/tracker/compare-movement.ts # movement-check.json
+bun scripts/tracker/compare-sequence.ts # sequence.json
+bun scripts/ml/compare-sequence.ts      # sequence-mocap.json (DANCEBEAT_AIST_EXTRA_DIR)
 ```
 
 The runner needs Google Chrome (`$CHROME` overrides the path). No camera is opened.

@@ -1,0 +1,33 @@
+{
+  "genres": ["JS", "PO"],
+  "classes": 20,
+  "pairs": 478,
+  "pose": {
+    "right": 0.8153,
+    "wrong": 0.5803,
+    "late": 0.8061
+  },
+  "sequence": {
+    "right": 0.8852,
+    "wrong": 0.6381,
+    "late": 0.869
+  },
+  "change": {
+    "gapWrong": {
+      "value": 0.0121,
+      "low": 0,
+      "high": 0.0255
+    },
+    "gapLate": {
+      "value": 0.007,
+      "low": -0.0008,
+      "high": 0.0158
+    },
+    "right": {
+      "value": 0.0699,
+      "low": 0.0571,
+      "high": 0.0829
+    }
+  },
+  "criteria": [false, false, true]
+}

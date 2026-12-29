@@ -23,7 +23,7 @@ export interface ScoringPort {
  */
 export function useScoring(choreo: Choreography | null, difficulty: Difficulty) {
   const scorer = useMemo(
-    () => (choreo ? new Scorer(choreo, difficulty) : null),
+    () => (choreo ? new Scorer(choreo, difficulty, { movementCheck: true, sequence: true }) : null),
     [choreo, difficulty],
   );
   const scorerRef = useRef(scorer);

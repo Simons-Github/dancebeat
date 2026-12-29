@@ -15,6 +15,8 @@ Abweichungen von der ursprünglichen Beschreibung sind mit **Abweichung** markie
 3. Für jeden Move, dessen Fenster `t` enthält (**±250 ms** um `move.timeMs`), wird die
    Abweichung zu den Soll-Winkeln berechnet. Pro Move zählt die **beste** (kleinste) Abweichung.
    Die Soll-Winkel werden einmal pro Move vorberechnet (`frameAt` zum Zeitpunkt `move.timeMs`).
+   Moves aus importierten Videos werden stattdessen nach dem Verlauf bewertet, siehe
+   [Sequenzvergleich](#sequenzvergleich).
 4. Ist das Fenster vorbei, wird der Move bewertet: Punkte, Combo, Zähler, letztes Urteil.
 5. Gab es im Fenster keine bewertbare Pose, ist das Urteil **X**. Kommen gar keine Kamerabilder
    mehr (über 400 ms), schließt die Uhr die Fenster trotzdem (`sample(t − 400, null)`), damit die
@@ -24,11 +26,38 @@ Abweichungen von der ursprünglichen Beschreibung sind mit **Abweichung** markie
 
 React rendert nur, wenn ein Move bewertet wurde (etwa einmal pro Move), nie pro Probe.
 
-## Bewegungs-Check (aus)
+## Bewegungs-Check
 
-`new Scorer(choreo, difficulty, { movementCheck: true })` wertet einen Move als X, wenn der Spieler
-stillsteht, obwohl sich die Choreografie bewegt (`src/lib/movement.ts`). Im Spiel ist der Check
-**aus**: Im [Benchmark](benchmark/README.md#fix-2-movement-check-built-switched-off) hat er sein vorab gesetztes Ziel verfehlt (0,11 statt höchstens 0,05 bei den neuen Tänzern).
+Im Spiel (`useScoring`) wird ein Move als X gewertet, wenn der Spieler stillsteht, obwohl sich die
+Choreografie bewegt (`src/lib/movement.ts`). Verglichen wird, wie weit sich die Gelenkwinkel in der
+Sekunde um den Move bewegen; X bei weniger als 5 % der Bewegung der Choreografie. Moves, bei denen
+sich die Choreografie selbst kaum bewegt (unter 20°), werden nicht geprüft. Im Bewegungsmodus gilt
+der Check nicht.
+
+Im [Benchmark](benchmark/README.md#fix-2-movement-check) sinkt die Quote für Stillstehen bei den
+neuen Tänzern von 0,43 auf 0,11, die der richtigen Choreografie bleibt gleich. Er fängt also nicht
+alles ab. `new Scorer(…)` ohne Option wertet weiter nur die Pose, so messen die Benchmark-Skripte.
+Am Gerät ist der Check noch nicht geprüft.
+
+## Sequenzvergleich
+
+Im Spiel (`useScoring`, Option `sequence` des `Scorer`) zählt bei importierten Videos die ganze
+Sekunde `[Move − 750 ms, Move + 250 ms]` statt der besten Einzelpose (DTW, 100 ms Spielraum,
+`src/lib/sequence.ts`). Eingeschaltet am 2026-12-29 auf Entscheidung des Nutzers, obwohl er im
+[Benchmark](benchmark/README.md#fix-3-sequence-matching-for-imported-moves) zwei der vorab gesetzten
+Kriterien verfehlt hat: Auf Mocap ist nicht belegt, dass der Abstand zwischen richtiger und falscher
+Choreografie wächst. Er gibt insgesamt mehr Punkte als die Einzelpose, auch für die falsche
+Choreografie. Highscores importierter Songs von vorher sind deshalb nicht direkt vergleichbar. Am
+Gerät ist er noch nicht geprüft.
+
+- **Welche Moves:** `iconId` „video“, dazu im Editor ergänzte Moves („editor“) in einer Choreografie
+  mit Video-Moves. Generierte Choreografien behalten die Einzelpose, weil ihre schnellen Übergänge
+  darauf bauen, dass nur der Haltepunkt zählt.
+- **Urteilsgrenzen** (normal): 24 / 37 / 50 / 60° statt 15 / 30 / 45 / 60°. Auf den
+  Validierungspaaren des Modell-Benchmarks bekommt die richtige Choreografie damit dieselben
+  Anteile je Urteil wie mit der Einzelpose.
+- **Songanfang und Seek:** Ist zu wenig vom Fenster bekannt, zählt die Einzelpose. War der Spieler
+  im Fenster überwiegend nicht zu sehen: X.
 
 ## Zeitbasis
 

@@ -23,8 +23,9 @@ const mean = (v: readonly number[]) => v.reduce((a, b) => a + b, 0) / v.length;
 
 function ratios(takes: readonly (Take & Pair)[], check: boolean) {
   const play = (t: Take, truth: TimedAngles[], player: TimedAngles[]) =>
-    playThrough(referenceChoreo(truth, t.bpm, t.player.at(-1)!.timeMs), liveSamples(player), check)
-      .ratio;
+    playThrough(referenceChoreo(truth, t.bpm, t.player.at(-1)!.timeMs), liveSamples(player), {
+      movementCheck: check,
+    }).ratio;
   return {
     still: mean(takes.map((t) => play(t, t.others[t.choreo]!, t.still))),
     right: mean(takes.map((t) => play(t, t.others[t.choreo]!, t.player))),

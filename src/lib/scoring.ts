@@ -44,13 +44,21 @@ export function angleDeviation(player: Angles, target: Angles): number | null {
   return sum / w;
 }
 
-export function judge(deviation: number | null, difficulty: Difficulty = "normal"): Rating {
+/** Upper limits in degrees of PERFECT, SUPER, GOOD and OK at difficulty "normal". */
+export type RatingLimits = readonly [number, number, number, number];
+export const POSE_LIMITS: RatingLimits = [15, 30, 45, 60];
+
+export function judge(
+  deviation: number | null,
+  difficulty: Difficulty = "normal",
+  limits: RatingLimits = POSE_LIMITS,
+): Rating {
   if (deviation == null) return "X";
   const d = deviation / TOLERANCE[difficulty];
-  if (d < 15) return "PERFECT";
-  if (d < 30) return "SUPER";
-  if (d < 45) return "GOOD";
-  if (d < 60) return "OK";
+  if (d < limits[0]) return "PERFECT";
+  if (d < limits[1]) return "SUPER";
+  if (d < limits[2]) return "GOOD";
+  if (d < limits[3]) return "OK";
   return "X";
 }
 
