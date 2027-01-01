@@ -15,11 +15,19 @@ import {
   SkinnedMesh,
   SphereGeometry,
   TorusGeometry,
-  Vector3,
 } from "three";
 
 import { COACH3D } from "@/theme";
-import { HEAD_Y, REST, RIG, buildBody, type BodyPart, type PartName, type RigBone } from "./body";
+import {
+  HEAD_SCALE,
+  HEAD_Y,
+  REST,
+  RIG,
+  buildBody,
+  type BodyPart,
+  type PartName,
+  type RigBone,
+} from "./body";
 import type { Joints, MotionSample } from "./motion";
 import { createRigPose, poseRig } from "./rig";
 
@@ -104,13 +112,17 @@ export class Figure {
     this.setColors(colors);
   }
 
-  private material(name: PartName | "lens" | "phones" | "lips"): MeshStandardMaterial {
+  private material(
+    name: PartName | "lens" | "frame" | "phones" | "lips" | "teeth" | "print",
+  ): MeshStandardMaterial {
     const look = COACH3D.material[name];
     const m = new MeshPhysicalMaterial({
       roughness: look.roughness,
       metalness: look.metalness,
       clearcoat: look.clearcoat,
       clearcoatRoughness: 0.25,
+      sheen: look.sheen,
+      sheenRoughness: 0.5,
     });
     if (this.ghost) {
       m.transparent = true;
@@ -123,45 +135,97 @@ export class Figure {
   }
 
   private accessories() {
-    const head = this.bones[RIG.indexOf("head")]!;
-    const y = HEAD_Y - 0.07;
-    const add = (g: BufferGeometry, material: MeshStandardMaterial, at: Vector3, turn = 0) => {
+    const add = (
+      bone: RigBone,
+      g: BufferGeometry,
+      material: MeshStandardMaterial,
+      at: [number, number, number],
+      turn = 0,
+    ) => {
       const m = new Mesh(g, material);
-      m.position.copy(at);
+      m.position.set(...at);
       m.rotation.y = turn;
       m.castShadow = true;
-      head.add(m);
+      this.bones[RIG.indexOf(bone)]!.add(m);
       this.own.push(g);
-      return m;
     };
+    // Head parts are laid out around the middle of the unscaled head, like in body.ts.
+    const H = HEAD_SCALE;
+    const onHead = (
+      g: BufferGeometry,
+      material: MeshStandardMaterial,
+      [x, y, z]: [number, number, number],
+      turn = 0,
+    ) =>
+      add("head", g.scale(H, H, H), material, [x * H, HEAD_Y - 0.07 + y * H, 0.012 + z * H], turn);
+
     const lens = this.material("lens");
+    const frame = this.material("frame");
     const phones = this.material("phones");
+    const mouth = this.material("lips");
     for (const s of [1, -1]) {
-      const g = new ExtrudeGeometry(star(5, 0.049, 0.028), {
-        depth: 0.006,
-        bevelSize: 0.006,
-        bevelThickness: 0.005,
-        bevelSegments: 3,
-      });
-      add(g, lens, new Vector3(s * 0.045, y + 0.03, 0.113), s * 0.3);
-      add(new SphereGeometry(0.04, 24, 16).scale(0.55, 1, 1), phones, new Vector3(s * 0.112, y, 0));
+      onHead(
+        new SphereGeometry(0.031, 28, 18).scale(1.14, 0.94, 0.2),
+        lens,
+        [s * 0.041, 0.008, 0.101],
+        s * 0.3,
+      );
+      onHead(
+        new TorusGeometry(0.031, 0.0052, 12, 40).scale(1.14, 0.94, 1),
+        frame,
+        [s * 0.041, 0.008, 0.103],
+        s * 0.3,
+      );
+      // Temple arm and eyebrow.
+      onHead(
+        new CapsuleGeometry(0.0035, 0.07, 4, 8).rotateX(Math.PI / 2),
+        frame,
+        [s * 0.09, 0.012, 0.046],
+        s * 0.24,
+      );
+      onHead(new SphereGeometry(0.036, 24, 16).scale(0.6, 1, 1), phones, [s * 0.112, -0.012, 0]);
+      onHead(new TorusGeometry(0.022, 0.005, 10, 28).rotateY(Math.PI / 2), frame, [
+        s * 0.131,
+        -0.012,
+        0,
+      ]);
     }
-    add(
-      new CapsuleGeometry(0.005, 0.03, 4, 8).rotateZ(Math.PI / 2),
-      lens,
-      new Vector3(0, y + 0.036, 0.121),
-    );
-    // A small smile.
-    add(
-      new TorusGeometry(0.02, 0.0036, 8, 20, Math.PI * 0.8).rotateZ(Math.PI * 1.1).rotateX(0.25),
-      this.material("lips"),
-      new Vector3(0, y - 0.046, 0.1065),
-    );
-    add(
-      new TorusGeometry(0.124, 0.011, 10, 40, Math.PI).scale(0.93, 1.16, 1),
+    onHead(new CapsuleGeometry(0.0042, 0.014, 4, 8).rotateZ(Math.PI / 2), frame, [0, 0.012, 0.11]);
+    // Open smile with a row of teeth.
+    const smile = new Shape();
+    smile.moveTo(-0.027, 0);
+    smile.quadraticCurveTo(0, -0.006, 0.027, 0);
+    smile.bezierCurveTo(0.022, -0.03, -0.022, -0.03, -0.027, 0);
+    const bend = (g: BufferGeometry, k: number) => {
+      // Lay the flat shape around the front of the face.
+      const p = g.getAttribute("position");
+      for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) - p.getX(i) ** 2 * k + p.getY(i) * 0.3);
+      g.computeVertexNormals();
+      return g;
+    };
+    const flat = { depth: 0.004, bevelEnabled: false, curveSegments: 20, steps: 1 };
+    onHead(bend(new ExtrudeGeometry(smile, flat), 7), mouth, [0, -0.052, 0.1035]);
+    const teeth = new Shape();
+    teeth.moveTo(-0.0235, -0.0015);
+    teeth.quadraticCurveTo(0, -0.0068, 0.0235, -0.0015);
+    teeth.quadraticCurveTo(0.018, -0.0095, 0.012, -0.011);
+    teeth.quadraticCurveTo(0, -0.0135, -0.012, -0.011);
+    teeth.quadraticCurveTo(-0.018, -0.0095, -0.0235, -0.0015);
+    onHead(bend(new ExtrudeGeometry(teeth, flat), 7), this.material("teeth"), [0, -0.052, 0.1047]);
+    onHead(
+      new TorusGeometry(0.122, 0.0105, 12, 48, Math.PI).scale(0.95, 1.13, 1),
       phones,
-      new Vector3(0, y + 0.006, -0.002),
+      [0, -0.005, -0.012],
     );
+
+    // Star print on the chest.
+    const print = new ExtrudeGeometry(star(5, 0.058, 0.03), {
+      depth: 0.004,
+      bevelSize: 0.006,
+      bevelThickness: 0.003,
+      bevelSegments: 2,
+    });
+    add("chest", print, this.material("print"), [0, -0.235, 0.124]);
   }
 
   setColors({ accent, secondary }: FigureColors) {
@@ -185,7 +249,10 @@ export class Figure {
     set("lips", new Color(COACH3D.lips));
     set("shoes", white);
     set("soles", b);
-    set("lens", b.clone().lerp(new Color(COACH3D.ink), 0.35));
+    set("lens", new Color(COACH3D.ink));
+    set("frame", b);
+    set("print", b);
+    set("teeth", white);
     set("phones", a.clone().lerp(white, 0.8));
   }
 

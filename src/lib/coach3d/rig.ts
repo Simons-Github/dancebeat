@@ -30,6 +30,7 @@ const LEFT = new Vector3(1, 0, 0);
 const RIGHT = new Vector3(-1, 0, 0);
 const DOWN = new Vector3(0, -1, 0);
 const UP = new Vector3(0, 1, 0);
+const FORWARD = new Vector3(0, 0, 1);
 
 /**
  * Turns a motion sample into bone transforms. The source has no twist, hands, feet or head
@@ -50,8 +51,8 @@ export function poseRig(out: RigPose, { pose, pelvis }: MotionSample): Joints {
   set("spine", v(j.pelvis).lerp(v(j.chest), 0.45), hip.clone().slerp(chest, 0.5));
   set("chest", j.chest, chest);
 
-  // The neck bone ends at the nose, so its forward lean is mostly anatomy: take half of the tilt.
-  const neckRest = new Vector3(0, 0.94, 0.34).applyQuaternion(chest);
+  // The neck bone ends at the nose: about 45° forward is a level head (median of the demos).
+  const neckRest = new Vector3(0, 0.71, 0.71).applyQuaternion(chest);
   const nod = new Quaternion().setFromUnitVectors(neckRest.normalize(), world("neck"));
   const head = new Quaternion().slerp(nod, 0.5).multiply(chest);
   set("head", v(j.chest).addScaledVector(UP.clone().applyQuaternion(chest), 0.07), head);
@@ -60,9 +61,16 @@ export function poseRig(out: RigPose, { pose, pelvis }: MotionSample): Joints {
     const rest = s === "left" ? LEFT : RIGHT;
     const upper = swing(chest, rest, world(`${s}UpperArm`));
     const fore = swing(upper, rest, world(`${s}Forearm`));
-    set(`${s}UpperArm`, j[`${s}Shoulder`], upper);
+    // A raised arm takes the shoulder up with it (the source joints stay where they are).
+    const raise = Math.max(0, world(`${s}UpperArm`).y);
+    const up = UP.clone()
+      .applyQuaternion(chest)
+      .multiplyScalar(raise * 0.035);
+    set(`${s}UpperArm`, v(j[`${s}Shoulder`]).add(up), upper);
     set(`${s}Forearm`, j[`${s}Elbow`], fore);
-    set(`${s}Hand`, j[`${s}Wrist`], fore);
+    // Relaxed wrist: the hand hangs a little towards the palm.
+    const droop = new Quaternion().setFromAxisAngle(FORWARD, s === "left" ? -0.22 : 0.22);
+    set(`${s}Hand`, j[`${s}Wrist`], fore.clone().multiply(droop));
 
     const thigh = swing(hip, DOWN, world(`${s}Thigh`));
     const shin = swing(thigh, DOWN, world(`${s}Shin`));

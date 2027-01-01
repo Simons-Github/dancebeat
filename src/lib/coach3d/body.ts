@@ -1,5 +1,14 @@
 import { BONE_LENGTHS, type Vec3 } from "../skeleton";
-import { blend, cut, ellipsoid, limb, surfaceNets, type Sdf, type SurfaceMesh } from "./surface";
+import {
+  blend,
+  cut,
+  ellipsoid,
+  limb,
+  smoothMin,
+  surfaceNets,
+  type Sdf,
+  type SurfaceMesh,
+} from "./surface";
 
 /**
  * The coach's body, generated in code (no third-party model): a figure in a T-pose built from
@@ -36,7 +45,9 @@ const thigh = L.leftThigh;
 const shin = L.leftShin;
 const ankleY = -thigh - shin;
 /** Centre of the head above the shoulder line. */
-export const HEAD_Y = 0.255;
+export const HEAD_Y = 0.25;
+/** The head is drawn larger than life, as in most dance games: the face stays readable. */
+export const HEAD_SCALE = 1.34;
 
 /** Joint a rig bone turns about, in the rest pose (pelvis at the origin, arms sideways). */
 export const REST: Record<RigBone, Vec3> = {
@@ -112,33 +123,72 @@ const headC: Vec3 = [0, chestY + HEAD_Y, 0.012];
 function shapes(): { name: PartName; sdf: Sdf; min: Vec3; max: Vec3; bones?: RigBone[] }[] {
   const y = chestY;
   const reach = sx + arm + fore;
+  const finger = (s: 1 | -1, z: number, len: number, r: number) =>
+    blend(
+      0.01,
+      limb(
+        [s * (reach + 0.07), y, z],
+        [s * (reach + 0.07 + len * 0.55), y - 0.008, z * 1.15],
+        r,
+        r,
+      ),
+      limb(
+        [s * (reach + 0.07 + len * 0.55), y - 0.008, z * 1.15],
+        [s * (reach + 0.07 + len), y - 0.034, z * 1.1],
+        r,
+        r * 0.9,
+      ),
+    );
+  // Cartoon hand: palm down, three loosely curled fingers and a thumb.
   const hand = (s: 1 | -1) =>
     blend(
-      0.02,
-      ellipsoid([s * (reach + 0.055), y, 0.0], [0.055, 0.026, 0.043]),
-      limb([s * (reach - 0.03), y, 0], [s * (reach + 0.03), y, 0], 0.027, 0.03),
-      limb([s * (reach + 0.08), y, 0], [s * (reach + 0.145), y - 0.004, 0], 0.026, 0.02),
-      limb([s * (reach + 0.03), y, 0.035], [s * (reach + 0.085), y - 0.004, 0.066], 0.015, 0.013),
+      0.014,
+      ellipsoid([s * (reach + 0.05), y, 0], [0.056, 0.03, 0.05]),
+      limb([s * (reach - 0.04), y, 0], [s * (reach + 0.03), y, 0], 0.031, 0.033),
+      finger(s, 0.032, 0.075, 0.0185),
+      finger(s, 0, 0.088, 0.0195),
+      finger(s, -0.032, 0.07, 0.018),
+      limb([s * (reach + 0.025), y, 0.035], [s * (reach + 0.07), y - 0.012, 0.075], 0.019, 0.017),
     );
+  /** A point given relative to the middle of the unscaled head. */
+  const H = HEAD_SCALE;
+  const at = (px: number, py: number, pz: number): Vec3 => [
+    px * H,
+    headC[1] + py * H,
+    headC[2] + pz * H,
+  ];
+  const size = (rx: number, ry: number, rz: number): Vec3 => [rx * H, ry * H, rz * H];
   const skin = blend(
     0.03,
-    ellipsoid(headC, [0.096, 0.122, 0.108]),
-    ellipsoid([0, headC[1] - 0.06, 0.028], [0.07, 0.066, 0.078]),
-    limb([0, y - 0.02, -0.005], [0, y + 0.16, 0.0], 0.05, 0.047),
-    both(0.001, (s) => ellipsoid([s * 0.098, headC[1] - 0.012, 0], [0.016, 0.03, 0.02])),
+    ellipsoid(at(0, 0.005, 0), size(0.1, 0.112, 0.104)),
+    ellipsoid(at(0, -0.052, 0.022), size(0.078, 0.062, 0.078)),
+    limb([0, y - 0.02, -0.005], [0, y + 0.14, 0], 0.052, 0.05),
     both(0.001, hand),
     both(0.001, (s) => limb([s * hx, ankleY + 0.13, 0], [s * hx, ankleY, 0], 0.036, 0.034)),
   );
+  const nose = ellipsoid(at(0, -0.02, 0.105), size(0.0125, 0.013, 0.014));
+  const face = (px: number, py: number, pz: number) =>
+    smoothMin(skin(px, py, pz), nose(px, py, pz), 0.012);
   const hairCap = cut(
-    ellipsoid([0, headC[1] + 0.022, -0.012], [0.112, 0.128, 0.122]),
-    // Forehead and face stay free.
-    ellipsoid([0, headC[1] - 0.105, 0.125], [0.098, 0.128, 0.105]),
+    ellipsoid(at(0, 0.02, -0.014), size(0.114, 0.118, 0.12)),
+    // The face stays free.
+    ellipsoid(at(0, -0.062, 0.12), size(0.104, 0.118, 0.1)),
   );
+  const lock = (from: Vec3, to: Vec3, ra: number, rb: number) => limb(from, to, ra * H, rb * H);
   const hair = blend(
-    0.025,
+    0.022,
     hairCap,
-    both(0.02, (s) => ellipsoid([s * 0.078, headC[1] + 0.128, -0.03], [0.05, 0.052, 0.05])),
+    // Swept fringe from a side parting.
+    lock(at(0.035, 0.094, 0.062), at(-0.03, 0.062, 0.1), 0.026, 0.02),
+    lock(at(-0.03, 0.062, 0.1), at(-0.078, 0.026, 0.074), 0.02, 0.01),
+    lock(at(0.04, 0.094, 0.06), at(0.076, 0.045, 0.08), 0.024, 0.012),
+    // Side locks in front of the ears.
+    both(0.001, (s) => lock(at(s * 0.097, 0.03, 0.04), at(s * 0.099, -0.05, 0.042), 0.017, 0.006)),
+    lock(at(-0.05, -0.05, -0.085), at(0.05, -0.05, -0.085), 0.03, 0.03),
   );
+  const bun = (s: 1 | -1) => ellipsoid(at(s * 0.088, 0.128, -0.02), size(0.056, 0.055, 0.055));
+  const hairAll = (px: number, py: number, pz: number) =>
+    smoothMin(hair(px, py, pz), Math.min(bun(1)(px, py, pz), bun(-1)(px, py, pz)), 0.008);
   const sleeve = (s: 1 | -1) =>
     blend(
       0.004,
@@ -168,41 +218,50 @@ function shapes(): { name: PartName; sdf: Sdf; min: Vec3; max: Vec3; bones?: Rig
     0.004,
     both(0.001, (s) =>
       cut(
-        ring([s * (reach - 0.035), y - 0.003, 0], "x", 0.046, 0.02),
+        ring([s * (reach - 0.035), y - 0.003, 0], "x", 0.05, 0.022),
         limb([s * reach - 0.2, y, 0], [s * reach + 0.2, y, 0], 0.03, 0.03),
+      ),
+    ),
+    // Stripe down the outside of each leg.
+    both(0.001, (s) =>
+      blend(
+        0.01,
+        limb([s * (hx * 0.9 + 0.098), -0.1, 0], [s * (hx + 0.089), -thigh, 0.004], 0.011, 0.011),
+        limb([s * (hx + 0.089), -thigh, 0.004], [s * (hx + 0.101), ankleY + 0.06, 0], 0.011, 0.011),
       ),
     ),
     // Ribbed hem of the hoodie.
     (x, yy, z) =>
       hypotBox(Math.hypot(x, z / 0.74) - 0.186, Math.abs(yy + 0.022) - 0.02) * 0.74 - 0.01,
     both(0.001, (s) =>
-      limb([s * 0.032, y - 0.03, 0.122], [s * 0.037, y - 0.16, 0.139], 0.0062, 0.0062),
+      limb([s * 0.032, y - 0.03, 0.126], [s * 0.037, y - 0.16, 0.144], 0.0075, 0.0075),
     ),
   );
-  const pants = blend(
-    0.05,
-    ellipsoid([0, 0.0, -0.004], [0.145, 0.088, 0.105]),
-    both(0.02, (s) =>
-      blend(
-        0.006,
-        limb([s * hx * 0.72, -0.05, 0], [s * hx, -thigh, 0], 0.097, 0.08),
-        limb([s * hx, -thigh, 0], [s * hx, ankleY + 0.1, 0], 0.08, 0.072),
-        limb([s * hx, ankleY + 0.1, 0], [s * hx, ankleY + 0.07, 0], 0.072, 0.062),
-      ),
-    ),
-  );
+  // Wide trousers that fall over the shoe.
+  const leg = (s: 1 | -1) =>
+    blend(
+      0.01,
+      limb([s * hx * 0.74, -0.04, 0], [s * hx * 1.02, -thigh, 0.004], 0.104, 0.09),
+      limb([s * hx * 1.02, -thigh, 0.004], [s * hx * 1.06, ankleY + 0.1, 0], 0.09, 0.1),
+    );
+  const legs = both(0.004, leg);
+  const seat = ellipsoid([0, -0.02, -0.004], [0.15, 0.105, 0.112]);
+  const pants: Sdf = (x, yy, z) =>
+    // Cut straight at the hem.
+    Math.max(smoothMin(legs(x, yy, z), seat(x, yy, z), 0.06), ankleY + 0.045 - yy);
   const shoe = (s: 1 | -1) =>
     blend(
-      0.035,
-      limb([s * hx, ankleY + 0.012, -0.006], [s * hx, ankleY - 0.03, -0.012], 0.05, 0.05),
-      limb([s * hx, ankleY - 0.034, 0.02], [s * (hx + 0.008), ankleY - 0.042, 0.13], 0.048, 0.045),
+      0.03,
+      limb([s * hx, ankleY + 0.03, -0.01], [s * hx, ankleY - 0.02, -0.014], 0.054, 0.056),
+      limb([s * hx, ankleY - 0.018, 0.03], [s * (hx + 0.01), ankleY - 0.026, 0.125], 0.056, 0.056),
     );
+  // Platform sole.
   const soleBox = (s: 1 | -1): Sdf => {
-    const line = limb([s * hx, 0, -0.022], [s * (hx + 0.008), 0, 0.138], 0.05, 0.053);
+    const line = limb([s * hx, 0, -0.022], [s * (hx + 0.01), 0, 0.132], 0.062, 0.066);
     return (x, yy, z) =>
-      hypotBox(line(x, 0, z) + 0.008, Math.abs(yy - (ankleY - 0.071)) - 0.006) - 0.008;
+      hypotBox(line(x, 0, z) + 0.01, Math.abs(yy - (ankleY - 0.063)) - 0.012) - 0.01;
   };
-  const floor = ankleY - 0.066;
+  const floor = ankleY - 0.05;
   const shoes: Sdf = (x, yy, z) =>
     Math.max(Math.min(shoe(1)(x, yy, z), shoe(-1)(x, yy, z)), floor - yy);
   const headBones: RigBone[] = ["head"];
@@ -210,37 +269,37 @@ function shapes(): { name: PartName; sdf: Sdf; min: Vec3; max: Vec3; bones?: Rig
   return [
     {
       name: "skin",
-      sdf: skin,
-      min: [-reach - 0.2, ankleY - 0.06, -0.13],
-      max: [reach + 0.2, y + 0.42, 0.15],
+      sdf: face,
+      min: [-reach - 0.22, ankleY - 0.06, -0.16],
+      max: [reach + 0.22, y + 0.42, 0.19],
     },
     {
       name: "hair",
-      sdf: hair,
-      min: [-0.15, y + 0.1, -0.16],
-      max: [0.15, y + 0.48, 0.14],
+      sdf: hairAll,
+      min: [-0.22, y + 0.08, -0.2],
+      max: [0.22, y + 0.53, 0.2],
       bones: headBones,
     },
     { name: "top", sdf: top, min: [-reach, -0.13, -0.19], max: [reach, y + 0.14, 0.18] },
     {
       name: "trim",
       sdf: trim,
-      min: [-reach - 0.02, -0.05, -0.17],
-      max: [reach + 0.02, y + 0.07, 0.17],
+      min: [-reach - 0.03, ankleY, -0.17],
+      max: [reach + 0.03, y + 0.07, 0.17],
     },
-    { name: "pants", sdf: pants, min: [-0.26, ankleY, -0.15], max: [0.26, 0.12, 0.15] },
+    { name: "pants", sdf: pants, min: [-0.27, ankleY, -0.15], max: [0.27, 0.13, 0.15] },
     {
       name: "shoes",
       sdf: shoes,
-      min: [-0.22, ankleY - 0.1, -0.1],
-      max: [0.22, ankleY + 0.08, 0.21],
+      min: [-0.23, ankleY - 0.1, -0.12],
+      max: [0.23, ankleY + 0.1, 0.22],
       bones: feet,
     },
     {
       name: "soles",
       sdf: (x, a, z) => Math.min(soleBox(1)(x, a, z), soleBox(-1)(x, a, z)),
-      min: [-0.22, ankleY - 0.1, -0.1],
-      max: [0.22, ankleY - 0.04, 0.21],
+      min: [-0.23, ankleY - 0.1, -0.12],
+      max: [0.23, ankleY - 0.03, 0.22],
       bones: feet,
     },
   ];
@@ -265,19 +324,25 @@ function bind(mesh: SurfaceMesh, only?: RigBone[]) {
       mesh.positions[3 * i + 1]!,
       mesh.positions[3 * i + 2]!,
     ];
-    const near: { bone: number; d: number }[] = [];
+    const near: { bone: number; w: number }[] = [];
     for (let b = 0; b < lines.length; b++) {
       // A limb never pulls on the other side of the body.
-      if ((sides[b] === 1 && x < -0.01) || (sides[b] === -1 && x > 0.01)) continue;
-      near.push({ bone: ids[b]!, d: lines[b]!(x, y, z) });
+      // The change-over is soft, so the crotch stretches instead of tearing.
+      const own =
+        bones[b] === "head"
+          ? 1 + 400 * Math.max(0, y - chestY - 0.07)
+          : sides[b] === 0
+            ? 1
+            : Math.max(0, Math.min(1, 0.5 + (sides[b]! * x) / 0.08));
+      if (own > 0) near.push({ bone: ids[b]!, w: own / (lines[b]!(x, y, z) + 0.014) ** 4 });
     }
-    near.sort((p, q) => p.d - q.d);
+    near.sort((p, q) => q.w - p.w);
     near.length = Math.min(4, near.length);
     let sum = 0;
-    for (const n of near) sum += n.d = 1 / (n.d + 0.012) ** 5;
-    near.forEach(({ bone, d }, k) => {
+    for (const n of near) sum += n.w;
+    near.forEach(({ bone, w }, k) => {
       skinIndex[4 * i + k] = bone;
-      skinWeight[4 * i + k] = d / sum;
+      skinWeight[4 * i + k] = w / sum;
     });
   }
   return { skinIndex, skinWeight };
