@@ -1042,10 +1042,20 @@ Figur. Alles läuft im Browser, nichts davon verlässt das Gerät.
   Quelle hat keine verlässliche Position im Raum, deshalb folgt sie aus den Füßen: der tiefere Fuß
   steht und rutscht nicht. Echte Sprünge gehen dadurch verloren. `front` zeigt das Spiegelbild
   (wie der 2D-Coach), `back` den ungespiegelten Körper von hinten.
-- `body.ts`, `surface.ts`: erzeugen die Figur im Code (keine fremden Modelle). `body.worker.ts`
-  rechnet das außerhalb des Hauptthreads, `sharedBody.ts` hält das Ergebnis für alle Figuren.
-- `figure.ts`, `stage.ts`: Three.js. Der Chunk `stage` (ca. 157 kB gzip) lädt erst mit dem ersten
+- `model.ts`: lädt `public/coach/coach.glb` (in Blender gebaut, siehe unten) vom eigenen Origin.
+  Die Datei steht im Precache des Service Workers; `sharedBody.ts` lädt sie einmal je Besuch und
+  teilt die Geometrie zwischen allen Figuren.
+- Rückfall: Kommt das Modell nicht (Fehler, nach 15 s keine Antwort, Datei passt nicht zum Rig),
+  erzeugen `body.ts` und `surface.ts` wie bisher eine Figur im Code, in `body.worker.ts` außerhalb
+  des Hauptthreads. Der nächste Coach versucht das Modell erneut. `data-figure` an der Leinwand
+  sagt, welche Figur zu sehen ist (`model` oder `code`).
+- `figure.ts`, `stage.ts`: Three.js. Der Chunk `stage` (ca. 177 kB gzip) lädt erst mit dem ersten
   Coach und liegt im Offline-Cache.
+- `rig.ts`: macht aus einer Pose die Lage von 58 Knochen. Arme und Beine zeigen wie in der Quelle
+  (Test: unter 1° Abweichung). **Alles Feinere ist abgeleitet, nicht gemessen**, denn die Quelle
+  kennt nur die großen Gelenke: Drehung der Handfläche nach vorn bei gehobenem Arm (auf
+  Twist-Knochen verteilt), lockere Finger, mitgehende Schultern, Hals zwischen Brust und Kopf,
+  Zehen. `swing.ts` lässt Zöpfe und Haarsträhnen mit einer Feder nachschwingen.
 - `CoachView` zeichnet genau eine Leinwand, hält außerhalb des Bildes an und gibt den
   WebGL-Kontext beim Verlassen frei. Ohne WebGL, nach verlorenem Kontext und bei Songs ohne
   `pose3d` erscheint der 2D-Coach. `PaceMeter` schaltet bei dauerhaft unter etwa 38 Bildern/s
@@ -1070,10 +1080,25 @@ Prüfskripte in `scripts/coach/` (eigenes headless Chrome, nie die echte Kamera)
 | ---------------------- | ---------------------------------------------------------------------------------- |
 | `e2e.ts`               | Video importieren, üben, mit Video als Kamera tanzen, Ergebnis, Replay             |
 | `switch.ts`            | bleibt der Coach bei Song-, Ansichts- und Bühnenwechseln 3D, auch nach 20 Besuchen |
-| `fallback.ts`          | ohne WebGL, verlorener Kontext, ohne Worker                                        |
+| `fallback.ts`          | ohne WebGL, verlorener Kontext, ohne Modell, ohne Worker                           |
 | `perf.ts`              | Bildrate im Spiel mit laufender Erkennung, auch gebremst                           |
 | `shots.ts`, `sheet.ts` | Screenshots der Screens, Kontaktbögen der Figur                                    |
 | `eval-*.ts`            | Messungen gegen die AIST++-Mocap (Import, Abschnitte, Feedback, Tiefe)             |
+
+### Coach-Modell bauen
+
+`scripts/coach/blender/build.py` erzeugt `public/coach/coach.glb` (Blender 4.4). Grundkörper ist
+`GEO-body_female_stylized` aus „Human Base Meshes“ 1.4.1 von Blender Studio (CC0); das Paket wird
+nicht eingecheckt, Adresse und SHA-256 stehen im Skript. Das Skript formt den Körper auf das
+App-Skelett um, setzt die Gewichte und baut Kleidung, Haare und Zubehör selbst.
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup -Y <Paket>/human_base_meshes_bundle.blend --python scripts/coach/blender/build.py -- public/coach/coach.glb
+```
+
+Regeln für die Datei (Test `coachModel.test.ts`): höchstens 40.000 Dreiecke und 1,5 MB, ein Netz je
+Material, Materialnamen wie in `COACH3D.model` (`src/theme.ts`, dort kommen alle Farben her),
+Gelenke ohne Drehung. Aktuell rund 39.900 Dreiecke und 800 kB, ohne Draco oder meshopt.
 
 ## Choreografie-Editor (Etappe 8d-1)
 
