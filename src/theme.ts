@@ -324,3 +324,31 @@ export const CONFETTI = {
  * than the gameplay pulse (PULSE_DECAY_MS) so the flash onset is easier to compare with the beat.
  */
 export const SYNC_PREVIEW = { decayMs: 180, scale: 1.12 } as const;
+
+/** The 3D coach (src/lib/coach3d): look of the materials and the light. */
+export const COACH3D = {
+  white: "#FFFFFF",
+  ink: "#120B22",
+  skin: "#B9794F",
+  lips: "#5A2A22",
+  denim: "#1E1B3A",
+  floor: "#1B1330",
+  exposure: 1.05,
+  ambient: 0.55,
+  key: 2.4,
+  rim: 34,
+  shadow: 0.35,
+  ghostOpacity: 0.42,
+  material: {
+    skin: { roughness: 0.5, metalness: 0, clearcoat: 0.15 },
+    hair: { roughness: 0.35, metalness: 0, clearcoat: 0.6 },
+    top: { roughness: 0.55, metalness: 0, clearcoat: 0.35 },
+    trim: { roughness: 0.5, metalness: 0, clearcoat: 0.3 },
+    pants: { roughness: 0.6, metalness: 0, clearcoat: 0.2 },
+    shoes: { roughness: 0.3, metalness: 0, clearcoat: 0.8 },
+    soles: { roughness: 0.3, metalness: 0, clearcoat: 0.8 },
+    lips: { roughness: 0.5, metalness: 0, clearcoat: 0 },
+    lens: { roughness: 0.08, metalness: 0.6, clearcoat: 1 },
+    phones: { roughness: 0.2, metalness: 0.35, clearcoat: 1 },
+  },
+} as const;
