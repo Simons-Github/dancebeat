@@ -11,3 +11,8 @@ export function popupContent(j: { rating: Rating; gold: boolean }) {
   }
   return { text: j.rating, color: RATING_COLORS[j.rating] ?? "#FFFFFF" };
 }
+
+/** A move worth beaming about: PERFECT, or a gold move that was hit. */
+export function isGreatMove(rating: Rating, gold: boolean): boolean {
+  return rating !== "X" && (gold || rating === "PERFECT");
+}

@@ -24,7 +24,7 @@ import {
 } from "three";
 
 import { COACH3D } from "@/theme";
-import { blinkAt } from "./blink";
+import { blinkAt, cheerAt } from "./face";
 import { HEAD_SCALE, HEAD_Y, REST, RIG, type PartName, type RigBone } from "./body";
 import { sharedBody, sharedModel } from "./sharedBody";
 import { GLOW_JOINTS, type GlowJoint } from "./joints";
@@ -116,6 +116,9 @@ export class Figure {
   /** The eyelids of the model; hidden while the eyes are open. */
   private lids: SkinnedMesh | null = null;
   private readonly blinkOffsetMs = Math.random() * 20_000;
+  /** The part of the face around the mouth that can beam. */
+  private mouth: SkinnedMesh | null = null;
+  private cheeredMs = -Infinity;
   private readonly tints: ((accent: Color) => void)[] = [];
   /** Joint positions of the last `update`. */
   joints: Joints | null = null;
@@ -137,8 +140,8 @@ export class Figure {
     );
     const skeleton = new Skeleton(this.bones, inverses);
     this.group.add(...this.bones);
-    const parts: [BufferGeometry, MeshStandardMaterial][] = model
-      ? model.parts.map((p) => [p.geometry, this.modelMaterial(p.name as ModelMaterial)])
+    const parts: [BufferGeometry, MeshStandardMaterial, string?][] = model
+      ? model.parts.map((p) => [p.geometry, this.modelMaterial(p.name as ModelMaterial), p.name])
       : sharedBody().map((part) => {
           const g = new BufferGeometry();
           g.setAttribute("position", new BufferAttribute(part.positions, 3));
@@ -148,13 +151,14 @@ export class Figure {
           g.setIndex(new BufferAttribute(part.indices, 1));
           return [g, this.material(part.name)];
         });
-    for (const [g, material] of parts) {
+    for (const [g, material, name] of parts) {
       const mesh = new SkinnedMesh(g, material);
       mesh.bind(skeleton, new Matrix4());
       mesh.frustumCulled = false;
       mesh.castShadow = !material.transparent;
       mesh.receiveShadow = true;
-      if (g.morphAttributes.position) {
+      if (name === "mouth") this.mouth = mesh;
+      if (name === "lid") {
         this.lids = mesh;
         mesh.castShadow = false;
         mesh.visible = false;
@@ -426,9 +430,21 @@ export class Figure {
     this.lids.morphTargetInfluences![0] = closed;
   }
 
-  /** `nowMs`: only for hair and blinking, which are decoration and not part of the dance. */
+  /** Beams for a moment, after a great move. */
+  cheer(nowMs = performance.now()) {
+    this.cheeredMs = nowMs;
+  }
+
+  /** How much the coach beams, 0..1. */
+  setCheer(level: number) {
+    const influences = this.mouth?.morphTargetInfluences;
+    if (influences) influences[0] = level;
+  }
+
+  /** `nowMs`: only for hair and face, which are decoration and not part of the dance. */
   update(sample: MotionSample, nowMs = performance.now()) {
     this.setBlink(blinkAt(nowMs, this.blinkOffsetMs));
+    this.setCheer(cheerAt(nowMs - this.cheeredMs));
     this.joints = poseRig(this.rig, sample, this.rest, this.kind === "model");
     const dt = Math.max(0, (nowMs - this.lastMs) / 1000);
     this.lastMs = nowMs;

@@ -384,6 +384,14 @@ export const COACH3D = {
       double: true,
     },
     // Frame of the glasses, its lenses and the eyeballs behind them.
+    mouth: {
+      color: "#CFC8C6",
+      maps: "all",
+      roughness: 1,
+      metalness: 1,
+      env: 0.75,
+      double: true,
+    },
     lid: { color: "#CFC8C6", maps: "color", roughness: 0.62, env: 0.75, double: true },
     rim: { color: "accent", mix: ["#140B26", 0.45], roughness: 0.36, metalness: 0.3 },
     lens: { color: "accent", mix: ["#FFFFFF", 0.15], roughness: 0.17, opacity: 0.22 },

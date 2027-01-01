@@ -96,6 +96,7 @@ sie für den gewählten Song im Display.
   Brille, Creolen, kurze Chrom-Pufferjacke, schwarzes Crop-Top, weite Cargohose, Plateau-Sneaker.
   Die Farben sind ins Modell gemalt; alles Violette (Besätze, Hose, Haarsträhnen, Iris, Brille,
   Sohlen) folgt der Akzentfarbe des Songs.
+- Gesicht: Die Figur blinzelt und strahlt kurz bei „PERFECT“ und getroffenen Gold Moves.
 - Ersatzfigur, falls das Modell nicht lädt: die Spielzeugfigur mit Kopfhörern und Hoodie.
 - Menü: Der Coach tanzt vor der Disc, daneben „Üben“.
 - Spiel: dunkle Bühne in Songfarben, Coach groß, Kamerabild als Karte unten links. Abschaltbar

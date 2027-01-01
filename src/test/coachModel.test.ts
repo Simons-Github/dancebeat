@@ -3,7 +3,8 @@ import { Matrix4, Vector3 } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import gold from "@/data/demos/gold-in-my-pocket.choreo.json";
-import { blinkAt } from "@/lib/coach3d/blink";
+import { blinkAt, cheerAt } from "@/lib/coach3d/face";
+import { isGreatMove } from "@/lib/game/popup";
 import { REST, RIG, type RigBone } from "@/lib/coach3d/body";
 import { parseCoachModel } from "@/lib/coach3d/model";
 import { MotionTrack } from "@/lib/coach3d/motion";
@@ -64,6 +65,16 @@ describe("coach model", () => {
       down = Math.min(down, closing.getY(i));
     }
     expect(down).toBeLessThan(-0.012);
+  });
+
+  it("can beam: a few vertices around the mouth move a little", () => {
+    const { geometry } = model.parts.find((p) => p.name === "mouth")!;
+    const shape = geometry.morphAttributes.position![0]!;
+    let far = 0;
+    for (let i = 0; i < shape.count; i++)
+      far = Math.max(far, Math.hypot(shape.getX(i), shape.getY(i), shape.getZ(i)));
+    expect(far).toBeGreaterThan(0.005);
+    expect(far).toBeLessThan(0.03);
   });
 
   it("binds the A-posed mesh onto the skeleton", () => {
@@ -181,5 +192,22 @@ describe("blinkAt", () => {
   it("can be shifted, so that two figures do not blink together", () => {
     expect(blinkAt(70)).toBe(1);
     expect(blinkAt(70, 1000)).toBe(0);
+  });
+});
+
+describe("cheerAt", () => {
+  it("rises, holds and fades after a great move", () => {
+    expect(cheerAt(-1)).toBe(0);
+    expect(cheerAt(Infinity)).toBe(0);
+    expect(cheerAt(75)).toBeCloseTo(0.5);
+    expect(cheerAt(600)).toBe(1);
+    expect(cheerAt(2000)).toBe(0);
+  });
+
+  it("is meant for PERFECT and for gold moves that were hit", () => {
+    expect(isGreatMove("PERFECT", false)).toBe(true);
+    expect(isGreatMove("GOOD", true)).toBe(true);
+    expect(isGreatMove("GOOD", false)).toBe(false);
+    expect(isGreatMove("X", true)).toBe(false);
   });
 });

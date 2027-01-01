@@ -1,4 +1,4 @@
-// When the coach blinks: decoration on its own clock, not part of the dance.
+// What the coach's face does: decoration on its own clock, not part of the dance.
 
 const CLOSE_MS = 70;
 const OPEN_MS = 120;
@@ -15,4 +15,15 @@ export function blinkAt(ms: number, offsetMs = 0): number {
   }
   if (t < CLOSE_MS) return t / CLOSE_MS;
   return Math.max(0, 1 - (t - CLOSE_MS) / OPEN_MS);
+}
+
+const RISE_MS = 150;
+const HOLD_MS = 900;
+const FALL_MS = 450;
+
+/** How much the coach beams, 0..1, `sinceMs` after a great move. */
+export function cheerAt(sinceMs: number): number {
+  if (!(sinceMs > 0)) return 0;
+  if (sinceMs < RISE_MS) return sinceMs / RISE_MS;
+  return Math.max(0, Math.min(1, 1 - (sinceMs - RISE_MS - HOLD_MS) / FALL_MS));
 }

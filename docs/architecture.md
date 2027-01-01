@@ -1103,7 +1103,10 @@ Normalen 1024, Rauheit und Metall 512 Pixel, WebP) liegen ohne glTF-Textur in de
 in `model.ts` geladen. `tint.ts` gibt den violetten Flächen die Akzentfarbe des Songs.
 Die Augen sind Öffnungen mit gemaltem Weiß drumherum. Darüber liegt je ein eigenes kleines Lid
 (Material `lid`, Form-Ziel „geschlossen“), dessen Umriss am Quellmodell abgemessen ist;
-`blink.ts` bestimmt, wann geblinzelt wird. Offen ist das Lid unsichtbar.
+`face.ts` bestimmt, wann geblinzelt wird. Offen ist das Lid unsichtbar.
+Die Dreiecke um den Mund sind ein eigener Teil (`mouth`) mit einem Form-Ziel „strahlen“, gemischt
+aus Meshys `smile` und `mouthOpen`. Bei „PERFECT“ und getroffenen Gold Moves strahlt der Coach im
+Spiel etwa anderthalb Sekunden.
 `build.py` ist der Bau der früheren, selbst modellierten Figur und wird nicht mehr verwendet.
 
 Regeln für die Datei (Test `coachModel.test.ts`): höchstens 40.000 Dreiecke und 1,5 MB, ein Netz je

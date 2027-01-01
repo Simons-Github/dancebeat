@@ -1,7 +1,8 @@
 """Rigs the coach model generated with Meshy and writes public/coach/coach.glb.
 
-Source: an own Image-to-3D model from Meshy (paid plan), "Charakter-Augen-und-Brille-v3.glb",
-sha256 3ade6de33ef4228d5fc9fab15915d70e8d31c0c1bd246297fa8cd5bf523554ec
+Source: an own Image-to-3D model from Meshy (paid plan), "Charakter-Augen-und-Brille-v4_face.glb",
+sha256 6ceef1f887a08d831a32ec29671ee9893285d123196bfd7801924a447c94931b (with Meshy's
+shapes "smile" and "mouthOpen").
 It is not committed (40 MB). Run (Blender 5 or 4.4):
     blender --background --factory-startup -Y --python scripts/coach/blender/meshy.py -- \
         <source.glb> public/coach/coach.glb
@@ -469,6 +470,26 @@ def lids(face, points, eyeballs):
     return result
 
 
+# ------------------------------------------------------------ mouth
+
+# What a beaming face is made of, from the source's own shapes.
+CHEER = {"smile": 0.8, "mouthOpen": 0.7}
+
+
+def cheering(o):
+    """How far each vertex moves, in app coordinates; None without the shapes."""
+    keys = o.data.shape_keys
+    if not keys or not all(name in keys.key_blocks for name in CHEER):
+        return None
+    basis = np.array([v.co for v in keys.reference_key.data], float)
+    delta = sum(
+        weight * (np.array([v.co for v in keys.key_blocks[name].data], float) - basis)
+        for name, weight in CHEER.items()
+    )
+    delta = delta @ np.array(o.matrix_world.to_3x3(), float).T
+    return np.stack([delta[:, 0], delta[:, 2], -delta[:, 1]], 1)
+
+
 # ------------------------------------------------------------ source mesh
 
 for o in list(bpy.data.objects):
@@ -499,14 +520,19 @@ for o in [o for o in bpy.data.objects if o.type == "MESH"]:
         figure = (o, points)
     elif o.name.startswith("Augapfel"):
         eyeballs.append(o)
+    move = cheering(o)
+    moving = np.linalg.norm(move, axis=1) > 1e-5 if move is not None else None
     groups = {}
     for tri in data.loop_triangles:
         name = MATERIALS[data.materials[tri.material_index].name]
+        # The moving triangles are a part of their own: only it has to carry the shape.
+        if name == "figure" and moving is not None and moving[list(tri.vertices)].any():
+            name = "mouth"
         groups.setdefault(name, []).append(tri)
     # Normals are smooth over the whole object, across UV seams and materials.
     normals = whole.normals()
     for name, tris in groups.items():
-        textured = name in ("figure", "eye")
+        textured = name in ("figure", "eye", "mouth")
         index, verts, uvs, faces = {}, [], [], []
         for tri in tris:
             face = []
@@ -523,6 +549,8 @@ for o in [o for o in bpy.data.objects if o.type == "MESH"]:
         mesh.fixed_normals = normals[verts]
         if textured:
             mesh.uv = np.clip(np.array(uvs), 0, 1)
+        if name == "mouth":
+            mesh.morph = move[verts]
         meshes.append(mesh)
 
 meshes += lids(*figure, eyeballs)
