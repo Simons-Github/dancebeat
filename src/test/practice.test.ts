@@ -7,7 +7,7 @@ import { PaceMeter } from "@/lib/coach3d/pace";
 import { createRigPose, poseRig } from "@/lib/coach3d/rig";
 import { RunRecorder, smoothPoses } from "@/lib/game/recording";
 import { groupLetter, LEARNED_RATIO, passRange, ratePass } from "@/lib/lesson/practice";
-import { learnedShare, practiceBest, savePractice } from "@/lib/lesson/progress";
+import { clearPractice, learnedShare, practiceBest, savePractice } from "@/lib/lesson/progress";
 import { lessonSections } from "@/lib/lesson/sections";
 import { frameAt } from "@/lib/pose";
 import { rotateYaw, type Skeleton3D, type Vec3 } from "@/lib/skeleton";
@@ -68,6 +68,8 @@ describe("practice progress", () => {
     expect(practiceBest("s", parts)).toEqual([0.7, null, 0.7]);
     expect(learnedShare(practiceBest("s", parts))).toBeCloseTo(2 / 3);
     expect(practiceBest("other", parts)).toEqual([null, null, null]);
+    clearPractice("s");
+    expect(practiceBest("s", parts)).toEqual([null, null, null]);
   });
 
   it("ignores broken storage", () => {

@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { GraduationCap, Settings } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 
+import { unlockAudio } from "@/lib/audio/unlock";
 import { getSettings, saveSettings } from "@/lib/settings";
 
 import { DancingCoach } from "@/components/coach/DancingCoach";
@@ -169,6 +170,8 @@ export function SongLibrary({
                     <Link
                       to="/practice/$songId"
                       params={{ songId: selected.id }}
+                      // Inside the tap: iOS starts the music on the next screen only then.
+                      onClick={unlockAudio}
                       className="candy absolute -bottom-[4%] -left-[34%] z-10 flex h-12 items-center gap-2 rounded-full px-4 text-lg landscape:-left-[20%] font-bold whitespace-nowrap outline-none focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-6"
                     >
                       <GraduationCap aria-hidden />

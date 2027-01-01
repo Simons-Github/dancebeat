@@ -770,4 +770,20 @@ describe("YouTubeSource: Tempo (N10)", () => {
     expect(src.getTimeMs()).toBe(t);
     src.destroy();
   });
+
+  it("schnelle Tempowechsel: späte Bestätigungen stoppen den Song nicht, ein falsches Tempo schon", async () => {
+    const { src, player } = await loaded();
+    const failed = vi.fn();
+    src.onError(failed);
+    for (const r of [0.5, 0.75, 1]) src.setRate?.(r);
+    const calls = player.setPlaybackRate.mock.calls.length;
+    for (const r of [0.5, 0.75, 1]) player.rateEvent(r);
+    expect(failed).not.toHaveBeenCalled();
+    expect(player.setPlaybackRate).toHaveBeenCalledTimes(calls);
+
+    src.setRate?.(0.5);
+    player.rateEvent(1);
+    player.rateEvent(1);
+    expect(failed).toHaveBeenCalledTimes(1);
+  });
 });

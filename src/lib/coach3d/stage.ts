@@ -35,11 +35,8 @@ export interface StageOptions {
   partner?: boolean;
 }
 
-/** Like the constructor, but builds the figure off the main thread first. */
-export async function createStage(canvas: HTMLCanvasElement, opts: StageOptions) {
-  await prepareBody();
-  return new CoachStage(canvas, opts);
-}
+// Await it before creating a stage: the constructor would build the figure on the main thread.
+export { prepareBody };
 
 /** Scene, lights and camera around the figure. Draws only when `render` is called. */
 export class CoachStage {
@@ -215,5 +212,7 @@ export class CoachStage {
     this.partner?.dispose();
     for (const o of this.own) o.dispose();
     this.renderer.dispose();
+    // Browsers allow only a few contexts at once, and the pose detection needs one too.
+    this.renderer.forceContextLoss();
   }
 }

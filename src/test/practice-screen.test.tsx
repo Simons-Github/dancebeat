@@ -17,6 +17,7 @@ vi.mock("@/hooks/useSongLibrary", () => ({
 const audio = vi.hoisted(() => ({
   playing: false,
   refuse: false,
+  broken: false,
   timeMs: 0,
   rates: [] as number[],
   seeks: [] as number[],
@@ -27,7 +28,9 @@ vi.mock("@/lib/audio/sources", () => ({
     lowPrecision: false,
     load: async () => {},
     play: async () => {
-      if (audio.refuse) throw new Error("refused");
+      const { PlayRefusedError } = await import("@/lib/audio/errors");
+      if (audio.broken) throw new Error("Die Audiodatei konnte nicht dekodiert werden.");
+      if (audio.refuse) throw new PlayRefusedError();
       audio.playing = true;
     },
     pause: () => void (audio.playing = false),
@@ -65,7 +68,14 @@ beforeEach(() => {
   library.songs = [
     { ...makeSong(makeChoreo(poses)), id: ID, title: "Pink Pulse", syncOffsetMs: 3000 },
   ];
-  Object.assign(audio, { playing: false, refuse: false, timeMs: 0, rates: [], seeks: [] });
+  Object.assign(audio, {
+    playing: false,
+    refuse: false,
+    broken: false,
+    timeMs: 0,
+    rates: [],
+    seeks: [],
+  });
 });
 afterEach(() => {
   cleanup();
@@ -125,6 +135,20 @@ describe("Übungsmodus", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Abspielen" })[0]!);
     await settle();
     expect(audio.playing).toBe(true);
+  });
+
+  it("meldet einen echten Wiedergabefehler", async () => {
+    audio.broken = true;
+    await renderAt(`/practice/${ID}`);
+    expect(screen.getByRole("alert")).toHaveTextContent("dekodiert");
+  });
+
+  it("Tempowechsel beginnt den Durchgang neu", async () => {
+    await renderAt(`/practice/${ID}`);
+    const start = audio.timeMs;
+    await act(async () => void (audio.timeMs = start + 2500));
+    fireEvent.click(screen.getByRole("button", { name: "0,75×" }));
+    expect(audio.timeMs).toBe(start);
   });
 
   it("öffnet den Abschnitt aus der Adresse; Unsinn und unbekannte Songs fallen zurück", async () => {

@@ -647,6 +647,7 @@ export function GameScreen({
               label={t("shell.game.coach")}
               floor
               bpm={pulseOn.current ? song.bpm : 0}
+              rate={rate}
               glow={coachGlow}
               maxPixelRatio={COACH3D.gamePixelRatio}
               // To the screen edges, so the stage has no visible cut.

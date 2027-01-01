@@ -477,6 +477,8 @@ class YouTubeSource implements AudioSource {
   }
   setRate(rate: number) {
     if (rate === this.rate) return;
+    // Its confirmation is still on the way and will come after this request.
+    if (this.rate !== this.confirmedRate) this.supersededRates.push(this.rate);
     this.rate = rate;
     this.rateRetried = false;
     this.clock.sync(this.currentMs(), this.ytState === YT_STATE_PLAYING, true);
@@ -484,6 +486,9 @@ class YouTubeSource implements AudioSource {
     // Before onReady, load() applies the rate itself.
     if (this.ready) this.player?.setPlaybackRate(rate);
   }
+  /** Last speed the player reported, and speeds asked for before the current one. */
+  private confirmedRate = 1;
+  private supersededRates: number[] = [];
   private rateErrorText() {
     const shown = String(this.rate).replace(".", ",");
     return t("songs.audio.youtube.rate", { rate: shown });
@@ -494,6 +499,13 @@ class YouTubeSource implements AudioSource {
    * ~0.3 s without ever hard-resyncing, so playback stops with an error instead.
    */
   private rateChanged(actual: number) {
+    this.confirmedRate = actual;
+    if (actual === this.rate) this.supersededRates = [];
+    const late = this.supersededRates.indexOf(actual);
+    if (late >= 0) {
+      this.supersededRates.splice(0, late + 1);
+      return;
+    }
     if (this.destroyed || !this.ready || this.rateFailed || actual === this.rate) return;
     if (!this.rateRetried) {
       this.rateRetried = true;

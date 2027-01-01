@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
+import { useReducedMotion } from "framer-motion";
 import {
   ArrowLeft,
   Camera,
@@ -20,7 +21,8 @@ import { usePoseTracking, type FrameInfo } from "@/hooks/usePoseTracking";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { frameGameTimeMs } from "@/lib/audio/clock";
 import { appliesPlaybackRate } from "@/lib/audio/rate";
-import { claimSharedElement } from "@/lib/audio/unlock";
+import { PlayRefusedError } from "@/lib/audio/errors";
+import { claimSharedElement, unlockAudio } from "@/lib/audio/unlock";
 import { MatchGlow } from "@/lib/coach3d/match";
 import { MotionTrack, type CoachSide } from "@/lib/coach3d/motion";
 import { analyzeRun, type PlayerSample } from "@/lib/feedback/analyze";
@@ -73,6 +75,7 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
   const replay = run !== null;
   const { choreo } = song;
   const [settings] = useSettings();
+  const reducedMotion = useReducedMotion() ?? false;
   const sections = useMemo(() => lessonSections(choreo), [choreo]);
   const feedback = useMemo(
     () => (run ? analyzeRun(choreo.frames, sections, run.samples) : null),
@@ -115,19 +118,25 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
     onExternalStart: () => setPlaying(true),
     onExternalPause: () => setPlaying(false),
   });
-  const { timeMs, seekMs, source, rate } = audio;
+  const { timeMs, seekMs, source, rate, reportError } = audio;
 
   const samples = useRef<PlayerSample[]>([]);
+  /** False once paused: a start that was still pending is then rejected, which is no error. */
+  const wanted = useRef(false);
   const play = useCallback(async () => {
+    wanted.current = true;
     try {
       await source.current?.play();
       setPlaying(true);
-    } catch {
+    } catch (e) {
       // Refused without a tap, or paused meanwhile: the play key stays.
       setPlaying(false);
+      if (wanted.current && !(e instanceof PlayRefusedError))
+        reportError(e instanceof Error ? e.message : String(e));
     }
-  }, [source]);
+  }, [source, reportError]);
   const pause = useCallback(() => {
+    wanted.current = false;
     source.current?.pause();
     setPlaying(false);
   }, [source]);
@@ -148,9 +157,10 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
     if (audio.state === "ready") void play();
   }, [audio.state, play]);
 
+  const watchingRef = useRef(false);
   const finishPass = useRef(() => {});
   finishPass.current = () => {
-    const judged = cameraOn && !replay;
+    const judged = watchingRef.current && !replay;
     const result = judged ? ratePass(choreo, range, samples.current, settings.difficulty) : null;
     if (result?.ratio != null && section) {
       savePractice(song.id, sections, index, result.ratio);
@@ -205,6 +215,15 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
     ...(settings.cameraId ? { cameraId: settings.cameraId } : {}),
     onFrame,
   });
+
+  // The first round with the camera starts when it sees the player, not while it loads.
+  const watching = cameraOn && camera.status === "ready";
+  watchingRef.current = watching;
+  useEffect(() => {
+    if (watching) rewind();
+    // Another section rewinds by itself (see above).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [watching]);
 
   const partner = useMemo(
     () => (run?.frames.length ? new MotionTrack(run.frames, side) : null),
@@ -327,7 +346,8 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
           {...(cameraOn ? { glow: coachGlow } : {})}
           floor
           turnable
-          bpm={song.bpm}
+          bpm={settings.beatPulse && !reducedMotion ? song.bpm : 0}
+          rate={rate}
           label={t(replay ? "replay.coach" : "practice.coach")}
           // Runs off the screen edges and under the panel, so the stage has no visible cut.
           className="absolute -top-2 -left-4 h-[calc(100%+3rem)] w-[calc(100%+2rem)] [mask-image:linear-gradient(black_calc(100%-3rem),transparent)] landscape:[mask-image:linear-gradient(90deg,black_80%,transparent)] landscape:-top-10 landscape:h-[calc(100%+3.5rem)] landscape:w-[calc(100%+3.5rem)]"
@@ -441,7 +461,7 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
               value={speed}
               onChange={(s) => {
                 // Poses of the old speed do not belong to the new pass.
-                samples.current = [];
+                rewind();
                 setSpeed(s);
               }}
               options={PRACTICE_SPEEDS.map((s) => ({
@@ -462,6 +482,8 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
                 to="/practice/$songId"
                 params={{ songId: song.id }}
                 search={{ section: Math.max(0, index) }}
+                // Inside the tap: iOS starts the music on the next screen only then.
+                onClick={unlockAudio}
               >
                 {t("replay.practise")}
               </Link>

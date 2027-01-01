@@ -27,6 +27,8 @@ interface CoachViewProps {
   partner?: MotionTrack | null;
   /** Tempo for the light on the beat; 0 switches it off. */
   bpm?: number;
+  /** Playback speed: keeps the light below the limit for flashes. */
+  rate?: number;
   /** Joints that light up, 0..1, read once per drawn frame. */
   glow?: () => GlowLevels;
   /** Upper limit of the pixel density (the game leaves room for the pose detection). */
@@ -48,6 +50,7 @@ export function CoachView({
   turnable = false,
   partner = null,
   bpm = 0,
+  rate = 1,
   glow,
   maxPixelRatio = 2,
   className,
@@ -63,11 +66,12 @@ export function CoachView({
   );
   const stageRef = useRef<CoachStage | null>(null);
   const withPartner = partner !== null;
-  const latest = useRef({ track, partner, bpm, glow, timeMs });
-  latest.current = { track, partner, bpm, glow, timeMs };
   /** Turn by dragging, in radians. */
   const turn = useRef<{ yaw: number; pitch: number }>({ yaw: 0, pitch: COACH3D.pitch });
   const { accentColor: accent, secondaryColor: secondary } = choreo;
+  const now = { track, partner, bpm, rate, glow, timeMs, colors: { accent, secondary } };
+  const latest = useRef(now);
+  latest.current = now;
 
   // A new view starts facing the viewer again.
   useEffect(() => {
@@ -99,7 +103,7 @@ export function CoachView({
       const levels = now.glow?.();
       if (levels) stage.figure.setGlow(levels);
       stage.orbit(turn.current.yaw, turn.current.pitch);
-      stage.pulse(now.bpm > 0 ? beatPulse(t, now.bpm, 1) : 0);
+      stage.pulse(now.bpm > 0 ? beatPulse(t, now.bpm, now.rate) : 0);
       const g = now.partner;
       // No pose of the player at this time (outside the recording): only the coach.
       const shown = g && t >= g.startMs && t <= g.endMs ? g.at(t) : null;
@@ -107,19 +111,18 @@ export function CoachView({
     };
     void import("@/lib/coach3d/stage").then(
       async (m) => {
+        await m.prepareBody();
+        // Left while the figure was being built.
         if (gone) return;
         try {
-          const built = await m.createStage(canvas, {
-            colors: { accent, secondary },
+          stage = new m.CoachStage(canvas, {
+            colors: latest.current.colors,
             floor,
             maxPixelRatio,
             partner: withPartner,
           });
-          // Left while the figure was being built.
-          if (gone) return built.dispose();
-          stage = built;
         } catch {
-          if (!gone) setFailed(true); // no WebGL
+          setFailed(true); // no WebGL
           return;
         }
         stageRef.current = stage;
@@ -145,7 +148,6 @@ export function CoachView({
       setReady(false);
     };
     // Colors are set by the effect above; everything that changes per frame is read from `latest`.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flat, floor, withPartner, maxPixelRatio]);
 
   const view = useMemo(() => coachView(choreo.frames), [choreo]);

@@ -3,6 +3,7 @@ import { useReducedMotion } from "framer-motion";
 
 import { CoachView } from "@/components/coach/CoachView";
 import { useT } from "@/lib/i18n";
+import { getSettings } from "@/lib/settings";
 import type { Song } from "@/lib/types";
 
 /**
@@ -30,7 +31,7 @@ export function DancingCoach({ song, className }: { song: Song; className?: stri
       <CoachView
         choreo={choreo}
         timeMs={timeMs}
-        bpm={still ? 0 : song.bpm}
+        bpm={still || !getSettings().beatPulse ? 0 : song.bpm}
         label={t("practice.coachPreview", { title: song.title })}
         className="size-full"
       />

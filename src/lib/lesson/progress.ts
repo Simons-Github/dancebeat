@@ -49,6 +49,18 @@ export function savePractice(
   }
 }
 
+/** Forgets a song (when it is deleted). */
+export function clearPractice(songId: string) {
+  const all = read();
+  if (!(songId in all)) return;
+  delete all[songId];
+  try {
+    localStorage.setItem(KEY, JSON.stringify(all));
+  } catch {
+    // Blocked storage: nothing to clean up.
+  }
+}
+
 /** Share of learned sections, 0..1. */
 export function learnedShare(best: readonly (number | null)[]) {
   return best.length ? best.filter((b) => (b ?? 0) >= LEARNED_RATIO).length / best.length : 0;

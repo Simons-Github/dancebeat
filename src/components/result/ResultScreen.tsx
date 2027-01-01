@@ -7,6 +7,7 @@ import { Glint, HeartGem, StarGem } from "@/components/Gems";
 import { LevelBars } from "@/components/PlayerDisplay";
 import { Button } from "@/components/ui/button";
 import { ChromeStar } from "@/components/Y2KIcons";
+import { unlockAudio } from "@/lib/audio/unlock";
 import { getLastRun } from "@/lib/game/session";
 import { localeOf, useT, type MessageKey } from "@/lib/i18n";
 import { rankTitle } from "@/lib/scoring";
@@ -140,7 +141,7 @@ export function ResultScreen({ result: r }: { result: GameResult }) {
               size="lg"
               className="candy h-14 w-full gap-2 rounded-2xl text-xl font-bold focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-6"
             >
-              <Link to="/replay/$songId" params={{ songId: r.songId }}>
+              <Link to="/replay/$songId" params={{ songId: r.songId }} onClick={unlockAudio}>
                 <Clapperboard aria-hidden />
                 {t("replay.open")}
               </Link>
