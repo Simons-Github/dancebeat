@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
 
 import { PaceMeter } from "@/lib/coach3d/pace";
@@ -28,8 +28,8 @@ interface SculptureViewProps {
   maxPixelRatio?: number;
   /** Receives the stage while it is on screen (for the poster). */
   onStage?: (stage: SculptureStage | null) => void;
-  /** Shown instead when there is no WebGL. */
-  fallback: ReactNode;
+  /** No WebGL, or the files are not there: the screen shows something else instead. */
+  onFailed: () => void;
   className?: string;
 }
 
@@ -38,12 +38,12 @@ interface SculptureViewProps {
  * per frame.
  */
 export function SculptureView(props: SculptureViewProps) {
-  const { mode, dance, quality = null, section, label, hit = null, fallback, className } = props;
+  const { mode, dance, quality = null, section, label, hit = null, className } = props;
   const { maxPixelRatio = 2 } = props;
   const calm = useReducedMotion() ?? false;
   const boxRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<SculptureStage | null>(null);
-  const [state, setState] = useState<"loading" | "3d" | "failed">("loading");
+  const [state, setState] = useState<"loading" | "3d">("loading");
   const latest = useRef({ ...props, calm });
   latest.current = { ...props, calm };
   const dragging = useRef<{ x: number; y: number } | null>(null);
@@ -59,10 +59,9 @@ export function SculptureView(props: SculptureViewProps) {
     if (hit.great) stage.figure.cheer();
   }, [hit]);
 
-  const failed = state === "failed";
   useEffect(() => {
     const box = boxRef.current;
-    if (!box || failed) return;
+    if (!box) return;
     let gone = false;
     let raf = 0;
     let release = () => {};
@@ -70,7 +69,7 @@ export function SculptureView(props: SculptureViewProps) {
     const size = new ResizeObserver(() =>
       stageRef.current?.resize(box.clientWidth, box.clientHeight, maxPixelRatio),
     );
-    const onLost = () => setState("failed");
+    const onLost = () => latest.current.onFailed();
     void import("@/lib/sculpture/host")
       .then((m) => (gone ? null : m.claimStage(box)))
       .then(
@@ -117,8 +116,7 @@ export function SculptureView(props: SculptureViewProps) {
           setState("3d");
         },
         () => {
-          // No WebGL, or the files are not there (offline before the first use).
-          if (!gone) setState("failed");
+          if (!gone) latest.current.onFailed();
         },
       );
     return () => {
@@ -129,9 +127,8 @@ export function SculptureView(props: SculptureViewProps) {
       stageRef.current = null;
       release();
     };
-  }, [failed, maxPixelRatio]);
+  }, [maxPixelRatio]);
 
-  if (failed) return <>{fallback}</>;
   const turnable = mode === "result";
   return (
     <div

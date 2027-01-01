@@ -66,6 +66,8 @@ export const GOLD_DEEP = "#E89B00";
 export const GOLD_LIGHT = "#FFF6CF";
 
 export const FONTS = {
+  /** Headlines, score, big buttons, lettering on canvases. */
+  title: "'Bricolage Grotesque Variable', system-ui, sans-serif",
   display: "'Bricolage Grotesque Variable', system-ui, sans-serif",
   /** Pixel type for the player display and the game HUD only; long texts stay in `display`. */
   pixel: "'Pixelify Sans Variable', ui-monospace, monospace",
@@ -401,14 +403,6 @@ export const COACH3D = {
   /** Soft parts of the model that swing after the head: spring, damping (per second) and limit. */
   swing: { stiffness: 140, damping: 12, maxRad: 0.35 },
 } as const;
-
-/** Behind the coach in the game: spotlight from above, the song colors towards the edges. */
-export const STAGE_BACKGROUND = [
-  "radial-gradient(60% 45% at 50% 62%, color-mix(in srgb, var(--song) 55%, transparent), transparent 75%)",
-  "radial-gradient(90% 60% at 15% 0%, color-mix(in srgb, var(--song-2) 45%, transparent), transparent 70%)",
-  "radial-gradient(90% 60% at 90% 5%, color-mix(in srgb, var(--song) 60%, transparent), transparent 70%)",
-  "linear-gradient(180deg, color-mix(in srgb, var(--song) 30%, #120b22), #120b22 85%)",
-].join(", ");
 
 /**
  * "Skulptur + Chrom": the coach on a flat, loud page, followed by a band of liquid chrome that

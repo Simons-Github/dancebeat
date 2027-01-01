@@ -59,6 +59,8 @@
   --page-bottom: #c9d1de;
   --panel-bg: rgb(255 255 255 / 0.88);
   --amber: #8a5200;
+  --deep: #4d12b0;
+  --deep-ink: #26084f;
   --jelly-page: 14%;
   --jelly-body: 52%;
   --jelly-dust: #8c7684;
@@ -132,6 +134,38 @@
   font-weight: 800;
   font-stretch: 75%;
   letter-spacing: -0.01em;
+}
+/* Thick ink outline behind light letters: readable on any page color and any camera picture. */
+@utility text-outline {
+  -webkit-text-stroke: 0.2em var(--deep-ink);
+  paint-order: stroke fill;
+}
+/* Flat pills of the sculpture design: violet for the main action, white for the others. */
+@utility btn-deep {
+  border-radius: 9999px;
+  background: var(--deep);
+  color: white;
+  transition: transform 0.15s;
+  &:hover {
+    background: color-mix(in srgb, var(--deep) 88%, white);
+    color: white;
+  }
+  &:active {
+    transform: scale(0.96);
+  }
+}
+@utility btn-light {
+  border-radius: 9999px;
+  background: white;
+  color: var(--deep-ink);
+  transition: transform 0.15s;
+  &:hover {
+    background: color-mix(in srgb, white 88%, var(--deep));
+    color: var(--deep-ink);
+  }
+  &:active {
+    transform: scale(0.96);
+  }
 }
 /* Ink outline and drop so light text reads on any camera picture or song cover. */
 @utility text-stroke {

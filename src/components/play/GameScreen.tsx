@@ -5,6 +5,7 @@ import { useReducedMotion } from "framer-motion";
 import { ArrowLeft, Home, Pause, Settings } from "lucide-react";
 
 import { CoachView } from "@/components/coach/CoachView";
+import { SculptureView } from "@/components/sculpture/SculptureView";
 import { Hud } from "@/components/play/Hud";
 import {
   BlockedOverlay,
@@ -37,7 +38,7 @@ import { drawCoach, drawPiktos, drawSkeleton } from "@/lib/game/draw";
 import { coachPose, coachView, flashSchedule, moveFigures, piktoLayout } from "@/lib/game/pikto";
 import { recordResultSafely } from "@/lib/game/results";
 import { RunRecorder } from "@/lib/game/recording";
-import { disarmAutoStart, setLastResult, setLastRun } from "@/lib/game/session";
+import { disarmAutoStart, setLastDance, setLastResult, setLastRun } from "@/lib/game/session";
 import { simulatedAngles, type SimOptions } from "@/lib/game/simulatedPlayer";
 import { createVideoFollower } from "@/lib/game/videoFollower";
 import { videoTargetMs } from "@/lib/game/videoSync";
@@ -52,13 +53,17 @@ import {
 import { vibrateFor } from "@/lib/haptics";
 import { isGreatMove } from "@/lib/game/popup";
 import { useT } from "@/lib/i18n";
-import { MOVE_WINDOW_MS } from "@/lib/scorer";
+import { MOVE_WINDOW_MS, type MoveResult } from "@/lib/scorer";
+import { danceOf } from "@/lib/sculpture/dance";
+import { sceneOf } from "@/lib/sculpture/palette";
+import { DanceQuality } from "@/lib/sculpture/quality";
+import { bestSection } from "@/lib/sculpture/section";
 import { computeAngles, frameAt } from "@/lib/pose";
 import { getSettings, useSettings } from "@/lib/settings";
 import { setSfxVolume, sfx } from "@/lib/sfx";
 import type { Song } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { COACH, COACH3D, GAME, SCRIM, STAGE_BACKGROUND } from "@/theme";
+import { COACH, COACH3D, GAME, SCRIM, SCULPTURE } from "@/theme";
 
 /** After the last move, the game ends this long later at the latest (if the audio runs on). */
 export const END_TAIL_MS = 2000;
@@ -69,6 +74,8 @@ const COACH_SIZE_VARS = {
   "--coach-size": COACH.size.portrait,
   "--coach-size-landscape": COACH.size.landscape,
 } as CSSProperties;
+/** Kept free under the dancer on the 3D stage. */
+const STAGE_BOTTOM_PX = 24;
 /** Simulated frames per second in the dev simulation mode. */
 const SIM_FRAME_MS = 33;
 
@@ -141,7 +148,19 @@ export function GameScreen({
     // Paused in the YouTube player itself: show the pause menu like the pause button.
     onExternalPause: () => controllerRef.current?.pause("user"),
   });
-  const scoring = useScoring(choreo, settings.difficulty);
+  // The chrome band: the coach's arms, as wide and shiny as the moves were danced.
+  const dance = useMemo(() => danceOf(choreo), [choreo]);
+  const quality = useMemo(
+    () => dance && new DanceQuality(choreo.moves, dance.path.startMs, dance.path.endMs),
+    [dance, choreo],
+  );
+  const onJudged = useCallback(
+    (results: readonly MoveResult[], atMs: number) => {
+      for (const r of results) quality?.judge(r.index, r.rating, atMs);
+    },
+    [quality],
+  );
+  const scoring = useScoring(choreo, settings.difficulty, onJudged);
   const timeMs = audio.timeMs;
   // Movement mode: sensor measurements filed under game time. Settings load after the first
   // render, so the controller reads the difficulty through a ref.
@@ -209,6 +228,9 @@ export function GameScreen({
   });
   const cameraReady = noCamera || camera.status === "ready";
 
+  const qualityRef = useRef(quality);
+  qualityRef.current = quality;
+
   // What the end of the game hands to the result screen. The best result is stored in the song
   // first; a storage error or a slow save is logged and never keeps the player from the result.
   // GameController.finish() runs onEnd only once, so no extra guard is needed here.
@@ -246,6 +268,17 @@ export function GameScreen({
           newHighscore,
         });
         setLastRun(recorder.finish(song.id));
+        quality?.settle();
+        setLastDance(
+          dance && quality && snap.judged > 0
+            ? {
+                songId: song.id,
+                dance,
+                quality,
+                section: bestSection(dance.path, quality, dance.firstMs, dance.lastMs),
+              }
+            : null,
+        );
         toResult();
       },
     );
@@ -272,6 +305,7 @@ export function GameScreen({
         if (s.phase === "countdown" && s.count === 0) {
           meter.reset();
           recorder.reset();
+          qualityRef.current?.reset();
         }
         if (s.phase === "playing") playedRef.current = true;
         setGame(s);
@@ -323,6 +357,13 @@ export function GameScreen({
     lastJudgement && isGreatMove(lastJudgement.rating, lastJudgement.gold)
       ? lastJudgement.id
       : null;
+  const hit = useMemo(
+    () =>
+      lastJudgement && lastJudgement.rating !== "X" && lastJudgement.rating !== "OK"
+        ? { id: lastJudgement.id, great: isGreatMove(lastJudgement.rating, lastJudgement.gold) }
+        : null,
+    [lastJudgement],
+  );
   useEffect(() => {
     if (lastJudgement) vibrateFor(lastJudgement.rating, lastJudgement.gold, settings.haptics);
     // Only a new judgement fires; toggling the setting must not replay the last one.
@@ -352,6 +393,26 @@ export function GameScreen({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const [stageFailed, setStageFailed] = useState(false);
+  const onStageFailed = useCallback(() => setStageFailed(true), []);
+  // The part of the screen that score and pictograms leave to the dancer.
+  const areaRef = useRef<HTMLDivElement>(null);
+  const freeRef = useRef({ left: 0, right: 0, top: 0, bottom: 0 });
+  const free = useCallback(() => freeRef.current, []);
+  useEffect(() => {
+    const el = areaRef.current;
+    if (!el) return;
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      // The dancer's shadow may run to the lower edge.
+      freeRef.current = { left: 0, right: 0, top: r.top, bottom: STAGE_BOTTOM_PX };
+    };
+    measure();
+    const size = new ResizeObserver(measure);
+    size.observe(el);
+    return () => size.disconnect();
   }, []);
 
   const figures = useMemo(() => moveFigures(choreo), [choreo]);
@@ -438,6 +499,7 @@ export function GameScreen({
   const quit = () => void navigate({ to: "/" });
 
   const style = {
+    "--page": sceneOf(choreo).page,
     "--song": choreo.accentColor,
     "--song-2": choreo.secondaryColor,
     "--hud-scrim": scrimCss(SCRIM.ink, GAME.hudScrim),
@@ -545,19 +607,38 @@ export function GameScreen({
   const snap = scoring.snapshot;
   return (
     <main
-      className="fixed inset-0 z-50 select-none overflow-hidden bg-night text-white"
+      className={cn(
+        "fixed inset-0 z-50 select-none overflow-hidden",
+        stage ? "bg-(--page) text-(--deep-ink)" : "bg-night text-white",
+      )}
       style={style}
       aria-label={t("shell.game.aria", { title: song.title })}
     >
       {/* Camera picture (mirrored like a mirror) with skeleton. */}
-      {stage && (
-        <div aria-hidden className="absolute inset-0" style={{ background: STAGE_BACKGROUND }} />
+      {stage && dance && !stageFailed && (
+        <SculptureView
+          mode="dance"
+          dance={dance}
+          quality={quality}
+          timeMs={timeMs}
+          label={t("shell.game.coach")}
+          free={free}
+          glow={coachGlow}
+          hit={hit}
+          maxPixelRatio={COACH3D.gamePixelRatio}
+          onFailed={onStageFailed}
+          className="absolute inset-0"
+        />
       )}
       <div
         className={cn(
           stage
             ? "absolute bottom-[max(env(safe-area-inset-bottom),0.75rem)] left-[max(env(safe-area-inset-left),1rem)] z-10 aspect-[3/4] w-[clamp(5.5rem,24vw,11rem)] overflow-hidden rounded-2xl ring-2 ring-white/80 landscape:w-[clamp(4.5rem,min(13vw,30dvh),13rem)]"
-            : "absolute inset-0",
+            : // In wide pictures the band runs off to the left; YouTube needs the right corner.
+              "absolute inset-0",
+          stage &&
+            !isYouTube &&
+            "landscape:right-[max(env(safe-area-inset-right),1rem)] landscape:left-auto",
           stage && motion && "hidden",
           settings.mirror && "-scale-x-100",
         )}
@@ -603,14 +684,15 @@ export function GameScreen({
       {/* No z-index here: it would make a stacking context, and the YouTube host could not rise
           above the blocked layer (z-30). Tree order already puts this above the tints. */}
       <div className="safe-pad relative flex h-full flex-col gap-3">
-        {/* Top of the player: jelly bar with the display and the pause key. */}
-        <div className="plastic-shell flex items-center gap-3 rounded-[1.75rem] p-3">
+        {/* Score, pause key and pictograms; in landscape all in one row. */}
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 landscape:grid-cols-[auto_minmax(0,1fr)_auto] landscape:gap-x-5">
           <Hud
             score={snap?.score ?? 0}
             combo={snap?.combo ?? 0}
             stars={snap?.stars ?? 0}
             mega={snap?.mega ?? false}
             ratio={snap?.ratio ?? 0}
+            onCamera={!stage}
           />
           <Button
             size="icon"
@@ -618,13 +700,15 @@ export function GameScreen({
             aria-label={t("shell.game.pause")}
             disabled={phase !== "playing" && phase !== "countdown"}
             onClick={() => controllerRef.current?.pause("user")}
-            className="pixel-key size-12 shrink-0 rounded-xl focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-6"
+            className="btn-light size-12 shrink-0 rounded-full focus-visible:ring-4 focus-visible:ring-focus landscape:order-last [&_svg]:size-6"
           >
-            <Pause aria-hidden />
+            <Pause aria-hidden fill="currentColor" strokeWidth={0} />
           </Button>
+          <div className="col-span-2 landscape:col-span-1">
+            <PiktoBar canvasRef={piktoRef} goldSoon={goldSoon} />
+          </div>
         </div>
-        <PiktoBar canvasRef={piktoRef} goldSoon={goldSoon} />
-        <div className="relative min-h-0 flex-1">
+        <div ref={areaRef} className="relative min-h-0 flex-1">
           {/* Coach or dance video first: the message and rating popup below paint above it (the
               large video reaches the popup in landscape). */}
           {showVideo ? (
@@ -645,12 +729,12 @@ export function GameScreen({
                   : "h-[min(36vw,28dvh)] w-[min(64vw,50dvh)] landscape:h-[min(23vw,42dvh)] landscape:w-[min(40vw,75dvh)]",
               )}
             />
-          ) : stage ? (
+          ) : stage && dance && !stageFailed ? null : stage ? (
+            // No 3D poses or no WebGL for the scene: the coach on its own.
             <CoachView
               choreo={choreo}
               timeMs={timeMs}
               label={t("shell.game.coach")}
-              floor
               bpm={pulseOn.current ? song.bpm : 0}
               rate={rate}
               glow={coachGlow}

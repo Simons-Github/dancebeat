@@ -48,21 +48,23 @@ export function PreparingOverlay({ onCancel, label }: { onCancel: () => void; la
 export function CountdownOverlay({ count, onCancel }: { count: number; onCancel: () => void }) {
   const t = useT();
   return (
-    <div className="safe-pad absolute inset-0 z-30 flex flex-col items-center justify-center gap-6">
+    <div className="safe-pad absolute inset-0 z-30 flex flex-col items-center justify-start gap-4 pt-[21dvh] landscape:items-start landscape:justify-center landscape:pt-16 landscape:pl-[16vw]">
       <div
         role="timer"
         aria-live="assertive"
-        className="bg-(--hud-scrim) grid size-44 place-items-center rounded-full border border-white/20 text-white shadow-pop landscape:size-36"
+        className="grid size-32 place-items-center rounded-full bg-(--deep) text-white"
       >
         {count === 0 ? (
-          <p className="font-title px-4 text-center text-2xl">{t("shell.play.getReady")}</p>
+          <p className="font-title px-3 text-center text-xl leading-tight">
+            {t("shell.play.getReady")}
+          </p>
         ) : (
           <motion.span
             key={count}
             initial={{ scale: 1.4, opacity: 0.4 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={SPRING}
-            className="font-title text-8xl tabular-nums landscape:text-7xl"
+            className="font-title text-7xl tabular-nums"
           >
             {count}
           </motion.span>

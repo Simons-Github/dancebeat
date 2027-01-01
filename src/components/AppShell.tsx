@@ -20,6 +20,7 @@ import {
   PAPER,
   PLASTIC,
   PLAYER_MOTION,
+  SCULPTURE,
   THEME_FADE_MS,
   TRIM,
 } from "@/theme";
@@ -69,6 +70,8 @@ function Frame({ children }: { children: ReactNode }) {
     "--jelly-icon": `${JELLY.icon * 100}%`,
     "--jelly-ink-base": JELLY.inkBase,
     "--shade": JELLY.shade,
+    "--deep": SCULPTURE.deep,
+    "--deep-ink": SCULPTURE.ink,
     "--lcd-note": `${PLAYER_MOTION.note}s`,
     "--lcd-level": `${PLAYER_MOTION.level}s`,
     "--lcd-ticker": `${PLAYER_MOTION.ticker}s`,

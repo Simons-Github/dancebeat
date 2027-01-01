@@ -6,6 +6,7 @@ import { contrast, hexToRgb } from "@/lib/contrast";
 import { sceneOf } from "@/lib/sculpture/palette";
 import { HandPath, POINT } from "@/lib/sculpture/path";
 import { DanceQuality, NEUTRAL } from "@/lib/sculpture/quality";
+import { posterName } from "@/lib/sculpture/poster";
 import { bestSection } from "@/lib/sculpture/section";
 import { MIN_CONTRAST, SCULPTURE, SONG_PALETTES } from "@/theme";
 
@@ -147,5 +148,13 @@ describe("sceneOf", () => {
     expect(contrast(hexToRgb(SCULPTURE.light), hexToRgb(SCULPTURE.deep))).toBeGreaterThanOrEqual(
       MIN_CONTRAST.text,
     );
+  });
+});
+
+describe("posterName", () => {
+  it("macht aus dem Titel einen Dateinamen", () => {
+    expect(posterName("Gold in My Pocket")).toBe("dancebeat-gold-in-my-pocket.png");
+    expect(posterName("Übermut & Café!")).toBe("dancebeat-ubermut-cafe.png");
+    expect(posterName("東京")).toBe("dancebeat-poster.png");
   });
 });

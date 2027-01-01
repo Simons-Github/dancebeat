@@ -36,9 +36,22 @@ export interface RibbonShape {
   grow: number;
 }
 
+export interface RibbonColors {
+  /** Along the dance, over and over. */
+  band: readonly Color[];
+  /** Left hand in practice; the right one is silver. */
+  hand: Color;
+}
+export const ribbonColors = (band: readonly string[], hand: string): RibbonColors => ({
+  band: band.map((c) => new Color(c)),
+  hand: new Color(hand),
+});
+const SILVER = new Color("#ffffff");
+
 /** What the band is made from. */
 export interface RibbonSource {
   path: HandPath;
+  colors: RibbonColors;
   /** Null: shining throughout (menu, practice). */
   quality: Pick<DanceQuality, "at"> | null;
   /** Maps a time to one inside the path, for a dance that repeats. */
@@ -70,8 +83,6 @@ export class Ribbon {
   private readonly flatLast = new Vector3();
   private readonly across = new Vector3();
   private readonly color = new Color();
-  private band: Color[] = [];
-  private readonly hands = [new Color(), new Color("#ffffff")] as const;
 
   constructor(
     private readonly rows: number,
@@ -103,12 +114,6 @@ export class Ribbon {
     this.mesh = new Mesh(g, m);
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = true;
-  }
-
-  /** `hand`: color of the left hand in practice; the right one is silver. */
-  setColors(band: readonly string[], hand: string) {
-    this.hands[0].set(hand);
-    this.band = band.map((c) => new Color(c));
   }
 
   /** Moves a point of the arm to its place in the band, `age` seconds after the movement. */
@@ -148,8 +153,9 @@ export class Ribbon {
     return out.set((p[v]! + p[w]!) / 2, (p[v + 1]! + p[w + 1]!) / 2, (p[v + 2]! + p[w + 2]!) / 2);
   }
 
-  update({ path, quality: danced, wrap }: RibbonSource, s: RibbonShape) {
-    const { rows, band } = this;
+  update({ path, quality: danced, wrap, colors }: RibbonSource, s: RibbonShape) {
+    const { rows } = this;
+    const { band } = colors;
     const ahead = s.form === "ahead";
     const even = s.form === "sculpture" ? 0 : 0.35;
     const width = ahead ? THREAD : 1;
@@ -204,7 +210,7 @@ export class Ribbon {
         }
         let shine = 0.25 + 0.75 * smooth(0.1, 0.55, quality);
         if (ahead) {
-          this.color.copy(this.hands[arm as 0 | 1]);
+          this.color.copy(arm ? SILVER : colors.hand);
           // Plain color against silver: on a thin thread two kinds of chrome look the same.
           if (arm === 0) shine *= 0.15;
         } else {

@@ -29,7 +29,14 @@ import { chromeMaterial, createChromeColors } from "./chrome";
 import type { Dance } from "./dance";
 import { POINT } from "./path";
 import type { DanceQuality } from "./quality";
-import { Ribbon, type RibbonForm, type RibbonShape, type RibbonSource } from "./ribbon";
+import {
+  Ribbon,
+  ribbonColors,
+  type RibbonColors,
+  type RibbonForm,
+  type RibbonShape,
+  type RibbonSource,
+} from "./ribbon";
 import type { DanceSection } from "./section";
 
 export type StageMode = "dance" | "result";
@@ -60,7 +67,7 @@ interface Box {
 const FORM: Record<StageMode, RibbonForm> = { dance: "trail", result: "sculpture" };
 /** What has to fit into the free part of the picture (metres). */
 const BOXES: Record<StageMode, { tall: Box; wide: Box }> = {
-  dance: { tall: { x: 0, y: 1.14, w: 2, h: 2.6 }, wide: { x: -0.85, y: 1.12, w: 3.9, h: 2.5 } },
+  dance: { tall: { x: 0, y: 1.14, w: 1.85, h: 2.6 }, wide: { x: -0.85, y: 1.12, w: 3.9, h: 2.5 } },
   result: { tall: { x: 0, y: 1.25, w: 2.3, h: 2.75 }, wide: { x: 0, y: 1.25, w: 2.3, h: 2.75 } },
 };
 /** Free part wider than this share of its height: the trail runs off sideways. */
@@ -112,6 +119,7 @@ export class SculptureStage {
   private height = 1;
 
   private view: StageView | null = null;
+  private colors: RibbonColors = ribbonColors(["#ffffff"], "#ffffff");
   private seconds = 0;
   private grow = 0;
   private sink = 0;
@@ -220,6 +228,7 @@ export class SculptureStage {
     } else this.sink = 0;
     const { scene } = next.dance;
     this.figure.setColors({ accent: scene.accent, secondary: scene.second });
+    this.colors = ribbonColors(scene.band, scene.accent);
     this.chrome.uA.value.set(scene.accent);
     this.chrome.uB.value.set(scene.second);
   }
@@ -332,7 +341,7 @@ export class SculptureStage {
       mode === "result" && section
         ? (section.toMs - section.fromMs) / 1000
         : SCULPTURE.trailSeconds;
-    const source = { path: dance.path, quality };
+    const source = { path: dance.path, quality, colors: this.colors };
     const shape = { form: FORM[mode], timeMs: at, span, wide: this.wide, grow: ease(this.grow) };
     this.ribbon.update(source, shape);
     this.band = { source, shape };

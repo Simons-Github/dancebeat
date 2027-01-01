@@ -21,7 +21,14 @@ export interface ScoringPort {
  * changes only when a move is judged (about once per move), never per sample. A new choreography
  * or difficulty creates a fresh scorer, i.e. a reset.
  */
-export function useScoring(choreo: Choreography | null, difficulty: Difficulty) {
+export function useScoring(
+  choreo: Choreography | null,
+  difficulty: Difficulty,
+  /** Gets every judged move; `last` keeps only the newest when several fall due at once. */
+  onJudged?: (results: readonly MoveResult[], timeMs: number) => void,
+) {
+  const judgedRef = useRef(onJudged);
+  judgedRef.current = onJudged;
   const scorer = useMemo(
     () => (choreo ? new Scorer(choreo, difficulty, { movementCheck: true, sequence: true }) : null),
     [choreo, difficulty],
@@ -45,6 +52,7 @@ export function useScoring(choreo: Choreography | null, difficulty: Difficulty) 
       const results = s.sample(t, player, intensityRating);
       const r = results.at(-1);
       if (!r) return;
+      judgedRef.current?.(results, t);
       setSnapshot(s.snapshot());
       setLast({ ...r, id: ++seq.current });
     },
