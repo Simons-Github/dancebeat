@@ -16,6 +16,9 @@ import type { DanceQuality } from "./quality";
 
 /** Points around the band. */
 const RING = 14;
+/** The same for every ring of the band, and there are over a thousand in each frame. */
+const COS = Float64Array.from({ length: RING }, (_, k) => Math.cos((k / RING) * Math.PI * 2));
+const SIN = Float64Array.from({ length: RING }, (_, k) => Math.sin((k / RING) * Math.PI * 2));
 /** Turns of the sculpture from top to bottom. */
 const TURNS = 2.35;
 
@@ -224,9 +227,8 @@ export class Ribbon {
           );
         }
         for (let k = 0; k < RING; k++) {
-          const a = (k / RING) * Math.PI * 2;
-          const cos = Math.cos(a);
-          const sin = Math.sin(a);
+          const cos = COS[k]!;
+          const sin = SIN[k]!;
           const v = (arm * rows + i) * RING + k;
           const up = sin * thick;
           this.position[v * 3] = this.center.x + this.across.x * cos + this.flat.x * up;
