@@ -169,7 +169,8 @@ def warp():
 warped = warp()
 
 
-EYE_K = 1.13
+EYE_K = 1.08
+HEAD_LOW = {44, 45, 46, 47, 48, 49}
 
 
 def shape_face(p):
@@ -181,6 +182,10 @@ def shape_face(p):
         w = (1 - smoothstep(0.052, 0.095, dist))[:, None]
         grow = (p - eye) * [EYE_K - 1, EYE_K - 1 + 0.06, 0]
         p += grow * w
+    # A narrower jaw: the base face is round like a child's.
+    head = np.array([bool(vert_sets[i] & HEAD_LOW) for i in range(len(p))])
+    narrow = 0.11 * smoothstep(0.735, 0.655, p[:, 1]) * smoothstep(0.565, 0.6, p[:, 1])
+    p[:, 0] *= 1 - np.where(head, narrow, 0.0)
     for i in range(len(p)):
         if 29 in vert_sets[i] and not vert_sets[i] - {29}:
             s = 1 if p[i, 0] > 0 else -1
@@ -593,16 +598,16 @@ mouth()
 
 def cheeks_and_navel():
     for s in (1, -1):
-        for k, (scale, lift) in enumerate(((1.0, 0.0012), (0.62, 0.0018))):
+        for k, (scale, lift) in enumerate(((1.0, 0.0024), (0.62, 0.003))):
             rings = []
-            for t in (0.02, 0.5, 1.0):
+            for t in (0.02, 0.3, 0.55, 0.8, 1.0):
                 ring = []
-                for a in np.linspace(0, 2 * math.pi, 14, endpoint=False):
+                for a in np.linspace(0, 2 * math.pi, 12, endpoint=False):
                     x = s * 0.082 + math.cos(a) * 0.026 * scale * t
                     y = 0.664 + math.sin(a) * 0.015 * scale * t
                     ring.append(front(x, y, lift))
                 rings.append(ring)
-            meshes.append(loft("blush", rings, True, w_head, [np.array([s * 0.082, 0.664, -1])] * 3))
+            meshes.append(loft("blush", rings, True, w_head, [np.array([s * 0.082, 0.664, -1])] * 5))
     z = radius(trunk_bvh, (0, 0.165, -0.004), (0, 0, 1), 0.1, 0.35) - 0.004
     meshes.append(ellipsoid("navel", (0, 0.165, z + 0.0012), (0.0042, 0.0075, 0.0016), 8, 6, w_torso))
 
@@ -642,7 +647,7 @@ def hide_scalp():
             phi = np.arccos(np.clip(d[:, 1] / np.linalg.norm(d, axis=1), -1, 1))
             theta = np.arctan2(d[:, 0], d[:, 2])
             covered = d[:, 1] > -0.05
-            if not all(c and q < hairline(t) - 0.22 for c, q, t in zip(covered, phi, theta)):
+            if not all(c and q < hairline(t) - 0.15 for c, q, t in zip(covered, phi, theta)):
                 kept.append(f)
         used = sorted({v for f in kept for v in f})
         remap = {v: k for k, v in enumerate(used)}
@@ -745,7 +750,7 @@ hide_scalp()
 
 def badge(material, outline, pos, normal, size_depth=0.007, roll=0.0, weights=w_head):
     n = unit(normal)
-    outline = [(x * 1.25, y * 1.25) for x, y in outline]
+    outline = [(x * 1.45, y * 1.45) for x, y in outline]
     right = unit(np.cross([0, 1, 0], n))
     up = np.cross(n, right)
     c, s = math.cos(roll), math.sin(roll)
@@ -942,12 +947,12 @@ def jacket():
 def sleeves():
     cuff = WRIST_X - 0.05
     xs = np.linspace(0.085, cuff, 32)
-    seams = (0.235, 0.35, ELBOW_X, 0.585, cuff)
+    seams = (0.225, 0.4, 0.56, cuff)
 
     def sleeve_radius(x):
-        base_r = float(np.interp(x, [0.085, 0.14, 0.18, 0.3, ELBOW_X, 0.6, cuff], [0.03, 0.058, 0.068, 0.058, 0.056, 0.057, 0.047]))
+        base_r = float(np.interp(x, [0.085, 0.14, 0.18, 0.3, ELBOW_X, 0.6, cuff - 0.035, cuff], [0.03, 0.06, 0.07, 0.062, 0.062, 0.07, 0.065, 0.047]))
         gap = min(abs(x - q) for q in seams)
-        return base_r + 0.015 * min(1.0, gap / 0.05) ** 0.5
+        return base_r + 0.011 * min(1.0, gap / 0.06) ** 0.5
 
     sides = 16
     for _, s in SIDES:
@@ -965,6 +970,21 @@ def sleeves():
         cap = [r[0 : sides // 2 + 1] for x, r in zip(xs, rings) if x < 0.235]
         cap = [[p_ + (p_ - np.array([p_[0], CHEST_Y - 0.01, 0])) * 0.035 for p_ in r] for r in cap]
         meshes.append(loft("panel", cap, False, w_arm, [np.array([r[0][0], CHEST_Y - 0.02, 0]) for r in cap]))
+        # Small patch on the shoulder, its point toward the hand.
+        tilt = 0.55
+        away = np.array([0.0, math.cos(tilt), math.sin(tilt)])
+        along = np.array([-s, 0.0, 0.0])
+        meshes.append(
+            flat_shape(
+                "panel",
+                [(-0.017, 0.022), (-0.017, -0.006), (0.0, -0.022), (0.017, -0.006), (0.017, 0.022)],
+                np.array([s * 0.26, CHEST_Y - 0.006, 0.0]) + away * (sleeve_radius(0.26) - 0.002),
+                np.cross(along, away),
+                along,
+                0.006,
+                w_arm,
+            )
+        )
         # Colored stripe along the underside.
         for name, lo, hi in (("jacket", 0, 6), ("panel", 6, 10), ("jacket", 10, sides)):
             meshes.append(
@@ -986,112 +1006,149 @@ jacket()
 # ------------------------------------------------------------ pants
 
 
-def pants():
-    seg = 26
-    # Seat: from the low waist down to where the legs part.
-    seat = []
-    levels = (0.105, 0.075, 0.035, -0.01, -0.055, -0.095, -0.125)
-    for y in levels:
-        ring = []
-        for j in range(seg):
-            th = 2 * math.pi * j / seg
-            d = (math.sin(th), 0.0, math.cos(th))
-            yy = max(y, 0.0)
-            r = radius(trunk_bvh, (0, yy, -0.004), d, 0.12, 0.4) + 0.012
-            wide = float(np.interp(y, [-0.125, -0.05, 0.035, 0.105], [0.0, 0.3, 1.0, 0.0]))
-            rx, rz = 0.198, 0.118
-            loose = 1 / math.sqrt((d[0] / rx) ** 2 + (d[2] / rz) ** 2)
-            r = r + (max(r, loose) - r) * wide
-            if y < -0.05:
-                r *= float(np.interp(y, [-0.125, -0.095, -0.05], [0.4, 0.75, 0.93]))
-            ring.append(np.array([d[0] * r, y, d[2] * r - 0.004]))
-        seat.append(ring)
-    meshes.append(loft("pants", seat, True, w_leg))
-    # Waistband.
-    band = []
-    for y, grow in ((0.072, 1.035), (0.08, 1.075), (0.115, 1.075), (0.12, 1.0)):
-        ring = []
-        for p in seat[0 if y > 0.09 else 1]:
-            ring.append(np.array([p[0] * grow, y + 0.012 * max(0.0, -p[2]) / 0.12, (p[2] + 0.004) * grow - 0.004]))
-        band.append(ring)
-    meshes.append(loft("pants", band, True, w_leg))
-    meshes.append(ellipsoid("frame", (0, 0.096, seat[0][0][2] + 0.01), (0.012, 0.012, 0.006), 12, 6, w_leg))
+def merged(parts):
+    """One mesh of several with the same material: normals run smoothly across the joins."""
+    verts, out, start = [], [], 0
+    for m in parts:
+        verts.append(m.v)
+        out += [[v + start for v in f] for f in m.f]
+        start += len(m.v)
+    return Mesh(parts[0].material, np.vstack(verts), out, parts[0].weights)
 
-    bottom = FLOOR_Y + 0.095
-    profile_y = [bottom, bottom + 0.03, -0.66, -THIGH - 0.05, -THIGH + 0.06, -0.2, -0.08, 0.0]
-    profile_r = [0.118, 0.145, 0.14, 0.118, 0.12, 0.122, 0.12, 0.104]
-    profile_x = [0.168, 0.168, 0.158, 0.14, 0.132, 0.116, 0.1, 0.092]
+
+def pants():
+    seg = 24
+    split = -0.075
+    angles = [2 * math.pi * j / seg for j in range(seg)]
+
+    def hips(y, j):
+        """Ring of the seat: close to the body at the waist, loose below."""
+        d = (math.sin(angles[j]), math.cos(angles[j]))
+        r = radius(trunk_bvh, (0, max(y, 0.0), -0.004), (d[0], 0.0, d[1]), 0.12, 0.4) + 0.012
+        wide = float(np.interp(y, [split, 0.0, 0.105], [1.0, 0.85, 0.0]))
+        loose = 1 / math.sqrt((d[0] / 0.215) ** 2 + (d[1] / 0.128) ** 2)
+        r += (max(r, loose) - r) * wide
+        return np.array([d[0] * r, y, d[1] * r - 0.004])
+
+    seat = [[hips(y, j) for j in range(seg)] for y in (0.105, 0.075, 0.035, -0.02, split)]
+    parts = [loft("pants", seat, True, w_leg)]
+
+    bottom = FLOOR_Y + 0.142
+    profile_y = [bottom, bottom + 0.035, -0.63, -THIGH - 0.05, -THIGH + 0.06, -0.24, split]
+    profile_r = [0.112, 0.14, 0.134, 0.115, 0.122, 0.126, 0.118]
+    profile_x = [0.15, 0.15, 0.147, 0.138, 0.132, 0.122, 0.106]
     ys = np.concatenate(
-        [np.linspace(bottom, -0.62, 9), np.linspace(-0.59, -0.45, 4), np.linspace(-0.43, -0.34, 6), np.linspace(-0.31, -0.005, 9)]
+        [np.linspace(split, -0.31, 9), np.linspace(-0.34, -0.43, 5), np.linspace(-0.47, -0.6, 4), np.linspace(-0.63, bottom, 7)]
     )
+
+    def at(y):
+        return float(np.interp(y, profile_y, profile_r)), float(np.interp(y, profile_y, profile_x))
+
+    def leg_point(s, y, a):
+        r, cx = at(y)
+        x = math.sin(a) * r
+        if x < 0:  # The inner side stays flat, so the legs never merge.
+            x *= float(np.interp(y, [-0.75, -0.45, -0.2], [0.8, 0.84, 0.96]))
+        stack = math.exp(-(((y - bottom - 0.07) / 0.06) ** 2))
+        knee = math.exp(-(((y + THIGH) / 0.07) ** 2))
+        fold = 1 + 0.05 * stack * math.sin(3 * a + y * 95 * s) + 0.03 * knee * math.sin(2 * a + y * 130)
+        return np.array([s * (cx + x * fold), y, math.cos(a) * r * 0.96 * fold - 0.004])
+
     for _, s in SIDES:
-        rings, mids = [], []
+        # The top of each leg is half of the seat's lowest ring plus the line between the legs.
+        top = []
+        for j, a in enumerate(angles):
+            if j <= seg // 2:
+                p_ = hips(split, j)
+                top.append(np.array([s * abs(p_[0]), split, p_[2]]))
+            else:
+                top.append(np.array([0.0, split, seat[-1][0][2] * math.cos(a) * 0.96]))
+        rings = []
         for y in ys:
-            r = float(np.interp(y, profile_y, profile_r))
-            cx = float(np.interp(y, profile_y, profile_x))
-            ring = []
-            for a in np.linspace(0, 2 * math.pi, 20, endpoint=False):
-                # Soft folds: knee crease and the fabric stacking on the shoe.
-                stack = math.exp(-(((y - bottom - 0.09) / 0.07) ** 2))
-                knee = math.exp(-(((y + THIGH) / 0.07) ** 2))
-                fold = 0.006 * stack * math.sin(3 * a + y * 95 * s) + 0.0035 * knee * math.sin(2 * a + y * 130)
-                rr = r + fold
-                x = math.sin(a) * rr
-                # The inner side stays flat, so the legs never merge.
-                if x * s < 0:
-                    x *= float(np.interp(y, [-0.75, -0.4, -0.1], [0.74, 0.8, 0.96]))
-                ring.append(np.array([s * cx + x, y, math.cos(a) * rr * 0.96]))
-            rings.append(ring)
-            mids.append(np.array([s * cx, y, 0]))
-        meshes.append(loft("pants", rings, True, w_leg, mids))
-        # Hem and the dark inside of the leg opening.
-        hem = [rings[0], [mids[0] + (p - mids[0]) * 1.04 + [0, 0.016, 0] for p in rings[0]]]
-        meshes.append(loft("pants", hem, True, w_leg, [mids[0], mids[0]]))
-        inside = [rings[0], [mids[0] + (p - mids[0]) * 0.45 + [0, 0.07, 0] for p in rings[0]]]
-        meshes.append(loft("pants", inside, True, w_leg, [mids[0], mids[0]]).flipped())
-        # Knee seam.
-        for y in (-THIGH + 0.065, -THIGH - 0.075):
-            r = float(np.interp(y, profile_y, profile_r))
-            cx = float(np.interp(y, profile_y, profile_x))
-            seam = [
-                np.array([s * cx + math.sin(a) * r * (0.9 if math.sin(a) * s < 0 else 1.0), y, math.cos(a) * r * 0.96])
-                for a in np.linspace(0, 2 * math.pi, 21)
-            ]
-            meshes.append(tube("pants", seam, 0.0048, 5, w_leg, cap=False, up=(0, 1, 0)))
+            down = float(smoothstep(0.0, 0.17, split - y))
+            rings.append([top[j] + (leg_point(s, y, a) - top[j]) * down for j, a in enumerate(angles)])
+            rings[-1] = [np.array([q[0], y, q[2]]) for q in rings[-1]]
+        mids = [np.array([s * at(y)[1], y, -0.004]) for y in ys]
+        parts.append(loft("pants", rings, True, w_leg, mids))
+        low = rings[-1]
+        mid = mids[-1]
+        hem = [low, [mid + (p_ - mid) * 1.04 + [0, 0.018, 0] for p_ in low]]
+        meshes.append(loft("pants", hem, True, w_leg, [mid, mid]))
+        inside = [low, [mid + (p_ - mid) * 0.45 + [0, 0.07, 0] for p_ in low]]
+        meshes.append(loft("pants", inside, True, w_leg, [mid, mid]).flipped())
+
+        def seam(y, a0, a1, n, thick=0.0042, lift=1.012):
+            path = []
+            for a in np.linspace(a0, a1, n):
+                q = leg_point(s, y, a)
+                c = np.array([s * at(y)[1], y, -0.004])
+                path.append(c + (q - c) * lift)
+            meshes.append(tube("pants", path, thick, 4, w_leg, cap=False, up=(0, 1, 0)))
+
+        # Knee panel.
+        for y in (-THIGH + 0.075, -THIGH - 0.09):
+            seam(y, 0, 2 * math.pi, 19)
+        # Patch pocket on the front of the thigh: its top edge slants outward.
+        outline = [(0.15, -0.075), (0.62, -0.075), (1.35, -0.145), (1.35, -0.25), (0.15, -0.25), (0.15, -0.075)]
+        path = []
+        for (a0, y0), (a1, y1) in zip(outline, outline[1:]):
+            for t in np.linspace(0, 1, 4, endpoint=False):
+                y = y0 + (y1 - y0) * t
+                q = leg_point(s, min(y, -0.25) if y < -0.245 else y, a0 + (a1 - a0) * t)
+                down = float(smoothstep(0.0, 0.17, split - y))
+                base_ = hips(split, max(0, min(seg // 2, round((a0 + (a1 - a0) * t) / (2 * math.pi) * seg))))
+                base_ = np.array([s * abs(base_[0]), y, base_[2]])
+                q = base_ + (q - base_) * down
+                path.append(q + np.array([math.sin(a0 + (a1 - a0) * t) * s * 0.004, 0, 0.005]))
+        meshes.append(tube("pants", path, 0.0036, 4, w_leg, cap=False))
         # Cargo pocket on the outside with its strap.
         pocket = []
-        for y, grow in ((-0.33, 0.0), (-0.315, 0.019), (-0.2, 0.019), (-0.185, 0.0)):
-            r = float(np.interp(y, profile_y, profile_r))
-            cx = float(np.interp(y, profile_y, profile_x))
+        for y, grow in ((-0.35, 0.0), (-0.335, 0.022), (-0.215, 0.022), (-0.2, 0.0)):
+            r, cx = at(y)
             pocket.append(
                 [
-                    np.array([s * cx + math.sin(a) * (r + grow + 0.002), y, math.cos(a) * (r + grow * 0.6) * 0.96])
-                    for a in (s * np.linspace(0.75, 2.35, 9))
+                    np.array([s * (cx + math.sin(a) * (r + grow + 0.003)), y, math.cos(a) * (r + grow * 0.6) * 0.96])
+                    for a in np.linspace(0.85, 2.3, 7)
                 ]
             )
-        meshes.append(loft("pants", pocket, False, w_leg, [np.array([s * 0.11, r[0][1], 0]) for r in pocket]))
+        meshes.append(loft("pants", pocket, False, w_leg, [np.array([s * 0.11, r_[0][1], 0]) for r_ in pocket]))
+        r, cx = at(-0.35)
+        out = cx + r + 0.028
         loop = catmull(
             [
-                np.array([s * 0.242, -0.27, 0.02]),
-                np.array([s * 0.272, -0.35, 0.028]),
-                np.array([s * 0.284, -0.44, 0.012]),
-                np.array([s * 0.274, -0.44, -0.012]),
-                np.array([s * 0.245, -0.3, -0.006]),
+                np.array([s * (out - 0.012), -0.27, 0.02]),
+                np.array([s * out, -0.36, 0.028]),
+                np.array([s * (out + 0.012), -0.46, 0.012]),
+                np.array([s * out, -0.46, -0.012]),
+                np.array([s * (out - 0.01), -0.31, -0.006]),
             ],
-            6,
+            4,
         )
-        meshes.append(tube("cord", loop, 0.0055, 6, w_leg))
+        meshes.append(tube("cord", loop, 0.006, 5, w_leg))
         # Drawstring.
         front_z = seat[1][0][2] + 0.022
         cord = catmull(
             [
                 np.array([s * 0.04, 0.092, front_z]),
-                np.array([s * 0.048, 0.02, front_z + 0.006]),
-                np.array([s * 0.05, -0.09, front_z - 0.004]),
+                np.array([s * 0.048, 0.02, front_z + 0.008]),
+                np.array([s * 0.052, -0.095, front_z + 0.004]),
             ],
-            7,
+            5,
         )
-        meshes.append(tube("cord", cord, 0.0055, 6, w_leg))
+        meshes.append(tube("cord", cord, 0.0058, 5, w_leg))
+    meshes.append(merged(parts))
+
+    # Fly seam and waistband with its button.
+    fly = [seat[i][0] + np.array([0.014, 0, 0.003]) for i in range(1, len(seat))]
+    meshes.append(tube("pants", fly, 0.0038, 4, w_leg))
+    band = []
+    for y, grow in ((0.072, 1.035), (0.08, 1.075), (0.115, 1.075), (0.12, 1.0)):
+        ring = []
+        for p_ in seat[0 if y > 0.09 else 1]:
+            ring.append(np.array([p_[0] * grow, y + 0.012 * max(0.0, -p_[2]) / 0.12, (p_[2] + 0.004) * grow - 0.004]))
+        band.append(ring)
+    meshes.append(loft("pants", band, True, w_leg))
+    meshes.append(ellipsoid("frame", (0, 0.096, seat[0][0][2] + 0.01), (0.012, 0.012, 0.006), 10, 5, w_leg))
 
 
 pants()
@@ -1117,7 +1174,7 @@ def shoes():
         cx = s * (HIP_X + 0.012)
         weights = w_shoe(side)
 
-        def section(z, y0, y1, grow, n=18, power=0.55):
+        def section(z, y0, y1, grow, n=16, power=0.55):
             w = float(np.interp(z, z_keys, half_w)) + grow
             mid, half = (y0 + y1) / 2, (y1 - y0) / 2
             ring = []
@@ -1139,17 +1196,17 @@ def shoes():
             rings = [section(z, y0(z), y1(z), grow) for z in span]
             for ring_at, z, sign in ((0, span[0], -1), (len(span), span[-1], 1)):
                 ym = (y0(z) + y1(z)) / 2
-                rings.insert(ring_at, [np.array([cx, ym, z + sign * 0.008])] * 18)
+                rings.insert(ring_at, [np.array([cx, ym, z + sign * 0.008])] * 16)
             meshes.append(loft(material, rings, True, weights, [np.mean(r, 0) for r in rings]))
 
         rocker = lambda z: FLOOR_Y + 0.02 * smoothstep(0.1, 0.19, z) + 0.008 * smoothstep(-0.06, -0.092, z)
         # Chunky platform: colored tread, white midsole.
         block("sole", rocker, lambda z: rocker(z) + 0.038, 0.009)
-        block("shoe", lambda z: rocker(z) + 0.036, lambda z: rocker(z) + 0.066, 0.004)
+        block("shoe", lambda z: rocker(z) + 0.036, lambda z: rocker(z) + 0.062, 0.003)
         top = lambda z: FLOOR_Y + float(np.interp(z, z_keys, upper_h))
-        block("shoe", lambda z: rocker(z) + 0.06, top, -0.006)
-        block("jacket", lambda z: rocker(z) + 0.06, lambda z: rocker(z) + 0.094, -0.002, -0.092, 0.07)
-        block("jacket", lambda z: rocker(z) + 0.06, lambda z: rocker(z) + 0.082, -0.002, 0.13, 0.19)
+        block("shoe", lambda z: rocker(z) + 0.056, top, 0.0)
+        block("jacket", lambda z: rocker(z) + 0.06, lambda z: rocker(z) + 0.088, 0.0025, -0.092, 0.03)
+        block("jacket", lambda z: rocker(z) + 0.06, lambda z: rocker(z) + 0.08, 0.0025, 0.13, 0.19)
         # Toe cap stripe, heel tab, collar and tongue.
         block("sole", lambda z: top(z) - 0.022, lambda z: top(z) - 0.002, -0.004, 0.09, 0.13)
         collar = [
@@ -1157,12 +1214,14 @@ def shoes():
             for a in np.linspace(0, 2 * math.pi, 17)
         ]
         meshes.append(tube("sole", collar, 0.014, 6, weights, cap=False, up=(0, 1, 0)))
+        tongue = catmull([np.array([cx, top(z) - 0.002, z]) for z in (0.025, 0.07, 0.115)] , 3)
+        meshes.append(tube("sole", tongue, 0.028, 6, weights, squash=0.35, up=(0, 1, 0)))
         for k in range(4):
             z = 0.04 + 0.022 * k
             y = top(z) - 0.004
             w = 0.036 - 0.002 * k
-            lace = catmull([np.array([cx - w, y - 0.008, z]), np.array([cx, y + 0.01, z + 0.008]), np.array([cx + w, y - 0.008, z])], 5)
-            meshes.append(tube("shoe", lace, 0.0055, 4, weights))
+            lace = catmull([np.array([cx - w, y - 0.004, z]), np.array([cx, y + 0.019, z + 0.008]), np.array([cx + w, y - 0.004, z])], 4)
+            meshes.append(tube("shoe", lace, 0.0068, 4, weights))
 
 
 shoes()

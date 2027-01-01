@@ -87,9 +87,11 @@ const samples = poses.length
       pelvis: [0, EXTREMES[name]!.height, 0] as [number, number, number],
     }))
   : moves.map((t) => track.at(t));
+// `play=startMs`: the song runs on in real time, a picture every 200 ms (for hair and swing).
+const playFrom = q.get("play") ? Number(q.get("play")) : null;
 const sheet = document.querySelector<HTMLCanvasElement>("#sheet")!;
 const dpr = canvas.width / w;
-sheet.width = samples.length * canvas.width;
+sheet.width = (playFrom === null ? samples.length : 10) * canvas.width;
 sheet.height = yaws.length * canvas.height;
 sheet.style.width = `${sheet.width / dpr}px`;
 const ctx = sheet.getContext("2d")!;
@@ -100,4 +102,17 @@ for (const [r, yaw] of yaws.entries())
     if (look) closeUp(look, (yaw * Math.PI) / 180);
     ctx.drawImage(canvas, c * canvas.width, r * canvas.height);
   }
+if (playFrom !== null) {
+  stage.orbit(0);
+  ctx.clearRect(0, 0, sheet.width, sheet.height);
+  const t1 = performance.now();
+  for (let shot = 0; shot < 10;) {
+    await new Promise((r) => requestAnimationFrame(r));
+    const passed = performance.now() - t1;
+    stage.render(track.at(playFrom + passed));
+    if (passed < 1000 + shot * 200) continue;
+    if (look) closeUp(look, 0);
+    ctx.drawImage(canvas, shot++ * canvas.width, 0);
+  }
+}
 document.title = `ready figure=${stage.figure.kind} build=${build.toFixed(0)}ms triangles=${stage.info.triangles}`;
