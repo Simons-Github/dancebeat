@@ -10,6 +10,7 @@ export const enPractice = {
   "practice.sections": "Sections",
   "practice.section": "Part {n}",
   "practice.sectionAria": "Part {n}, movement {group}, {level}",
+  "practice.learnedShare": "Learned: {percent}%",
   "practice.learned": "learned",
   "practice.best": "{percent}%",
   "practice.repeat": "same as part {n}",

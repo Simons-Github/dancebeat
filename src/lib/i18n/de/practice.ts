@@ -8,6 +8,7 @@ export const dePractice = {
   "practice.sections": "Abschnitte",
   "practice.section": "Teil {n}",
   "practice.sectionAria": "Teil {n}, Bewegung {group}, {level}",
+  "practice.learnedShare": "Gelernt: {percent} %",
   "practice.learned": "gelernt",
   "practice.best": "{percent} %",
   "practice.repeat": "wie Teil {n}",

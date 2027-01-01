@@ -160,7 +160,23 @@ try {
   await p.waitForTimeout(4500);
   await shot("replay");
   log("replay:", (await p.locator("main").innerText()).replace(/\s+/g, " ").slice(0, 260));
-  log("console:", [...new Set(problems)]);
+  for (const [name, width, height] of [
+    ["landscape", 844, 390],
+    ["desktop", 1440, 900],
+  ] as const) {
+    await p.setViewportSize({ width, height });
+    await p.waitForTimeout(700);
+    await shot(`replay-${name}`);
+  }
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.goto(app.url);
+  await p.getByRole("button", { name: "Mein Video" }).first().click();
+  await p.waitForTimeout(1500);
+  log("menu:", await p.locator(".lcd-ticker").first().getAttribute("data-text"));
+  log(
+    "console:",
+    [...new Set(problems)].filter((m) => !m.startsWith("warning: W0")),
+  );
 } catch (e) {
   await page?.screenshot({ path: path.join(out, "failed.png") });
   log("FAILED at", page?.url(), String(e).slice(0, 600));
