@@ -349,7 +349,8 @@ export const COACH3D = {
   key: 2.4,
   rim: 34,
   shadow: 0.35,
-  ghostOpacity: 0.42,
+  /** Two figures side by side: distance of each from the middle, and how much larger the stage is. */
+  pair: { offset: 0.62, stage: 1.5 },
   lensOpacity: 0.42,
   material: {
     skin: { roughness: 0.62, metalness: 0, clearcoat: 0, sheen: 0.3 },

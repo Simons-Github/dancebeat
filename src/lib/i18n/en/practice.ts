@@ -49,7 +49,7 @@ export const enPractice = {
   "practice.level.hard": "hard",
   "replay.open": "Watch replay",
   "replay.aria": "Replay: {title}",
-  "replay.coach": "Coach and your movement on top of each other. Drag to turn the figures.",
+  "replay.coach": "Coach and your movement side by side. Drag to turn the figures.",
   "replay.title": "Your dance",
   "replay.you": "You",
   "replay.coachName": "Coach",
@@ -57,6 +57,7 @@ export const enPractice = {
   "replay.weakest": "Here the gap was largest",
   "replay.biggest": "Largest deviation: {joint}",
   "replay.practise": "Practise this part",
+  "replay.clean": "Great! You stayed close to the coach everywhere.",
   "replay.nothing": "The camera saw too little of you to compare any parts.",
   "replay.gone.title": "No replay available",
   "replay.gone.body":

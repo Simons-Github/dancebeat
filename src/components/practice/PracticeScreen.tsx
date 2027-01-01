@@ -21,6 +21,7 @@ import { useWakeLock } from "@/hooks/useWakeLock";
 import { frameGameTimeMs } from "@/lib/audio/clock";
 import { appliesPlaybackRate } from "@/lib/audio/rate";
 import { claimSharedElement } from "@/lib/audio/unlock";
+import { MatchGlow } from "@/lib/coach3d/match";
 import { MotionTrack, type CoachSide } from "@/lib/coach3d/motion";
 import { analyzeRun, type PlayerSample } from "@/lib/feedback/analyze";
 import type { RunRecording } from "@/lib/game/recording";
@@ -36,7 +37,7 @@ import {
 } from "@/lib/lesson/practice";
 import { practiceBest, savePractice } from "@/lib/lesson/progress";
 import { lessonSections, type LessonSection } from "@/lib/lesson/sections";
-import { computeAngles } from "@/lib/pose";
+import { computeAngles, frameAt } from "@/lib/pose";
 import { useSettings } from "@/lib/settings";
 import type { AngleKey, Song } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -185,6 +186,9 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
   }, [pause]);
   useWakeLock(playing);
 
+  // Joints of the coach light up while the player holds them like it.
+  const match = useMemo(() => new MatchGlow(side), [side]);
+  const coachGlow = useCallback(() => match.next(), [match]);
   const onFrame = useCallback(
     (f: FrameInfo) => {
       const at = frameGameTimeMs(timeMs(), f.frameAgeMs, rate);
@@ -192,8 +196,9 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
       if (last && at <= last.timeMs) return;
       const angles = f.landmarks ? computeAngles(f.landmarks, { aspect: f.aspect }) : null;
       samples.current.push({ timeMs: at, angles });
+      match.update(angles, frameAt(choreo.frames, at)?.angles);
     },
-    [timeMs, rate],
+    [timeMs, rate, match, choreo],
   );
   const camera = usePoseTracking({
     enabled: cameraOn,
@@ -201,7 +206,7 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
     onFrame,
   });
 
-  const ghost = useMemo(
+  const partner = useMemo(
     () => (run?.frames.length ? new MotionTrack(run.frames, side) : null),
     [run, side],
   );
@@ -217,14 +222,16 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
       </p>
     );
   else if (replay)
-    status = feedback?.weakest.length ? (
-      spotJoint ? (
-        <p>{t("replay.biggest", { joint: t(jointKey(spotJoint)) })}</p>
-      ) : (
-        <p>{t("replay.private")}</p>
-      )
-    ) : (
-      <p>{t("replay.nothing")}</p>
+    status = (
+      <p>
+        {!feedback?.sections.some((s) => s.status === "ok")
+          ? t("replay.nothing")
+          : !feedback.weakest.length
+            ? t("replay.clean")
+            : spotJoint && feedback.weakest.includes(index)
+              ? t("replay.biggest", { joint: t(jointKey(spotJoint)) })
+              : t("replay.private")}
+      </p>
     );
   else if (cameraOn && camera.error)
     status = (
@@ -287,7 +294,7 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
               {t("replay.coachName")}
             </span>
             <span className="flex items-center gap-2">
-              <span aria-hidden className="size-3 rounded-full bg-(--song-2) opacity-60" />
+              <span aria-hidden className="size-3 rounded-full bg-(--song-2)" />
               {t("replay.you")}
             </span>
           </p>
@@ -316,7 +323,8 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
           choreo={choreo}
           timeMs={timeMs}
           side={side}
-          ghost={ghost}
+          partner={partner}
+          {...(cameraOn ? { glow: coachGlow } : {})}
           floor
           turnable
           bpm={song.bpm}

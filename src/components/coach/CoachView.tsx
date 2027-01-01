@@ -22,8 +22,8 @@ interface CoachViewProps {
   floor?: boolean;
   /** Turn the figure by dragging. */
   turnable?: boolean;
-  /** Poses of the player, drawn as a second, translucent figure. */
-  ghost?: MotionTrack | null;
+  /** Poses of the player, drawn as a second figure next to the coach. */
+  partner?: MotionTrack | null;
   /** Tempo for the light on the beat; 0 switches it off. */
   bpm?: number;
   /** Joints that light up, 0..1, read once per drawn frame. */
@@ -45,7 +45,7 @@ export function CoachView({
   side = "front",
   floor = false,
   turnable = false,
-  ghost = null,
+  partner = null,
   bpm = 0,
   glow,
   maxPixelRatio = 2,
@@ -61,9 +61,9 @@ export function CoachView({
     [choreo, side, flat],
   );
   const stageRef = useRef<CoachStage | null>(null);
-  const withGhost = ghost !== null;
-  const latest = useRef({ track, ghost, bpm, glow, timeMs });
-  latest.current = { track, ghost, bpm, glow, timeMs };
+  const withPartner = partner !== null;
+  const latest = useRef({ track, partner, bpm, glow, timeMs });
+  latest.current = { track, partner, bpm, glow, timeMs };
   /** Turn by dragging, in radians. */
   const turn = useRef<{ yaw: number; pitch: number }>({ yaw: 0, pitch: COACH3D.pitch });
   const { accentColor: accent, secondaryColor: secondary } = choreo;
@@ -97,7 +97,7 @@ export function CoachView({
       if (levels) stage.figure.setGlow(levels);
       stage.orbit(turn.current.yaw, turn.current.pitch);
       stage.pulse(now.bpm > 0 ? beatPulse(t, now.bpm, 1) : 0);
-      const g = now.ghost;
+      const g = now.partner;
       // No pose of the player at this time (outside the recording): only the coach.
       const shown = g && t >= g.startMs && t <= g.endMs ? g.at(t) : null;
       stage.render(now.track.at(t), shown);
@@ -110,7 +110,7 @@ export function CoachView({
             colors: { accent, secondary },
             floor,
             maxPixelRatio,
-            ghost: withGhost,
+            partner: withPartner,
           });
         } catch {
           setFailed(true); // no WebGL
@@ -140,7 +140,7 @@ export function CoachView({
     };
     // Colors are set by the effect above; everything that changes per frame is read from `latest`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [flat, floor, withGhost, maxPixelRatio]);
+  }, [flat, floor, withPartner, maxPixelRatio]);
 
   const view = useMemo(() => coachView(choreo.frames), [choreo]);
   useEffect(() => {

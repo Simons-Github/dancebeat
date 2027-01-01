@@ -47,7 +47,7 @@ export const dePractice = {
   "practice.level.hard": "schwer",
   "replay.open": "Replay ansehen",
   "replay.aria": "Replay: {title}",
-  "replay.coach": "Coach und deine Bewegung übereinander. Ziehen dreht die Figuren.",
+  "replay.coach": "Coach und deine Bewegung nebeneinander. Ziehen dreht die Figuren.",
   "replay.title": "Dein Tanz",
   "replay.you": "Du",
   "replay.coachName": "Coach",
@@ -55,6 +55,7 @@ export const dePractice = {
   "replay.weakest": "Hier war der Abstand am größten",
   "replay.biggest": "Größte Abweichung: {joint}",
   "replay.practise": "Diese Stelle üben",
+  "replay.clean": "Stark! Du bist nirgends deutlich vom Coach abgewichen.",
   "replay.nothing": "Die Kamera hat zu wenig von dir gesehen, um Stellen zu vergleichen.",
   "replay.gone.title": "Kein Replay vorhanden",
   "replay.gone.body":

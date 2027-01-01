@@ -161,9 +161,9 @@ export function GameScreen({
   // Dance video (Etappe 8h-2a): shown, muted, in the coach slot. Its own element and object URL;
   // the music keeps playing through the shared audio element.
   const { url: videoUrl, onError: onVideoError } = useDanceVideo(song);
-  const showVideo = videoUrl !== null && settings.danceVideo;
   /** The large 3D coach on a stage; the camera picture becomes a small card. */
-  const stage = settings.stage && !showVideo;
+  const stage = settings.stage;
+  const showVideo = videoUrl !== null && settings.danceVideo && !stage;
   // Leaving the video (setting off, song change, unmount): stop decoding right away.
   useEffect(() => {
     if (!showVideo) return;
@@ -521,9 +521,11 @@ export function GameScreen({
         cameraError={noCamera ? null : camera.error}
         skeleton={motion ? null : settings.skeleton}
         beatPulse={settings.beatPulse}
-        danceVideo={videoUrl ? settings.danceVideo : null}
+        stage={stage}
+        onStage={(v) => saveSettings({ stage: v })}
+        danceVideo={videoUrl && !stage ? settings.danceVideo : null}
         onDanceVideo={(v) => saveSettings({ danceVideo: v })}
-        danceVideoLarge={videoUrl && settings.danceVideo ? settings.danceVideoLarge : null}
+        danceVideoLarge={showVideo ? settings.danceVideoLarge : null}
         onDanceVideoLarge={(v) => saveSettings({ danceVideoLarge: v })}
         onResume={() => controllerRef.current?.resume()}
         onRestart={() => controllerRef.current?.restart()}

@@ -3,6 +3,7 @@ import {
   CircleGeometry,
   Color,
   DirectionalLight,
+  Group,
   HemisphereLight,
   Mesh,
   MeshBasicMaterial,
@@ -29,14 +30,16 @@ export interface StageOptions {
   floor?: boolean;
   /** Upper limit of the device pixel ratio. */
   maxPixelRatio?: number;
-  /** Second, translucent figure (the player). */
-  ghost?: boolean;
+  /** Second figure (the player) next to the coach, in the swapped colors. */
+  partner?: boolean;
 }
 
 /** Scene, lights and camera around the figure. Draws only when `render` is called. */
 export class CoachStage {
   readonly figure: Figure;
-  readonly ghost: Figure | null;
+  readonly partner: Figure | null;
+  private readonly places = [new Group(), new Group()] as const;
+  private readonly stageScale: number;
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(28, 1, 0.1, 30);
@@ -52,6 +55,7 @@ export class CoachStage {
   /** Throws if the browser offers no WebGL 2; the caller then keeps the 2D coach. */
   constructor(canvas: HTMLCanvasElement, opts: StageOptions) {
     this.maxPixelRatio = opts.maxPixelRatio ?? 2;
+    this.stageScale = opts.partner ? COACH3D.pair.stage : 1;
     this.renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true });
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = COACH3D.exposure;
@@ -75,8 +79,8 @@ export class CoachStage {
     key.shadow.bias = -0.0005;
     key.shadow.normalBias = 0.02;
     Object.assign(key.shadow.camera, {
-      left: -1.6,
-      right: 1.6,
+      left: -1.6 * this.stageScale,
+      right: 1.6 * this.stageScale,
       top: 1.8,
       bottom: -1.6,
       near: 1,
@@ -97,6 +101,7 @@ export class CoachStage {
     const shadow = new ShadowMaterial({ opacity: COACH3D.shadow });
     const ground = new Mesh(disc, shadow);
     ground.position.y = 0.002;
+    ground.scale.setScalar(this.stageScale);
     ground.receiveShadow = true;
     this.scene.add(ground);
     this.own.push(disc, shadow);
@@ -109,6 +114,7 @@ export class CoachStage {
       this.floorMaterial = mat;
       const floor = new Mesh(disc, mat);
       floor.receiveShadow = true;
+      floor.scale.setScalar(this.stageScale);
       const ringShape = new RingGeometry(1.2, 1.25, 96).rotateX(-Math.PI / 2);
       this.ring = new Mesh(ringShape, new MeshBasicMaterial({ toneMapped: false }));
       this.ring.position.y = 0.004;
@@ -117,15 +123,22 @@ export class CoachStage {
     }
 
     this.figure = new Figure(opts.colors);
-    this.scene.add(this.figure.group);
-    this.ghost = opts.ghost ? new Figure(opts.colors, true) : null;
-    if (this.ghost) this.scene.add(this.ghost.group);
+    this.partner = opts.partner ? new Figure(opts.colors) : null;
+    const [left, right] = this.places;
+    left.add(this.figure.group);
+    this.scene.add(left);
+    if (this.partner) {
+      right.add(this.partner.group);
+      left.position.x = -COACH3D.pair.offset;
+      right.position.x = COACH3D.pair.offset;
+      this.scene.add(right);
+    }
     this.setColors(opts.colors);
   }
 
   setColors(colors: FigureColors) {
     this.figure.setColors(colors);
-    this.ghost?.setColors(colors);
+    this.partner?.setColors({ accent: colors.secondary, secondary: colors.accent });
     this.rim.color = new Color(colors.secondary).lerp(new Color(0xffffff), 0.35);
     this.ring?.material.color.set(colors.accent);
     this.floorMaterial?.color.set(COACH3D.floor).lerp(new Color(colors.accent), COACH3D.floorTint);
@@ -149,20 +162,22 @@ export class CoachStage {
   /** Strength of the beat light, 0..1. */
   pulse(level: number) {
     this.rim.intensity = COACH3D.rim * (1 + level * 1.4);
-    if (this.ring) this.ring.scale.setScalar(1 + level * 0.025);
+    if (this.ring) this.ring.scale.setScalar(this.stageScale * (1 + level * 0.025));
   }
 
-  render(sample: MotionSample, ghost: MotionSample | null = null) {
+  /** `partner`: null while the player was not seen; the place then stays empty. */
+  render(sample: MotionSample, partner: MotionSample | null = null) {
     this.figure.update(sample);
-    if (this.ghost) {
-      this.ghost.group.visible = ghost !== null;
-      if (ghost) this.ghost.update(ghost);
+    if (this.partner) {
+      this.partner.group.visible = partner !== null;
+      if (partner) this.partner.update(partner);
     }
     // Follow the dancer sideways a little, so steps stay visible as steps.
     this.center.x += (sample.pelvis[0] * 0.5 - this.center.x) * 0.06;
     // Raised arms reach 2.1 m, outstretched ones 1.9 m: fit whichever side is tighter.
     const half = Math.tan((this.camera.fov * Math.PI) / 360);
-    const dist = Math.max(2.35 / 2 / half, 1.75 / 2 / (half * this.camera.aspect));
+    const wide = 1.75 + (this.partner ? 2 * COACH3D.pair.offset : 0);
+    const dist = Math.max(2.35 / 2 / half, wide / 2 / (half * this.camera.aspect));
     const flat = Math.cos(this.pitch) * dist;
     this.camera.position.set(
       this.center.x + Math.sin(this.yaw) * flat,
@@ -180,7 +195,7 @@ export class CoachStage {
 
   dispose() {
     this.figure.dispose();
-    this.ghost?.dispose();
+    this.partner?.dispose();
     for (const o of this.own) o.dispose();
     this.renderer.dispose();
   }

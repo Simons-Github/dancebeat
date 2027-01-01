@@ -33,7 +33,7 @@ export const deSettings = {
   "settings.display.beatPulse.hint": "Der Bildschirmrand pulsiert im Takt der Musik.",
   "settings.display.danceVideo.label": "Tanzvideo zeigen",
   "settings.display.danceVideo.hint":
-    "Bei Songs mit Tanzvideo läuft das Video stumm statt der Strichfigur mit.",
+    "Ohne 3D-Bühne läuft bei Songs mit Tanzvideo das Video stumm statt der Strichfigur mit.",
   "settings.display.danceVideoLarge.label": "Tanzvideo groß",
   "settings.display.danceVideoLarge.hint":
     "Zeigt das Tanzvideo im Spiel größer; es verdeckt dann mehr vom Kamerabild.",

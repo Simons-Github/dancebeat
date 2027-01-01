@@ -77,7 +77,7 @@ function star(points: number, outer: number, inner: number): Shape {
 
 /**
  * The dancing figure: one skinned mesh per garment on a shared skeleton, plus glasses and
- * headphones on the head. `ghost` draws it as a translucent second body (the player in the replay).
+ * headphones on the head.
  */
 export class Figure {
   readonly group = new Group();
@@ -90,10 +90,7 @@ export class Figure {
   /** Joint positions of the last `update`. */
   joints: Joints | null = null;
 
-  constructor(
-    colors: FigureColors,
-    private readonly ghost = false,
-  ) {
+  constructor(colors: FigureColors) {
     sharedBody ??= buildBody();
     this.bones = RIG.map((name) => {
       const b = new Bone();
@@ -115,13 +112,13 @@ export class Figure {
       const mesh = new SkinnedMesh(g, this.material(part.name));
       mesh.bind(skeleton, new Matrix4());
       mesh.frustumCulled = false;
-      mesh.castShadow = !ghost;
-      mesh.receiveShadow = !ghost;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
       this.group.add(mesh);
       this.own.push(g);
     }
     this.own.push(skeleton);
-    if (!ghost) this.accessories();
+    this.accessories();
     this.setColors(colors);
   }
 
@@ -137,11 +134,6 @@ export class Figure {
       sheen: look.sheen,
       sheenRoughness: 0.5,
     });
-    if (this.ghost) {
-      m.transparent = true;
-      m.opacity = COACH3D.ghostOpacity;
-      m.depthWrite = false;
-    }
     if (name === "lens") {
       // Tinted glass: the eyes stay visible.
       m.transparent = true;
@@ -277,14 +269,6 @@ export class Figure {
     const a = new Color(accent);
     const white = new Color(COACH3D.white);
     const set = (name: string, c: Color) => this.materials.get(name)?.color.copy(c);
-    if (this.ghost) {
-      for (const m of this.materials.values()) {
-        m.color.copy(white);
-        m.emissive.copy(new Color(secondary));
-        m.emissiveIntensity = 0.5;
-      }
-      return;
-    }
     const b = new Color(secondary);
     this.glowColor.copy(b).lerp(white, 0.35);
     for (const m of this.glow.values()) m.material.color.copy(this.glowColor);

@@ -48,7 +48,8 @@ export interface Feedback {
   /** Over all known sections, weighted by samples. */
   joints: JointMap;
   ranked: AngleKey[];
-  /** Indices of the up to WEAKEST_SECTIONS known sections with the largest deviation, worst first. */
+  /** Indices of the up to WEAKEST_SECTIONS known sections that differ more than two good
+   * dancers usually do, worst first. */
   weakest: number[];
 }
 
@@ -115,6 +116,8 @@ export const MIN_SECTION_COVERAGE = 0.5;
 /** A joint needs this many samples (about one second) to be judged. */
 export const MIN_JOINT_SAMPLES = 8;
 export const WEAKEST_SECTIONS = 3;
+/** Weak spots have a joint at least this unusual: 0 = typical between good dancers, 1 = rare. */
+export const WEAK_FROM = 0.5;
 /** Coverage is counted in bins of one live sample interval; a sample this close fills a bin. */
 const BIN_MS = 100;
 
@@ -262,7 +265,11 @@ export function analyzeRun(
   const out = sections.map((s, i) => analyzeSection(frames, s, i, frames.length ? samples : []));
   const joints = summarize(out);
   const weakest = out
-    .filter((s) => s.status === "ok")
+    .filter((s) => {
+      const top = s.ranked[0];
+      const joint = top && s.joints[top];
+      return joint ? unusualness(top, joint) > WEAK_FROM : false;
+    })
     .sort((a, b) => b.deviationDeg! - a.deviationDeg!)
     .slice(0, WEAKEST_SECTIONS)
     .map((s) => s.index);

@@ -35,7 +35,7 @@ export const enSettings = {
   "settings.display.beatPulse.hint": "The screen edge pulses to the beat of the music.",
   "settings.display.danceVideo.label": "Show dance video",
   "settings.display.danceVideo.hint":
-    "For songs with a dance video, the muted video plays instead of the stick figure.",
+    "Without the 3D stage, songs with a dance video show the muted video instead of the stick figure.",
   "settings.display.danceVideoLarge.label": "Large dance video",
   "settings.display.danceVideoLarge.hint":
     "Shows the dance video larger in the game; it then covers more of the camera image.",
