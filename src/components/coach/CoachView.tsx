@@ -25,6 +25,8 @@ interface CoachViewProps {
   turnable?: boolean;
   /** Poses of the player, drawn as a second figure next to the coach. */
   partner?: MotionTrack | null;
+  /** Color of the second figure; default: the song's second color. */
+  partnerColor?: string;
   /** Tempo for the light on the beat; 0 switches it off. */
   bpm?: number;
   /** Playback speed: keeps the light below the limit for flashes. */
@@ -51,6 +53,7 @@ export function CoachView({
   floor = false,
   turnable = false,
   partner = null,
+  partnerColor,
   bpm = 0,
   rate = 1,
   glow,
@@ -71,7 +74,8 @@ export function CoachView({
   const withPartner = partner !== null;
   /** Turn by dragging, in radians. */
   const turn = useRef<{ yaw: number; pitch: number }>({ yaw: 0, pitch: COACH3D.pitch });
-  const { accentColor: accent, secondaryColor: secondary } = choreo;
+  const { accentColor: accent, secondaryColor } = choreo;
+  const secondary = partnerColor ?? secondaryColor;
   const now = { track, partner, bpm, rate, glow, timeMs, colors: { accent, secondary } };
   const latest = useRef(now);
   latest.current = now;

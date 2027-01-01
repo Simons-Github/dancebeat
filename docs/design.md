@@ -23,7 +23,7 @@ her, und im Ergebnis steht der Tanz als Skulptur. Alles andere bleibt ruhig und 
   mit dunkler Kontur). Ein Teil der Namen stammt noch aus dem früheren Player-Design.
 - **Schrift:** Bricolage Grotesque, als `font-title` schmal und fett. Selbst gehostet.
 - **Bewegung:** Auslöser ist immer der Tanz oder eine Eingabe. Bei `prefers-reduced-motion` stehen
-  Figur, Band und Titel still.
+  Figur (bis auf das Blinzeln), Band und Titel still.
 - Kurze, synthetisch erzeugte Soundeffekte (`src/lib/sfx.ts`): Menü-Klick, PERFECT, Gold Move,
   Countdown-Beep.
 - Mobile-first, Hoch- und Querformat, große Touch-Flächen, Safe-Area-Insets beachten.

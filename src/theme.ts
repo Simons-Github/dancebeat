@@ -294,6 +294,8 @@ export const POPUP = { riseVh: 6, seconds: 0.9 } as const;
 
 /** Result screen: score count-up (s, ease), star pop-in delay and stagger (s). */
 export const RESULT = {
+  /** The numbers wait until the dancer has sunk below them (upright screens). */
+  panelDelaySeconds: 0.55,
   countUpSeconds: 1.6,
   countUpEase: "easeOut",
   starDelaySeconds: 0.4,

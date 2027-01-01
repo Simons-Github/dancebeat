@@ -120,7 +120,11 @@ export function ResultScreen({ result: r }: { result: GameResult }) {
         <p className="font-title absolute top-[max(env(safe-area-inset-top),1.25rem)] left-[max(env(safe-area-inset-left),1.25rem)] line-clamp-1 max-w-[80%] text-2xl leading-tight landscape:max-w-[45%]">
           {r.songTitle ?? "DanceBeat"}
         </p>
-        <div
+        <motion.div
+          // Opacity only: the heading takes the focus at once.
+          initial={sculpture && !reduce ? { opacity: 0 } : false}
+          animate={{ opacity: 1 }}
+          transition={{ delay: RESULT.panelDelaySeconds, duration: 0.35 }}
           ref={panelRef}
           className="pointer-events-auto flex max-h-full w-full max-w-[28rem] flex-col gap-3 self-center landscape:my-auto landscape:w-[min(46vw,26rem)] landscape:gap-2 landscape:self-auto landscape:overflow-y-auto"
         >
@@ -231,7 +235,7 @@ export function ResultScreen({ result: r }: { result: GameResult }) {
               </Link>
             </Button>
           </div>
-        </div>
+        </motion.div>
       </div>
     </main>
   );

@@ -76,6 +76,8 @@ const COACH_SIZE_VARS = {
 } as CSSProperties;
 /** Kept free under the dancer on the 3D stage. */
 const STAGE_BOTTOM_PX = 24;
+/** The same where the YouTube player sits in the corner: its side and margin. */
+const YOUTUBE_PX = 216;
 /** Simulated frames per second in the dev simulation mode. */
 const SIM_FRAME_MS = 33;
 
@@ -407,13 +409,19 @@ export function GameScreen({
     const measure = () => {
       const r = el.getBoundingClientRect();
       // The dancer's shadow may run to the lower edge.
-      freeRef.current = { left: 0, right: 0, top: r.top, bottom: STAGE_BOTTOM_PX };
+      const wide = innerWidth > innerHeight;
+      freeRef.current = {
+        left: 0,
+        right: isYouTube && wide ? YOUTUBE_PX : 0,
+        top: r.top,
+        bottom: isYouTube && !wide ? YOUTUBE_PX : STAGE_BOTTOM_PX,
+      };
     };
     measure();
     const size = new ResizeObserver(measure);
     size.observe(el);
     return () => size.disconnect();
-  }, []);
+  }, [isYouTube]);
 
   const figures = useMemo(() => moveFigures(choreo), [choreo]);
   const flashes = useMemo(() => flashSchedule(choreo.moves), [choreo]);
@@ -609,7 +617,8 @@ export function GameScreen({
     <main
       className={cn(
         "fixed inset-0 z-50 select-none overflow-hidden",
-        stage ? "bg-(--page) text-(--deep-ink)" : "bg-night text-white",
+        // Focus rings: ink on the bright page, white over the camera (AppShell).
+        stage ? "bg-(--page) text-(--deep-ink) [--focus:var(--deep-ink)]" : "bg-night text-white",
       )}
       style={style}
       aria-label={t("shell.game.aria", { title: song.title })}

@@ -19,7 +19,6 @@ import {
   RefreshCw,
   Repeat,
   SkipBack,
-  Sparkles,
 } from "lucide-react";
 
 import { CoachView } from "@/components/coach/CoachView";
@@ -57,6 +56,7 @@ import type { Insets } from "@/lib/sculpture/stage";
 import { saveSettings, useSettings } from "@/lib/settings";
 import type { AngleKey, Song } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { SCULPTURE } from "@/theme";
 
 /** Index of "the whole dance" in the section strip. */
 const WHOLE = -1;
@@ -74,6 +74,13 @@ const besidePanel = (root: DOMRect, panel: DOMRect): Insets => {
     top: HEADER_PX,
     bottom: beside ? 12 : root.bottom - panel.top + 12,
   };
+};
+
+/** Side of the YouTube player in the corner of the stage, with its margin (pixels). */
+const YOUTUBE_PX = 208;
+const besideYouTube = (root: DOMRect, panel: DOMRect): Insets => {
+  const free = besidePanel(root, panel);
+  return { ...free, right: free.right + YOUTUBE_PX };
 };
 
 const levelKey = (d: number): MessageKey =>
@@ -265,7 +272,7 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
   const onFailed = useCallback(() => setNoStage(true), []);
   const rootRef = useRef<HTMLElement>(null);
   const panelRef = useRef<HTMLElement>(null);
-  const free = useFreeArea(rootRef, panelRef, besidePanel);
+  const free = useFreeArea(rootRef, panelRef, isYouTube ? besideYouTube : besidePanel);
   const learned = best.filter((b) => (b ?? 0) >= LEARNED_RATIO).length;
   const spot = feedback?.sections[index];
   const spotJoint = spot?.status === "ok" ? spot.ranked[0] : undefined;
@@ -373,7 +380,10 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
               {t("replay.coachName")}
             </span>
             <span className="flex items-center gap-2">
-              <span aria-hidden className="size-3 rounded-full bg-(--song-2)" />
+              <span
+                aria-hidden
+                className="size-3 rounded-full border-2 border-(--deep-ink) bg-white"
+              />
               {t("replay.you")}
             </span>
           </p>
@@ -406,6 +416,8 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
             timeMs={timeMs}
             side={side}
             partner={partner}
+            // The second color is often close to the page; white stands out on every page.
+            {...(replay ? { partnerColor: SCULPTURE.light } : {})}
             {...(cameraOn ? { glow: coachGlow } : {})}
             floor
             turnable
@@ -511,17 +523,6 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
           >
             <Repeat aria-hidden />
           </Button>
-          <Segments
-            label={t("practice.view")}
-            value={side}
-            onChange={setSide}
-            options={[
-              { value: "front", label: t("practice.front") },
-              { value: "back", label: t("practice.behind") },
-            ]}
-          />
-        </div>
-        <div className="flex items-center gap-2.5">
           {canSlow ? (
             <Segments
               label={t("practice.speed")}
@@ -539,6 +540,17 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
           ) : (
             <p className="jelly-ink flex-1 text-sm font-bold">{t("practice.speedFixed")}</p>
           )}
+        </div>
+        <div className="flex items-center gap-2.5">
+          <Segments
+            label={t("practice.view")}
+            value={side}
+            onChange={setSide}
+            options={[
+              { value: "front", label: t("practice.front") },
+              { value: "back", label: t("practice.behind") },
+            ]}
+          />
           <Button
             asChild
             variant="deep"
@@ -556,7 +568,6 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
               </Link>
             ) : (
               <Link to="/setup/$songId" params={{ songId: song.id }}>
-                <Sparkles aria-hidden />
                 {t("practice.dance")}
               </Link>
             )}

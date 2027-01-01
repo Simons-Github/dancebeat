@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Settings } from "lucide-react";
 import { MotionConfig } from "framer-motion";
@@ -42,13 +42,19 @@ export function AppShell({ children }: { children: ReactNode }) {
 
 function Frame({ children }: { children: ReactNode }) {
   const { theme } = useSongTheme();
+  const { page } = sceneOf({ accentColor: theme.accent, secondaryColor: theme.secondary });
+  // Status bar and overscroll area around the app in the page color.
+  useEffect(() => {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", page);
+    document.body.style.backgroundColor = page;
+  }, [page]);
   // The game screen covers everything: no header, no decorative background behind it.
   const path = useRouterState({ select: (s) => s.location.pathname });
   const immersive = path.startsWith("/play/");
   // Menu and result are the player device itself and carry their own wordmark and settings knob.
   const device = path === "/" || /^\/(result|practice|replay)\//.test(path);
   const style = {
-    "--page": sceneOf({ accentColor: theme.accent, secondaryColor: theme.secondary }).page,
+    "--page": page,
     "--song": theme.accent,
     "--song-2": theme.secondary,
     "--theme-fade": `${THEME_FADE_MS}ms`,

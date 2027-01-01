@@ -14,13 +14,17 @@ import { SPRING } from "@/theme";
 
 export const GAME_BTN =
   "btn-pill h-14 gap-2 rounded-full px-8 text-lg focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-5";
-const PANEL = "panel flex max-w-md flex-col gap-4 rounded-3xl p-6 text-foreground";
+const PANEL =
+  "panel [--focus:var(--deep-ink)] flex max-w-md flex-col gap-4 rounded-3xl p-6 text-foreground";
 
-/** Dimmed full-screen layer with a centered panel. */
+/**
+ * Dimmed full-screen layer with a centered panel. The dimming is a picture, not a background
+ * colour: Safari takes the colour of its bars from such a layer and keeps it after the layer is gone.
+ */
 function Layer({ children, label }: { children: ReactNode; label?: string }) {
   return (
     <div
-      className="safe-pad absolute inset-0 z-30 flex items-center justify-center bg-black/45"
+      className="safe-pad absolute inset-0 z-30 flex items-center justify-center bg-linear-to-b from-black/45 to-black/45"
       {...(label ? { role: "dialog", "aria-modal": true, "aria-label": label } : {})}
     >
       {children}
@@ -48,14 +52,14 @@ export function PreparingOverlay({ onCancel, label }: { onCancel: () => void; la
 export function CountdownOverlay({ count, onCancel }: { count: number; onCancel: () => void }) {
   const t = useT();
   return (
-    <div className="safe-pad absolute inset-0 z-30 flex flex-col items-center justify-start gap-4 pt-[21dvh] landscape:items-start landscape:justify-center landscape:pt-16 landscape:pl-[16vw]">
+    <div className="safe-pad absolute inset-0 z-30 flex flex-col items-center justify-start gap-4 pt-[max(23dvh,11.5rem)] landscape:items-start landscape:justify-center landscape:pt-16 landscape:pl-[16vw]">
       <div
         role="timer"
         aria-live="assertive"
-        className="grid size-32 place-items-center rounded-full bg-(--deep) text-white"
+        className="grid size-24 place-items-center rounded-full bg-(--deep) landscape:size-32 text-white"
       >
         {count === 0 ? (
-          <p className="font-title px-3 text-center text-xl leading-tight">
+          <p className="font-title px-2 text-center text-base leading-tight landscape:text-xl">
             {t("shell.play.getReady")}
           </p>
         ) : (
@@ -70,7 +74,12 @@ export function CountdownOverlay({ count, onCancel }: { count: number; onCancel:
           </motion.span>
         )}
       </div>
-      <Button size="lg" variant="secondary" onClick={onCancel} className={GAME_BTN}>
+      <Button
+        size="lg"
+        variant="secondary"
+        onClick={onCancel}
+        className={cn(GAME_BTN, "portrait:mt-auto portrait:mb-[14dvh]")}
+      >
         <X aria-hidden />
         {t("common.cancel")}
       </Button>
@@ -90,7 +99,7 @@ export function BlockedOverlay({ onTap, video = false }: { onTap: () => void; vi
   useEffect(() => ref.current?.focus(), []);
   if (video) {
     return (
-      <div className="safe-pad absolute inset-0 z-30 flex flex-col items-center justify-between bg-black/60">
+      <div className="safe-pad absolute inset-0 z-30 flex flex-col items-center justify-between bg-linear-to-b from-black/60 to-black/60">
         <p role="status" className="font-title text-center text-2xl landscape:text-xl">
           {t("shell.play.tapVideo")}
         </p>
