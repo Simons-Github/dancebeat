@@ -41,6 +41,19 @@ describe("coach model", () => {
     expect(Object.keys(model.rest).sort()).toEqual([...RIG].sort());
   });
 
+  it("moves something with every bone that swings", () => {
+    const used = new Set<RigBone>();
+    for (const { geometry } of model.parts) {
+      const index = geometry.getAttribute("skinIndex");
+      const weight = geometry.getAttribute("skinWeight");
+      for (let i = 0; i < index.count; i++)
+        for (let k = 0; k < 4; k++)
+          if (weight.getComponent(i, k) > 0.5) used.add(RIG[index.getComponent(i, k)]!);
+    }
+    for (const bone of ["leftBun", "rightBun", "leftStrand", "rightStrand"] as const)
+      expect(used).toContain(bone);
+  });
+
   it("binds the A-posed mesh onto the skeleton", () => {
     // At rest a bone sits at its joint, unturned: sleeves must lie level, trousers must hang.
     const moved = RIG.map((b) =>

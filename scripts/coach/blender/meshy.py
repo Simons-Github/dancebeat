@@ -293,9 +293,55 @@ def spread(points, triangles):
     ARM_SHARE.update({place(k): float(v) for k, v in zip(keys, value)})
 
 
+STRANDS = set()  # welded places of the two locks of hair beside the face
+
+
+def find_strands(points, triangles, colors):
+    """
+    The locks in front of the ears: dark or violet surface, followed from its middle down to the
+    tip. `colors`: one per triangle, from the picture.
+    """
+    keys, inverse = np.unique(np.round(points, 5), axis=0, return_inverse=True)
+    t = inverse.reshape(-1)[triangles]
+    hair = (colors.max(1) < 0.62) | (colors[:, 2] > colors[:, 0] * 1.1)
+    total, hits = np.zeros(len(keys)), np.zeros(len(keys))
+    near = [set() for _ in keys]
+    for k in range(3):
+        np.add.at(total, t[:, k], 1)
+        np.add.at(hits, t[:, k], hair)
+    for a, b, c in t:
+        near[a] |= {b, c}
+        near[b] |= {a, c}
+        near[c] |= {a, b}
+    x, y, z = np.abs(keys[:, 0]), keys[:, 1], keys[:, 2]
+    # Below 0.69 only: higher up the frame of the glasses runs through the same place.
+    may = (hits > 0.6 * total) & (x > 0.06) & (x < 0.118) & (y > 0.55) & (y < 0.69) & (z > -0.005) & (z < 0.045)
+    stack = [i for i in np.nonzero(may)[0] if 0.62 < y[i] < 0.67 and x[i] > 0.083]
+    found = set(stack)
+    while stack:
+        for j in near[stack.pop()]:
+            if may[j] and j not in found:
+                found.add(j)
+                stack.append(j)
+    STRANDS.update(place(keys[i]) for i in found)
+    print("COACH strand vertices", len(found))
+
+
+def triangle_colors(data):
+    image = bpy.data.images["Image_0"]
+    w, h = image.size
+    pixels = np.array(image.pixels[:], np.float32).reshape(h, w, 4)
+    uv = data.uv_layers.active.data
+    middle = np.array([np.mean([uv[i].uv for i in t.loops], 0) for t in data.loop_triangles])
+    return pixels[(middle[:, 1] * (h - 1)).astype(int) % h, (middle[:, 0] * (w - 1)).astype(int) % w, :3]
+
+
 def weigh(p):
     x, y, _ = p
     side, s = ("left", 1) if x > 0 else ("right", -1)
+    if place(p) in STRANDS:
+        loose = smoothstep(0.69, 0.61, y)
+        return blend((f"{side}Strand", loose), ("head", 1 - loose))
     arm = ARM_SHARE.get(place(p), 0.0)
     if arm <= 0.001:
         return w_body(p)
@@ -333,6 +379,11 @@ for o in [o for o in bpy.data.objects if o.type == "MESH"]:
     uv_layer = data.uv_layers.active.data if data.uv_layers else None
     groups = {}
     for tri in data.loop_triangles:
+        share = [ARM_SHARE.get(place(points[v]), 0.0) for v in tri.vertices]
+        # A few triangles join sleeve and jacket below the armpit; they would stretch into a
+        # sheet when the arm goes up.
+        if max(share) - min(share) > 0.5 and points[list(tri.vertices), 1].mean() < 0.4:
+            continue
         name = MATERIALS[data.materials[tri.material_index].name]
         groups.setdefault(name, []).append(tri)
     # Normals are smooth over the whole object, across UV seams and materials.
@@ -340,6 +391,7 @@ for o in [o for o in bpy.data.objects if o.type == "MESH"]:
     normals = whole.normals()
     if o.name.startswith("Figur"):
         spread(points, whole.triangles())
+        find_strands(points, np.array([t.vertices for t in data.loop_triangles]), triangle_colors(data))
     for name, tris in groups.items():
         textured = name in ("figure", "eye")
         index, verts, uvs, faces = {}, [], [], []

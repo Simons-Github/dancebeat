@@ -85,10 +85,11 @@ export async function parseCoachModel(data: ArrayBuffer): Promise<CoachGeometry>
 }
 
 async function decode(blob: Blob, name: TextureName): Promise<Texture> {
+  // Some browsers refuse the options; the pictures are opaque, so they come out close enough.
   const bitmap = await createImageBitmap(blob, {
     premultiplyAlpha: "none",
     colorSpaceConversion: "none",
-  });
+  }).catch(() => createImageBitmap(blob));
   const texture = new Texture(bitmap);
   texture.flipY = false;
   texture.anisotropy = 4;
