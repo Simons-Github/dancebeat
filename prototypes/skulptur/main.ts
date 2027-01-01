@@ -22,11 +22,13 @@ import {
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
 import { createSource, type AudioSource } from "@/lib/audio/sources";
+import { claimSharedElement, unlockAudio } from "@/lib/audio/unlock";
 import { Figure } from "@/lib/coach3d/figure";
 import { prepareBody } from "@/lib/coach3d/sharedBody";
 import type { Song } from "@/lib/types";
 import { chromeMaterial, chromeUniforms } from "./chrome";
-import { Dance, type Rating } from "./dance";
+import type { MotionSample } from "@/lib/coach3d/motion";
+import { blend, Dance, type Rating } from "./dance";
 import { Ribbon, type RibbonShape } from "./ribbon";
 import { loadChoreo, SONGS, type PrototypeSong } from "./songs";
 import { letterField, Title } from "./title";
@@ -137,6 +139,20 @@ let spin = 0;
 let dragging = false;
 let slow = false;
 let grow = 1;
+/** 1 once the camera may circle the sculpture. */
+let orbit = 0;
+/** Last pose and band on screen; a change of scene starts from them. */
+let shown: MotionSample | null = null;
+let band: { dance: Dance; shape: RibbonShape } | null = null;
+/** Running change: the figure glides out of `pose`, the old band draws in, then `then` runs. */
+let change: {
+  pose: MotionSample | null;
+  band: { dance: Dance; shape: RibbonShape } | null;
+  age: number;
+  then: (() => void) | null;
+} | null = null;
+const GLIDE_S = 0.45;
+const DRAW_IN_S = 0.28;
 /** Time set by a test instead of the music. */
 let manualMs: number | null = null;
 const weight = { home: 1, dance: 0, sculpture: 0, ahead: 0, sink: 0 };
@@ -169,27 +185,35 @@ async function choose(i: number) {
   $("title").textContent = next.title;
   const ready = await danceOf(next);
   if (SONGS[index] !== next) return;
+  leave(() => {
+    ready.forget();
+    ribbon.setBand(next.band, next.accent);
+  });
   song = next;
   dance = ready;
-  dance.forget();
   homeMs = 0;
   document.body.style.setProperty("--page", song.page);
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", song.page);
   figure.setColors({ accent: song.accent, secondary: song.second });
   chromeUniforms.uA.value.set(song.accent);
   chromeUniforms.uB.value.set(song.second);
-  ribbon.setBand(song.band, song.accent);
   titles.forEach((t, k) => t.show(field(song.lines[k]!, index * 2 + k)));
   sinceTitle = 0;
 }
 
-function setMode(next: Mode) {
-  if ((mode === "practice") !== (next === "practice")) {
-    // The band looks ahead while practicing and back otherwise. Halfway between the two it would
-    // show a dance that has not happened yet, so it starts anew.
+/** Starts a change of scene from what is on screen now. */
+function leave(then: () => void) {
+  change?.then?.();
+  change = { pose: shown, band, age: 0, then };
+  grow = 0;
+}
+
+function setMode(next: Mode, then: () => void = () => {}) {
+  // Only the end of a dance flows on: there the band itself turns into the sculpture.
+  if (next !== mode && next !== "result") {
+    leave(then);
     Object.assign(weight, { home: 0, dance: 0, sculpture: 0, ahead: 0 });
-    weight[next === "practice" ? "ahead" : next === "result" ? "sculpture" : next] = 1;
-    grow = 0;
+    weight[next === "practice" ? "ahead" : next] = 1;
   }
   mode = next;
   document.body.dataset["mode"] = next;
@@ -208,28 +232,31 @@ function stopMusic() {
 
 async function start(next: "practice" | "dance") {
   stopMusic();
+  // Inside the tap: iOS only lets this element play later if it was started here.
+  unlockAudio();
   const mine = ticket;
-  handled = 0;
-  score = 0;
-  $("score").textContent = "0";
-  if (next === "dance")
-    dance.simulate(
-      document.querySelector<HTMLInputElement>('input[name="player"]:checked')?.value === "shaky"
-        ? "shaky"
-        : "good",
-    );
-  else dance.forget();
+  $("title").textContent = song.title;
   const url = new URL(`/demo-audio/${song.file}`, location.href).href;
-  const own = createSource({ source: { type: "url", url } } as Song);
+  const own = createSource({ source: { type: "url", url } } as Song, {
+    // Own origin, so the element with the volume control for iOS is safe here.
+    element: claimSharedElement("local"),
+  });
   source = own;
   try {
     await own.load();
     if (mine !== ticket) return;
     if (next === "practice" && slow) own.setRate?.(0.5);
+    own.setVolume(1);
     own.seek(song.startMs);
     await own.play();
     if (mine !== ticket) return;
-    setMode(next);
+    handled = 0;
+    score = 0;
+    $("score").textContent = "0";
+    const shaky = document.querySelector<HTMLInputElement>('input[value="shaky"]')!.checked;
+    const now = dance;
+    // The old band is still on screen for a moment and must keep its shape until it is gone.
+    setMode(next, () => (next === "dance" ? now.simulate(shaky ? "shaky" : "good") : now.forget()));
   } catch {
     if (mine !== ticket) return;
     stopMusic();
@@ -313,7 +340,7 @@ function frame(dt: number, width: number, height: number, swing: number) {
   const w = Math.max(1, width - view.left - view.right);
   const h = Math.max(1, height - view.top - view.bottom);
   const dist = Math.max((view.h / 2 / half) * (height / h), (view.w / 2 / half) * (height / w));
-  const s = weight.sculpture;
+  const s = orbit;
   const turn = yaw * s + swing;
   const tilt = 0.03 + (pitch - 0.03) * s;
   camera.aspect = width / height;
@@ -438,7 +465,7 @@ function step(dt: number) {
   }
   weight.sink = clamp01(weight.sink + (mode === "result" ? dt / 1.3 : -dt / 0.9));
 
-  grow = Math.min(1, grow + dt / 0.6);
+  if (!change?.band || change.age >= DRAW_IN_S) grow = Math.min(1, grow + dt / 0.6);
 
   let timeMs: number;
   if (mode === "home") {
@@ -456,8 +483,18 @@ function step(dt: number) {
   }
   timeMs = Math.min(dance.end, Math.max(dance.start, timeMs));
 
+  if (mode === "dance" && dance.end - timeMs < 800)
+    source?.setVolume(Math.max(0, (dance.end - timeMs) / 800));
+  orbit += ((mode === "result" ? 1 : 0) - orbit) * (1 - Math.exp(-dt * 3));
+
   const sunk = ease(weight.sink);
-  figure.update(dance.at(timeMs), seconds * 1000);
+  const pose = dance.at(timeMs);
+  if (change) change.age += dt;
+  shown =
+    change?.pose && change.age < GLIDE_S
+      ? blend(change.pose, pose, ease(change.age / GLIDE_S))
+      : pose;
+  figure.update(shown, seconds * 1000);
   figure.group.position.y = -2.3 * sunk;
   figure.group.visible = sunk < 0.999;
   puddle.scale.setScalar(Math.max(0.001, 0.72 * ease(clamp01(weight.sink * 2.4))));
@@ -465,7 +502,18 @@ function step(dt: number) {
 
   const shape = shapeAt(timeMs);
   const now = mode === "result" && weight.sculpture === 1 ? `${song.id}${score}` : "";
-  if (!now || now !== lastShape) ribbon.update(dance, shape);
+  const drawIn = change?.band && change.age < DRAW_IN_S ? change : null;
+  if (drawIn) {
+    const k = 1 - ease(drawIn.age / DRAW_IN_S);
+    const old = drawIn.band!;
+    ribbon.update(old.dance, { ...old.shape, grow: old.shape.grow * k });
+  } else {
+    change?.then?.();
+    if (change) change.then = null;
+    if (!now || now !== lastShape) ribbon.update(dance, shape);
+    band = { dance, shape };
+    if (change && change.age >= GLIDE_S) change = null;
+  }
   lastShape = now;
 
   if (mode === "result" && !dragging && !calm) spin = Math.min(1, spin + dt);
@@ -545,8 +593,9 @@ async function savePoster() {
 function goHome() {
   stopMusic();
   homeMs = 0;
-  dance.forget();
-  setMode("home");
+  const now = dance;
+  $("title").textContent = song.title;
+  setMode("home", () => now.forget());
 }
 $("prev").onclick = () => void choose(index - 1);
 $("next").onclick = () => void choose(index + 1);
@@ -636,8 +685,8 @@ if (import.meta.env.DEV)
         stopMusic();
         handled = 0;
         score = 0;
-        if (m === "dance") dance.simulate(player);
-        setMode(m);
+        const now = dance;
+        setMode(m, () => (m === "dance" ? now.simulate(player) : now.forget()));
       },
       time: (ms: number | null) => (manualMs = ms === null ? null : dance.start + ms),
       /** Milliseconds per frame including the GPU. */

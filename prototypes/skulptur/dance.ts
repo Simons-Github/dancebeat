@@ -17,7 +17,7 @@ export interface Hit {
 
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
-function blend(a: MotionSample, b: MotionSample, k: number): MotionSample {
+export function blend(a: MotionSample, b: MotionSample, k: number): MotionSample {
   const bones = { ...a.pose.bones };
   for (const id of Object.keys(bones) as (keyof typeof bones)[]) {
     const p = a.pose.bones[id];

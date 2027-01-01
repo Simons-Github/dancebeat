@@ -1,5 +1,5 @@
 // Plays the prototype with real clicks and real music, and measures the cost of a frame.
-// Run: bun prototypes/skulptur/e2e.ts <outDir> <flow|dense|cost>  (the dev server must be running)
+// Run: bun prototypes/skulptur/e2e.ts <outDir> <flow|dense|modes|cost>  (the dev server must be running)
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright-core";
 
@@ -40,24 +40,24 @@ if (part === "flow") {
     maxHeight: 1688,
   });
   const mode = () => page.evaluate(() => document.body.dataset["mode"]);
+  const wait = (m: string) =>
+    page.waitForFunction((x) => document.body.dataset["mode"] === x, m, { timeout: 40_000 });
+  const marks: string[] = [];
+  const mark = (name: string) =>
+    marks.push(`${name} ${(Date.now() / 1000 - times[0]!).toFixed(2)}`);
   await page.waitForTimeout(3500);
+  mark("next");
   await page.click("#next");
   await page.waitForTimeout(3000);
+  mark("prev");
   await page.click("#prev");
-  await page.waitForTimeout(1500);
-  await page.click("#practice");
-  await page.waitForTimeout(3000);
-  await page.click("#tempo");
-  await page.waitForTimeout(2000);
-  console.log("practice:", await mode(), await page.textContent("#tempo"));
-  await page.click("#toDance");
-  await page.waitForFunction(() => document.body.dataset["mode"] === "dance");
-  const t0 = Date.now();
-  const danceAt = t0 / 1000;
-  await page.waitForFunction(() => document.body.dataset["mode"] === "result", null, {
-    timeout: 40_000,
-  });
-  console.log("danced for", Date.now() - t0, "ms:", await page.textContent("#summary"));
+  await page.waitForTimeout(2200);
+  await page.click("#dance");
+  await wait("dance");
+  mark("dance");
+  await wait("result");
+  mark("result");
+  console.log(await page.textContent("#summary"));
   await page.waitForTimeout(4500);
   await page.mouse.move(120, 350);
   await page.mouse.down();
@@ -65,9 +65,27 @@ if (part === "flow") {
   await page.mouse.up();
   const [download] = await Promise.all([page.waitForEvent("download"), page.click("#poster")]);
   await download.saveAs(`${out}/poster.png`);
-  await page.waitForTimeout(1000);
-  await page.click("#home");
+  await page.waitForTimeout(800);
+  // Not part of the film: once more with the shaky dancer, back home, then practice.
+  mark("again");
+  await page.evaluate(() =>
+    document.querySelector<HTMLInputElement>('input[value="shaky"]')!.click(),
+  );
+  await page.click("#again");
+  await wait("dance");
+  await page.waitForTimeout(4000);
+  console.log("again, score", await page.textContent("#score"));
+  await page.click("#pause");
   await page.waitForTimeout(1500);
+  mark("practice");
+  await page.click("#practice");
+  await wait("practice");
+  await page.waitForTimeout(2500);
+  await page.click("#tempo");
+  await page.waitForTimeout(1500);
+  await page.click("#pause");
+  await page.waitForTimeout(800);
+  console.log(marks.join(", "));
   console.log("end:", await mode());
   await cdp.send("Page.stopScreencast");
   writeFileSync(
@@ -76,7 +94,15 @@ if (part === "flow") {
       .map((t, i) => `file film/${i}.jpg\nduration ${((times[i + 1] ?? t + 0.03) - t).toFixed(4)}`)
       .join("\n"),
   );
-  console.log("frames", times.length, "dance starts at", (danceAt - times[0]!).toFixed(2));
+  const gaps = times.slice(1).map((t, i) => [t - times[i]!, times[i]! - times[0]!] as const);
+  gaps.sort((a, b) => b[0] - a[0]);
+  console.log(
+    "longest gaps:",
+    gaps
+      .slice(0, 6)
+      .map(([g, at]) => `${(g * 1000).toFixed(0)} ms at ${at.toFixed(2)}`)
+      .join(", "),
+  );
   await page.context().close();
 }
 
@@ -95,6 +121,21 @@ if (part === "dense")
           path: `${out}/d${song}-${String(shot).padStart(2, "0")}.png`,
         });
       }
+    }),
+  );
+
+if (part === "modes")
+  await Promise.all(
+    (["stats", "low", "calm"] as const).map(async (name) => {
+      const page = await open(
+        name === "calm" ? { reducedMotion: "reduce" } : {},
+        name === "calm" ? "" : `?${name}`,
+      );
+      await page.waitForTimeout(2500);
+      await page.screenshot({ path: `${out}/m-${name}-home.png` });
+      await page.click("#dance");
+      await page.waitForTimeout(6000);
+      await page.screenshot({ path: `${out}/m-${name}-dance.png` });
     }),
   );
 

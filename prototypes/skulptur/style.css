@@ -180,8 +180,9 @@ input {
 }
 #stats {
   position: absolute;
-  left: 12px;
-  bottom: 12px;
+  right: 12px;
+  top: 76px;
+  pointer-events: none;
   padding: 6px 10px;
   background: #fff;
   font:
