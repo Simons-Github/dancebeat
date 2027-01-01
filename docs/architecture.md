@@ -1106,7 +1106,8 @@ Die Augen sind Öffnungen mit gemaltem Weiß drumherum. Darüber liegt je ein ei
 `face.ts` bestimmt, wann geblinzelt wird. Offen ist das Lid unsichtbar.
 Die Dreiecke um den Mund sind ein eigener Teil (`mouth`) mit einem Form-Ziel „strahlen“, gemischt
 aus Meshys `smile` und `mouthOpen`. Bei „PERFECT“ und getroffenen Gold Moves strahlt der Coach im
-Spiel etwa anderthalb Sekunden.
+Spiel gut zwei Sekunden,
+länger als das Wertungs-Pop-up, das anfangs über dem Gesicht liegt.
 `build.py` ist der Bau der früheren, selbst modellierten Figur und wird nicht mehr verwendet.
 
 Regeln für die Datei (Test `coachModel.test.ts`): höchstens 40.000 Dreiecke und 1,5 MB, ein Netz je

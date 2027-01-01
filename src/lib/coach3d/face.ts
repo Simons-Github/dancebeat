@@ -18,7 +18,8 @@ export function blinkAt(ms: number, offsetMs = 0): number {
 }
 
 const RISE_MS = 150;
-const HOLD_MS = 900;
+// The rating popup lies over the face for the first second; the beam has to outlast it.
+const HOLD_MS = 1600;
 const FALL_MS = 450;
 
 /** How much the coach beams, 0..1, `sinceMs` after a great move. */
@@ -26,4 +27,12 @@ export function cheerAt(sinceMs: number): number {
   if (!(sinceMs > 0)) return 0;
   if (sinceMs < RISE_MS) return sinceMs / RISE_MS;
   return Math.max(0, Math.min(1, 1 - (sinceMs - RISE_MS - HOLD_MS) / FALL_MS));
+}
+
+/**
+ * The start to give a cheer at `nowMs` while one from `startedMs` may still run: it goes on from
+ * the level the face has, so the mouth does not snap shut between two great moves.
+ */
+export function cheerStart(nowMs: number, startedMs: number): number {
+  return nowMs - cheerAt(nowMs - startedMs) * RISE_MS;
 }

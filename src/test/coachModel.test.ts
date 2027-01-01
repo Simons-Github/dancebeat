@@ -3,7 +3,7 @@ import { Matrix4, Vector3 } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import gold from "@/data/demos/gold-in-my-pocket.choreo.json";
-import { blinkAt, cheerAt } from "@/lib/coach3d/face";
+import { blinkAt, cheerAt, cheerStart } from "@/lib/coach3d/face";
 import { isGreatMove } from "@/lib/game/popup";
 import { REST, RIG, type RigBone } from "@/lib/coach3d/body";
 import { parseCoachModel } from "@/lib/coach3d/model";
@@ -201,7 +201,15 @@ describe("cheerAt", () => {
     expect(cheerAt(Infinity)).toBe(0);
     expect(cheerAt(75)).toBeCloseTo(0.5);
     expect(cheerAt(600)).toBe(1);
-    expect(cheerAt(2000)).toBe(0);
+    expect(cheerAt(3000)).toBe(0);
+  });
+
+  it("goes on from where it is when the next great move follows", () => {
+    for (const since of [75, 600, 2000]) {
+      const again = cheerStart(since, 0);
+      expect(cheerAt(since - again)).toBeCloseTo(cheerAt(since));
+      expect(cheerAt(since + 50 - again)).toBeGreaterThanOrEqual(cheerAt(since));
+    }
   });
 
   it("is meant for PERFECT and for gold moves that were hit", () => {

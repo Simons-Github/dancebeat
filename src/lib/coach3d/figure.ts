@@ -24,7 +24,7 @@ import {
 } from "three";
 
 import { COACH3D } from "@/theme";
-import { blinkAt, cheerAt } from "./face";
+import { blinkAt, cheerAt, cheerStart } from "./face";
 import { HEAD_SCALE, HEAD_Y, REST, RIG, type PartName, type RigBone } from "./body";
 import { sharedBody, sharedModel } from "./sharedBody";
 import { GLOW_JOINTS, type GlowJoint } from "./joints";
@@ -432,7 +432,7 @@ export class Figure {
 
   /** Beams for a moment, after a great move. */
   cheer(nowMs = performance.now()) {
-    this.cheeredMs = nowMs;
+    this.cheeredMs = cheerStart(nowMs, this.cheeredMs);
   }
 
   /** How much the coach beams, 0..1. */
