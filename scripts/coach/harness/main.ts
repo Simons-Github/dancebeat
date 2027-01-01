@@ -91,6 +91,8 @@ const samples = poses.length
 const playFrom = q.get("play") ? Number(q.get("play")) : null;
 const sheet = document.querySelector<HTMLCanvasElement>("#sheet")!;
 const dpr = canvas.width / w;
+// `blink=0..1`: how far the lids are closed in the stills (default open).
+const blink = Number(q.get("blink") ?? 0);
 sheet.width = (playFrom === null ? samples.length : 10) * canvas.width;
 sheet.height = yaws.length * canvas.height;
 sheet.style.width = `${sheet.width / dpr}px`;
@@ -99,6 +101,8 @@ for (const [r, yaw] of yaws.entries())
   for (const [c, sample] of samples.entries()) {
     stage.orbit((yaw * Math.PI) / 180);
     for (let k = 0; k < 60; k++) stage.render(sample);
+    stage.figure.setBlink(blink);
+    parts.renderer.render(parts.scene, parts.camera);
     if (look) closeUp(look, (yaw * Math.PI) / 180);
     ctx.drawImage(canvas, c * canvas.width, r * canvas.height);
   }

@@ -227,7 +227,7 @@ def write_glb(path, joints, meshes, materials, inverses=None, images=()):
     primitives, gltf_materials = [], []
     triangles = vertices = 0
     for name in sorted(groups):
-        pos, nrm, ji, jw, tri, uvs = [], [], [], [], [], []
+        pos, nrm, ji, jw, tri, uvs, morphs = [], [], [], [], [], [], []
         base = 0
         for mesh in groups[name]:
             t = mesh.triangles()
@@ -242,6 +242,8 @@ def write_glb(path, joints, meshes, materials, inverses=None, images=()):
             nrm.append(normals)
             if getattr(mesh, "uv", None) is not None:
                 uvs.append(mesh.uv[used])
+            if getattr(mesh, "morph", None) is not None:
+                morphs.append(mesh.morph[used])
             for w in weights:
                 best = sorted(w.items(), key=lambda kv: -kv[1])[:4]
                 total = sum(v for _, v in best)
@@ -269,6 +271,10 @@ def write_glb(path, joints, meshes, materials, inverses=None, images=()):
         if uvs:
             uv16 = np.round(np.vstack(uvs) * 65535).astype(np.uint16)
             attributes["TEXCOORD_0"] = add(uv16, 34962, 5123, "VEC2", normalized=True)
+        targets = []
+        if morphs:
+            delta = np.vstack(morphs).astype(np.float32)
+            targets = [{"POSITION": add(delta, 34962, 5126, "VEC3", minmax=True)}]
         indices = add(
             tri.reshape(-1).astype(np.uint16 if short else np.uint32),
             34963,
@@ -282,6 +288,8 @@ def write_glb(path, joints, meshes, materials, inverses=None, images=()):
         primitives.append(
             {"attributes": attributes, "indices": indices, "material": len(gltf_materials) - 1}
         )
+        if targets:
+            primitives[-1]["targets"] = targets
 
     if inverses is None:
         inverses = [np.eye(4) for _ in joints]

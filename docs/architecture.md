@@ -1101,11 +1101,14 @@ Quellmodell abgemessen und passen zu keinem anderen. Wie viel eines Punkts zum A
 verläuft entlang der Oberfläche, damit der Ärmel nicht an der Jacke zieht. Die Bilder (Farbe 2048,
 Normalen 1024, Rauheit und Metall 512 Pixel, WebP) liegen ohne glTF-Textur in der Datei und werden
 in `model.ts` geladen. `tint.ts` gibt den violetten Flächen die Akzentfarbe des Songs.
+Die Augen sind Öffnungen mit gemaltem Weiß drumherum. Darüber liegt je ein eigenes kleines Lid
+(Material `lid`, Form-Ziel „geschlossen“), dessen Umriss am Quellmodell abgemessen ist;
+`blink.ts` bestimmt, wann geblinzelt wird. Offen ist das Lid unsichtbar.
 `build.py` ist der Bau der früheren, selbst modellierten Figur und wird nicht mehr verwendet.
 
 Regeln für die Datei (Test `coachModel.test.ts`): höchstens 40.000 Dreiecke und 1,5 MB, ein Netz je
 Material, Materialnamen wie in `COACH3D.model` (`src/theme.ts`), Gelenke ohne Drehung. Aktuell
-30.000 Dreiecke und rund 1,3 MB, ohne Draco oder meshopt.
+30.300 Dreiecke und rund 1,3 MB, ohne Draco oder meshopt.
 
 ## Choreografie-Editor (Etappe 8d-1)
 

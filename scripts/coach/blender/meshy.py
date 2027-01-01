@@ -17,7 +17,9 @@ import tempfile
 from pathlib import Path
 
 import bpy
+import mathutils
 import numpy as np
+from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).parent))
 from lib import Mesh, smoothstep, unit, write_glb  # noqa: E402
@@ -354,6 +356,119 @@ def weights(points):
     return [weigh(p) for p in points]
 
 
+# ------------------------------------------------------------ eyelids
+
+# The two eyes are openings in the face with white painted around them. The lids are small
+# patches of their own over each eye: closed in the morph target, rolled up under the upper lash
+# line otherwise.
+
+# Outline of each painted eye seen from the front (x, upper y, lower y), measured on the model.
+LID_OUTLINE = {
+    1: [(0.0245, 0.7005, 0.6955), (0.03, 0.7075, 0.6915), (0.035, 0.7115, 0.6908), (0.04, 0.7165, 0.691), (0.05, 0.7178, 0.6922), (0.06, 0.7192, 0.6938), (0.07, 0.7188, 0.6968), (0.0765, 0.7155, 0.7025)],
+    -1: [(0.024, 0.7005, 0.696), (0.03, 0.7085, 0.6908), (0.035, 0.7138, 0.6908), (0.04, 0.7168, 0.6913), (0.05, 0.7208, 0.6928), (0.06, 0.7218, 0.6945), (0.07, 0.7188, 0.6978), (0.0785, 0.7145, 0.7028)],
+}
+LID_ROWS = 6
+LASH = 0.0032  # thickest part of the lash line
+# Where the picture is sampled: clean skin between lid and brow, and the dark of the lash line.
+SKIN_AT = (0.006, 0.7215)
+LASH_AT = (0.05, 0.7160)  # the darkest place within 2 mm of this
+
+
+def surface(trees, x, y):
+    """The foremost point of face or eyeball at (x, y), as depth in app coordinates."""
+    best = None
+    for tree in trees:
+        hit = tree.ray_cast(mathutils.Vector((x, -1.0, y)), mathutils.Vector((0, 1, 0)))[0]
+        if hit is not None and (best is None or -hit.y > best):
+            best = -hit.y
+    return best
+
+
+def picture_place(face, tree, at):
+    """The place in the picture that the face shows at (x, y) seen from the front."""
+    hit, _, index, _ = tree.ray_cast(mathutils.Vector((at[0], -1.0, at[1])), mathutils.Vector((0, 1, 0)))
+    data = face.data
+    loops = list(data.polygons[index].loop_indices)[:3]
+    corners = [face.matrix_world @ data.vertices[data.loops[i].vertex_index].co for i in loops]
+    uvs = [data.uv_layers.active.data[i].uv.to_3d() for i in loops]
+    uv = mathutils.geometry.barycentric_transform(hit, *corners, *uvs)
+    return (uv.x, 1 - uv.y)
+
+
+def lids(face, points, eyeballs):
+    trees = []
+    for o in [face, *eyeballs]:
+        world = [o.matrix_world @ v.co for v in o.data.vertices]
+        trees.append(BVHTree.FromPolygons(world, [list(p.vertices) for p in o.data.polygons]))
+    image = bpy.data.images["Image_0"]
+    width, height = image.size
+    pixels = np.array(image.pixels[:], np.float32).reshape(height, width, 4)
+
+    def brightness(uv):
+        return pixels[int((1 - uv[1]) * (height - 1)), int(uv[0] * (width - 1)), :3].sum()
+
+    skin_uv = picture_place(face, trees[0], SKIN_AT)
+    near = np.linspace(-0.002, 0.002, 9)
+    lash_uv = min(
+        (picture_place(face, trees[0], (LASH_AT[0] + x, LASH_AT[1] + y)) for x in near for y in near),
+        key=brightness,
+    )
+    result = []
+    for side, outline in LID_OUTLINE.items():
+        xs = [p[0] for p in outline]
+        fine = np.linspace(xs[0], xs[-1], 15)
+        upper = np.interp(fine, xs, [p[1] for p in outline])
+        lower = np.interp(fine, xs, [p[2] for p in outline])
+        for edge in (upper, lower):  # the measured corners would show as points
+            for _ in range(2):
+                edge[1:-1] = (edge[:-2] + 2 * edge[1:-1] + edge[2:]) / 4
+        middle = (side * (xs[0] + xs[-1]) / 2, (upper.max() + lower.min()) / 2)
+        half = ((xs[-1] - xs[0]) / 2, (upper.max() - lower.min()) / 2)
+
+        def at(i, y, lift):
+            x = side * fine[i]  # `fine` is the distance from the middle of the face
+            z = surface(trees, x, y)
+            return (x, y, z + lift)
+
+        def patch(name, rows, uv, lift):
+            """`rows`: per column, the heights of the closed patch from top to bottom."""
+            count = len(rows[0])
+            closed = np.array([at(i, y, lift) for i, column in enumerate(rows) for y in column])
+            # One smooth dome: raise the dents, never sink into what lies behind.
+            depth = closed[:, 2].reshape(len(rows), count)
+            floor = depth.copy()
+            # The rim stays on the face; only the inside is raised.
+            for _ in range(30 if count > 2 else 0):
+                mean = (depth[:-2, 1:-1] + depth[2:, 1:-1] + depth[1:-1, :-2] + depth[1:-1, 2:]) / 4
+                depth[1:-1, 1:-1] = np.maximum(floor[1:-1, 1:-1], mean)
+            closed[:, 2] = depth.reshape(-1)
+            # Straight lines from open to closed must not cut through the eyeball.
+            open_ = np.array([at(i, upper[i] + 0.0004, 0.0002) for i in range(len(rows)) for _ in range(count)])
+            faces = []
+            for i in range(len(rows) - 1):
+                for k in range(count - 1):
+                    a, b = i * count + k, (i + 1) * count + k
+                    quad = [a, a + 1, b + 1, b] if side > 0 else [a, b, b + 1, a + 1]
+                    faces += [[quad[0], quad[1], quad[2]], [quad[0], quad[2], quad[3]]]
+            mesh = Mesh(name, open_, faces, lambda ps: [{"head": 1.0} for _ in ps])
+            # Lit like the skin around it, not by the facets of the patch.
+            lean = (closed[:, :2] - middle) / half * (0.25, 0.4)
+            normals = np.column_stack([lean, np.ones(len(closed))])
+            mesh.fixed_normals = normals / np.linalg.norm(normals, axis=1, keepdims=True)
+            mesh.uv = np.tile(uv, (len(open_), 1))
+            mesh.morph = closed - open_
+            return mesh
+
+        skin_rows = [np.linspace(upper[i], lower[i], LID_ROWS) for i in range(len(fine))]
+        lash = [
+            [lower[i] + LASH * np.sin(np.pi * (i + 0.6) / (len(fine) + 0.2)), lower[i] - 0.0003]
+            for i in range(len(fine))
+        ]
+        result.append(patch("lid", skin_rows, skin_uv, 0.0014))
+        result.append(patch("lid", lash, lash_uv, 0.002))
+    return result
+
+
 # ------------------------------------------------------------ source mesh
 
 for o in list(bpy.data.objects):
@@ -368,7 +483,7 @@ MATERIALS = {
     "Augapfel · Innenseite": "eyeBack",
 }
 
-meshes = []
+meshes, eyeballs, figure = [], [], None
 for o in [o for o in bpy.data.objects if o.type == "MESH"]:
     data = o.data
     data.calc_loop_triangles()
@@ -377,21 +492,19 @@ for o in [o for o in bpy.data.objects if o.type == "MESH"]:
     # Blender (z up, looking at -y) to the app (y up, looking at +z).
     points = np.stack([world[:, 0], world[:, 2], -world[:, 1]], 1)
     uv_layer = data.uv_layers.active.data if data.uv_layers else None
-    groups = {}
-    for tri in data.loop_triangles:
-        share = [ARM_SHARE.get(place(points[v]), 0.0) for v in tri.vertices]
-        # A few triangles join sleeve and jacket below the armpit; they would stretch into a
-        # sheet when the arm goes up.
-        if max(share) - min(share) > 0.5 and points[list(tri.vertices), 1].mean() < 0.4:
-            continue
-        name = MATERIALS[data.materials[tri.material_index].name]
-        groups.setdefault(name, []).append(tri)
-    # Normals are smooth over the whole object, across UV seams and materials.
     whole = Mesh("all", points, [list(t.vertices) for t in data.loop_triangles])
-    normals = whole.normals()
     if o.name.startswith("Figur"):
         spread(points, whole.triangles())
         find_strands(points, np.array([t.vertices for t in data.loop_triangles]), triangle_colors(data))
+        figure = (o, points)
+    elif o.name.startswith("Augapfel"):
+        eyeballs.append(o)
+    groups = {}
+    for tri in data.loop_triangles:
+        name = MATERIALS[data.materials[tri.material_index].name]
+        groups.setdefault(name, []).append(tri)
+    # Normals are smooth over the whole object, across UV seams and materials.
+    normals = whole.normals()
     for name, tris in groups.items():
         textured = name in ("figure", "eye")
         index, verts, uvs, faces = {}, [], [], []
@@ -411,6 +524,8 @@ for o in [o for o in bpy.data.objects if o.type == "MESH"]:
         if textured:
             mesh.uv = np.clip(np.array(uvs), 0, 1)
         meshes.append(mesh)
+
+meshes += lids(*figure, eyeballs)
 
 # ------------------------------------------------------------ textures
 

@@ -24,6 +24,7 @@ import {
 } from "three";
 
 import { COACH3D } from "@/theme";
+import { blinkAt } from "./blink";
 import { HEAD_SCALE, HEAD_Y, REST, RIG, type PartName, type RigBone } from "./body";
 import { sharedBody, sharedModel } from "./sharedBody";
 import { GLOW_JOINTS, type GlowJoint } from "./joints";
@@ -112,6 +113,9 @@ export class Figure {
   readonly kind: "model" | "code";
   private readonly swings: { bone: RigBone; tip: Vector3; swing: Swing }[] = [];
   private lastMs = 0;
+  /** The eyelids of the model; hidden while the eyes are open. */
+  private lids: SkinnedMesh | null = null;
+  private readonly blinkOffsetMs = Math.random() * 20_000;
   private readonly tints: ((accent: Color) => void)[] = [];
   /** Joint positions of the last `update`. */
   joints: Joints | null = null;
@@ -150,6 +154,11 @@ export class Figure {
       mesh.frustumCulled = false;
       mesh.castShadow = !material.transparent;
       mesh.receiveShadow = true;
+      if (g.morphAttributes.position) {
+        this.lids = mesh;
+        mesh.castShadow = false;
+        mesh.visible = false;
+      }
       this.group.add(mesh);
       // The model's geometry is shared; disposing only frees its GPU buffers until the next use.
       this.own.push(g);
@@ -410,8 +419,16 @@ export class Figure {
     }
   }
 
-  /** `nowMs`: only for the swing of the hair, which is decoration and not part of the dance. */
+  /** How far the lids are closed, 0..1. */
+  setBlink(closed: number) {
+    if (!this.lids) return;
+    this.lids.visible = closed > 0.01;
+    this.lids.morphTargetInfluences![0] = closed;
+  }
+
+  /** `nowMs`: only for hair and blinking, which are decoration and not part of the dance. */
   update(sample: MotionSample, nowMs = performance.now()) {
+    this.setBlink(blinkAt(nowMs, this.blinkOffsetMs));
     this.joints = poseRig(this.rig, sample, this.rest, this.kind === "model");
     const dt = Math.max(0, (nowMs - this.lastMs) / 1000);
     this.lastMs = nowMs;

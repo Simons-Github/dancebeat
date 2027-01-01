@@ -3,6 +3,7 @@ import { Matrix4, Vector3 } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import gold from "@/data/demos/gold-in-my-pocket.choreo.json";
+import { blinkAt } from "@/lib/coach3d/blink";
 import { REST, RIG, type RigBone } from "@/lib/coach3d/body";
 import { parseCoachModel } from "@/lib/coach3d/model";
 import { MotionTrack } from "@/lib/coach3d/motion";
@@ -52,6 +53,17 @@ describe("coach model", () => {
     }
     for (const bone of ["leftBun", "rightBun", "leftStrand", "rightStrand"] as const)
       expect(used).toContain(bone);
+  });
+
+  it("has lids that come down when they close", () => {
+    const { geometry } = model.parts.find((p) => p.name === "lid")!;
+    const closing = geometry.morphAttributes.position![0]!;
+    let down = 0;
+    for (let i = 0; i < closing.count; i++) {
+      expect(closing.getY(i)).toBeLessThan(0.002);
+      down = Math.min(down, closing.getY(i));
+    }
+    expect(down).toBeLessThan(-0.012);
   });
 
   it("binds the A-posed mesh onto the skeleton", () => {
@@ -154,5 +166,20 @@ describe("prepareBody", () => {
     vi.stubGlobal("createImageBitmap", () => Promise.resolve({ width: 1, height: 1 }));
     await prepareBody();
     expect(sharedModel()?.parts.length).toBeGreaterThan(0);
+  });
+});
+
+describe("blinkAt", () => {
+  const samples = Array.from({ length: 3000 }, (_, i) => blinkAt(i * 10));
+
+  it("keeps the eyes open most of the time and closes them fully now and then", () => {
+    expect(Math.min(...samples)).toBe(0);
+    expect(Math.max(...samples)).toBe(1);
+    expect(samples.filter((v) => v > 0).length / samples.length).toBeLessThan(0.1);
+  });
+
+  it("can be shifted, so that two figures do not blink together", () => {
+    expect(blinkAt(70)).toBe(1);
+    expect(blinkAt(70, 1000)).toBe(0);
   });
 });
