@@ -1,11 +1,12 @@
 // Screenshots of app screens in several sizes (run: `bun scripts/coach/shots.ts out-dir name=path …`).
 // A path may carry clicks: `menu=/>button:Play`. No camera is ever opened (fake device flags).
+// COACH_FALLBACK=1 blocks the model file: the pictures then show the figure generated in code.
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 
 import { openApp, songIdOf, watchConsole } from "./browser.ts";
 
-const SIZES = { p: [390, 844], l: [844, 390], d: [1440, 900] } as const;
+const SIZES = { p: [390, 844], s: [402, 715], l: [844, 390], d: [1440, 900] } as const;
 const [out = "eval-results/coach", ...targets] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const app = await openApp(5208);
@@ -24,8 +25,13 @@ try {
       const name = target.slice(0, at);
       const [url = "/", wait = "3500"] = target.slice(at + 1).split("@");
       return Object.entries(SIZES).map(async ([key, [width, height]]) => {
-        const context = await app.browser.newContext({ viewport: { width, height } });
+        const context = await app.browser.newContext({
+          viewport: { width, height },
+          serviceWorkers: "block",
+        });
         const page = await context.newPage();
+        if (process.env["COACH_FALLBACK"])
+          await page.route("**/coach/coach.glb", (route) => route.abort());
         const problems = watchConsole(page);
         // `{Lemonade Skies}` stands for that song's id.
         const title = /\{(.+?)\}/.exec(url)?.[1];

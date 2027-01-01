@@ -103,6 +103,20 @@ try {
   const p = page;
   problems = watchConsole(p);
   const shot = (name: string) => p.screenshot({ path: path.join(out, `${name}.png`) });
+  // The screens with the coach in every size the design is checked in.
+  const shotSizes = async (name: string) => {
+    for (const [suffix, width, height] of [
+      ["", 390, 844],
+      ["-tall", 402, 715],
+      ["-landscape", 844, 390],
+      ["-desktop", 1440, 900],
+    ] as const) {
+      await p.setViewportSize({ width, height });
+      await p.waitForTimeout(700);
+      await shot(`${name}${suffix}`);
+    }
+    await p.setViewportSize({ width: 390, height: 844 });
+  };
   await p.addInitScript(fakeCamera);
   await p.goto(app.url);
 
@@ -151,8 +165,8 @@ try {
     await p.goto(p.url().replace("/setup/", "/play/"));
   });
   log("playing");
-  await p.waitForTimeout(8500);
-  await shot("game");
+  await p.waitForTimeout(6500);
+  await shotSizes("game");
   await p.waitForURL(/\/result\//, { timeout: 25_000 });
   await p.waitForTimeout(2500);
   await shot("result");
@@ -160,17 +174,8 @@ try {
   await p.getByRole("link", { name: "Replay ansehen" }).click();
   await p.locator('[data-coach="3d"]').waitFor();
   await p.waitForTimeout(4500);
-  await shot("replay");
+  await shotSizes("replay");
   log("replay:", (await p.locator("main").innerText()).replace(/\s+/g, " ").slice(0, 260));
-  for (const [name, width, height] of [
-    ["landscape", 844, 390],
-    ["desktop", 1440, 900],
-  ] as const) {
-    await p.setViewportSize({ width, height });
-    await p.waitForTimeout(700);
-    await shot(`replay-${name}`);
-  }
-  await p.setViewportSize({ width: 390, height: 844 });
   await p.goto(app.url);
   await p.getByRole("button", { name: "Mein Video" }).first().click();
   await p.waitForTimeout(1500);

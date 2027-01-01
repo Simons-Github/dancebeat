@@ -105,6 +105,16 @@ const PIXEL_FONT_CREDIT: Credit = {
   links: [{ label: "Pixelify Sans", href: "https://github.com/eifetx/Pixelify-Sans" }],
 };
 
+// The coach's model (rigged by scripts/coach/blender/meshy.py). Made on a paid Meshy plan, which
+// leaves it to us; named anyway.
+const MODEL_CREDIT: Credit = {
+  title: "3D-Figur des Coachs",
+  lines: [
+    "Eigenes Modell, mit Meshy aus einem Bildentwurf erzeugt und für DanceBeat mit einem Skelett versehen.",
+  ],
+  links: [{ label: "Meshy", href: "https://www.meshy.ai" }],
+};
+
 const PACKAGES_CREDIT: Credit = {
   title: "Open-Source-Pakete",
   lines: [
@@ -117,6 +127,7 @@ export const CREDITS: readonly Credit[] = [
   APP_CREDIT,
   MUSIC_CREDIT,
   ...(SHIPS_AIST ? AIST_CREDITS : []),
+  MODEL_CREDIT,
   MEDIAPIPE_CREDIT,
   FONT_CREDIT,
   PIXEL_FONT_CREDIT,

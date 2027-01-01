@@ -1042,10 +1042,20 @@ Figur. Alles läuft im Browser, nichts davon verlässt das Gerät.
   Quelle hat keine verlässliche Position im Raum, deshalb folgt sie aus den Füßen: der tiefere Fuß
   steht und rutscht nicht. Echte Sprünge gehen dadurch verloren. `front` zeigt das Spiegelbild
   (wie der 2D-Coach), `back` den ungespiegelten Körper von hinten.
-- `body.ts`, `surface.ts`: erzeugen die Figur im Code (keine fremden Modelle). `body.worker.ts`
-  rechnet das außerhalb des Hauptthreads, `sharedBody.ts` hält das Ergebnis für alle Figuren.
-- `figure.ts`, `stage.ts`: Three.js. Der Chunk `stage` (ca. 157 kB gzip) lädt erst mit dem ersten
+- `model.ts`: lädt `public/coach/coach.glb` (siehe unten) vom eigenen Origin.
+  Die Datei steht im Precache des Service Workers; `sharedBody.ts` lädt sie einmal je Besuch und
+  teilt die Geometrie zwischen allen Figuren.
+- Rückfall: Kommt das Modell nicht (Fehler, nach 15 s keine Antwort, Datei passt nicht zum Rig),
+  erzeugen `body.ts` und `surface.ts` wie bisher eine Figur im Code, in `body.worker.ts` außerhalb
+  des Hauptthreads. Der nächste Coach versucht das Modell erneut. `data-figure` an der Leinwand
+  sagt, welche Figur zu sehen ist (`model` oder `code`).
+- `figure.ts`, `stage.ts`: Three.js. Der Chunk `stage` (ca. 177 kB gzip) lädt erst mit dem ersten
   Coach und liegt im Offline-Cache.
+- `rig.ts`: macht aus einer Pose die Lage von 59 Knochen. Arme und Beine zeigen wie in der Quelle
+  (Test: unter 1° Abweichung). **Alles Feinere ist abgeleitet, nicht gemessen**, denn die Quelle
+  kennt nur die großen Gelenke: Drehung der Handfläche nach vorn bei gehobenem Arm (auf
+  Twist-Knochen verteilt), lockere Finger, mitgehende Schultern, Hals zwischen Brust und Kopf,
+  Zehen. `swing.ts` lässt Zöpfe und Haarsträhnen mit einer Feder nachschwingen.
 - `CoachView` zeichnet genau eine Leinwand, hält außerhalb des Bildes an und gibt den
   WebGL-Kontext beim Verlassen frei. Ohne WebGL, nach verlorenem Kontext und bei Songs ohne
   `pose3d` erscheint der 2D-Coach. `PaceMeter` schaltet bei dauerhaft unter etwa 38 Bildern/s
@@ -1070,10 +1080,39 @@ Prüfskripte in `scripts/coach/` (eigenes headless Chrome, nie die echte Kamera)
 | ---------------------- | ---------------------------------------------------------------------------------- |
 | `e2e.ts`               | Video importieren, üben, mit Video als Kamera tanzen, Ergebnis, Replay             |
 | `switch.ts`            | bleibt der Coach bei Song-, Ansichts- und Bühnenwechseln 3D, auch nach 20 Besuchen |
-| `fallback.ts`          | ohne WebGL, verlorener Kontext, ohne Worker                                        |
+| `fallback.ts`          | ohne WebGL, verlorener Kontext, ohne Modell, ohne Worker                           |
 | `perf.ts`              | Bildrate im Spiel mit laufender Erkennung, auch gebremst                           |
 | `shots.ts`, `sheet.ts` | Screenshots der Screens, Kontaktbögen der Figur                                    |
 | `eval-*.ts`            | Messungen gegen die AIST++-Mocap (Import, Abschnitte, Feedback, Tiefe)             |
+
+### Coach-Modell bauen
+
+`scripts/coach/blender/meshy.py` erzeugt `public/coach/coach.glb` aus einem eigenen Modell, das
+mit Meshy (Image-to-3D, bezahlter Tarif) entstanden ist. Die Quelldatei (40 MB) wird nicht
+eingecheckt; Name und SHA-256 stehen im Skript.
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup -Y --python scripts/coach/blender/meshy.py -- <Quelle.glb> public/coach/coach.glb
+```
+
+Das Netz bleibt in der A-Pose des Modells. Jeder Knochen bekommt eine Bind-Matrix, die es auf das
+App-Skelett (T-Pose) trägt, so wird die Haut nur einmal verformt. Die Gelenkpunkte sind am
+Quellmodell abgemessen und passen zu keinem anderen. Wie viel eines Punkts zum Arm gehört,
+verläuft entlang der Oberfläche, damit der Ärmel nicht an der Jacke zieht. Die Bilder (Farbe 2048,
+Normalen 1024, Rauheit und Metall 512 Pixel, WebP) liegen ohne glTF-Textur in der Datei und werden
+in `model.ts` geladen. `tint.ts` gibt den violetten Flächen die Akzentfarbe des Songs.
+Die Augen sind Öffnungen mit gemaltem Weiß drumherum. Darüber liegt je ein eigenes kleines Lid
+(Material `lid`, Form-Ziel „geschlossen“), dessen Umriss am Quellmodell abgemessen ist;
+`face.ts` bestimmt, wann geblinzelt wird. Offen ist das Lid unsichtbar.
+Die Dreiecke um den Mund sind ein eigener Teil (`mouth`) mit einem Form-Ziel „strahlen“, gemischt
+aus Meshys `smile` und `mouthOpen`. Bei „PERFECT“ und getroffenen Gold Moves strahlt der Coach im
+Spiel gut zwei Sekunden,
+länger als das Wertungs-Pop-up, das anfangs über dem Gesicht liegt.
+`build.py` ist der Bau der früheren, selbst modellierten Figur und wird nicht mehr verwendet.
+
+Regeln für die Datei (Test `coachModel.test.ts`): höchstens 40.000 Dreiecke und 1,5 MB, ein Netz je
+Material, Materialnamen wie in `COACH3D.model` (`src/theme.ts`), Gelenke ohne Drehung. Aktuell
+30.300 Dreiecke und rund 1,3 MB, ohne Draco oder meshopt.
 
 ## Choreografie-Editor (Etappe 8d-1)
 

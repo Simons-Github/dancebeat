@@ -31,6 +31,8 @@ interface CoachViewProps {
   rate?: number;
   /** Joints that light up, 0..1, read once per drawn frame. */
   glow?: () => GlowLevels;
+  /** A new number makes the coach beam once: the id of a great move. */
+  cheer?: number | null;
   /** Upper limit of the pixel density (the game leaves room for the pose detection). */
   maxPixelRatio?: number;
   className?: string;
@@ -52,6 +54,7 @@ export function CoachView({
   bpm = 0,
   rate = 1,
   glow,
+  cheer = null,
   maxPixelRatio = 2,
   className,
 }: CoachViewProps) {
@@ -72,6 +75,10 @@ export function CoachView({
   const now = { track, partner, bpm, rate, glow, timeMs, colors: { accent, secondary } };
   const latest = useRef(now);
   latest.current = now;
+
+  useEffect(() => {
+    if (cheer !== null) stageRef.current?.figure.cheer();
+  }, [cheer]);
 
   // A new view starts facing the viewer again.
   useEffect(() => {
@@ -126,6 +133,7 @@ export function CoachView({
           return;
         }
         stageRef.current = stage;
+        canvas.dataset["figure"] = stage.figure.kind;
         canvas.addEventListener("webglcontextlost", onLost);
         stage.resize(canvas.clientWidth, canvas.clientHeight);
         size.observe(canvas);

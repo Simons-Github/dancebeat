@@ -368,6 +368,38 @@ export const COACH3D = {
     frame: { roughness: 0.2, metalness: 0.1, clearcoat: 1, sheen: 0 },
     phones: { roughness: 0.25, metalness: 0.2, clearcoat: 1, sheen: 0 },
   },
+  /**
+   * The model from Blender. `color` is a fixed color or the song's `accent` or `secondary`,
+   * `mix` blends it toward a second color by the given share.
+   */
+  model: {
+    // The painted model; violet areas of its picture take the song's accent (coach3d/tint.ts).
+    figure: {
+      // Below white: the stage light would bleach the painted skin.
+      color: "#CFC8C6",
+      maps: "all",
+      roughness: 1,
+      metalness: 1,
+      env: 0.75,
+      double: true,
+    },
+    // Frame of the glasses, its lenses and the eyeballs behind them.
+    mouth: {
+      color: "#CFC8C6",
+      maps: "all",
+      roughness: 1,
+      metalness: 1,
+      env: 0.75,
+      double: true,
+    },
+    lid: { color: "#CFC8C6", maps: "color", roughness: 0.62, env: 0.75, double: true },
+    rim: { color: "accent", mix: ["#140B26", 0.45], roughness: 0.36, metalness: 0.3 },
+    lens: { color: "accent", mix: ["#FFFFFF", 0.15], roughness: 0.17, opacity: 0.22 },
+    eye: { color: "#FFFFFF", maps: "color", roughness: 0.52, double: true },
+    eyeBack: { color: "#BFA690", roughness: 0.6, double: true },
+  },
+  /** Soft parts of the model that swing after the head: spring, damping (per second) and limit. */
+  swing: { stiffness: 140, damping: 12, maxRad: 0.35 },
 } as const;
 
 /** Behind the coach in the game: spotlight from above, the song colors towards the edges. */

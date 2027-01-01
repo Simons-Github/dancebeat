@@ -50,6 +50,7 @@ import {
   type PlayMode,
 } from "@/lib/motion";
 import { vibrateFor } from "@/lib/haptics";
+import { isGreatMove } from "@/lib/game/popup";
 import { useT } from "@/lib/i18n";
 import { MOVE_WINDOW_MS } from "@/lib/scorer";
 import { computeAngles, frameAt } from "@/lib/pose";
@@ -318,6 +319,10 @@ export function GameScreen({
 
   // One buzz per new judgement (React sees at most one per move, never per frame).
   const lastJudgement = scoring.last;
+  const greatMove =
+    lastJudgement && isGreatMove(lastJudgement.rating, lastJudgement.gold)
+      ? lastJudgement.id
+      : null;
   useEffect(() => {
     if (lastJudgement) vibrateFor(lastJudgement.rating, lastJudgement.gold, settings.haptics);
     // Only a new judgement fires; toggling the setting must not replay the last one.
@@ -649,6 +654,7 @@ export function GameScreen({
               bpm={pulseOn.current ? song.bpm : 0}
               rate={rate}
               glow={coachGlow}
+              cheer={greatMove}
               maxPixelRatio={COACH3D.gamePixelRatio}
               // To the screen edges, so the stage has no visible cut.
               className="absolute -top-2 -left-4 h-[calc(100%+2rem)] w-[calc(100%+2rem)]"
