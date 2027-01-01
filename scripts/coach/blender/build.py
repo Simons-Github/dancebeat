@@ -169,23 +169,6 @@ def warp():
 warped = warp()
 
 
-def smile(p):
-    """The base face is neutral: lift the corners of the mouth and open it a little."""
-    mouth = head_map(app(0.0, 1.383, 0.115))
-    for i in range(len(p)):
-        if not vert_sets[i] & {46, 47, 48, 49}:
-            continue
-        d = p[i] - mouth
-        corner = math.exp(-(((abs(d[0]) - 0.042) / 0.022) ** 2) - (d[1] / 0.03) ** 2)
-        p[i, 1] += 0.012 * corner
-        p[i, 2] -= 0.002 * corner
-        low = vert_sets[i] & {46, 48} and d[1] < 0.004
-        if low:
-            p[i, 1] -= 0.005 * math.exp(-((d[0] / 0.048) ** 2) - (d[1] / 0.035) ** 2)
-
-
-smile(warped)
-
 EYE_K = 1.13
 
 
@@ -444,34 +427,24 @@ def part(material, face_ids, weights_by_vertex=None, weights=None, offset=0.0):
 centres = np.array([warped[f].mean(0) for f in faces])
 MOUTH = head_map(app(0.0, 1.383, 0.115))
 
-skin_head, skin_trunk, skin_hands, lips, mouth_in = [], [], [], [], []
+skin_head, skin_trunk, skin_hands = [], [], []
 for i, f in enumerate(faces):
     s = int(face_sets[i])
     x, y, z = centres[i]
     if s in HAND_SETS or (s == 262 and abs(x) > WRIST_X - 0.06):
         skin_hands.append(i)
     elif s in HEAD_SETS:
-        if s == 49:
-            mouth_in.append(i)
-        # The face sets do not mark the lips: they are the two arches round the opening.
-        elif z > 0.14 and abs(x) < 0.039 and (
-            0.622 < y < 0.647 - 0.02 * (x / 0.044) ** 2
-            or 0.609 + 0.015 * (x / 0.038) ** 2 < y <= 0.622
-        ):
-            lips.append(i)
-        else:
+        if s != 49:
             skin_head.append(i)
     elif s in (256, 258, 259) and y > 0.04 and abs(x) < 0.2:
-        # What the top and the back of the jacket cover completely is never seen.
-        if not (0.255 < y < 0.34 or (z < -0.02 and 0.255 < y < 0.48)):
+        # What the top and the jacket cover completely is never seen.
+        if not (0.255 < y < 0.34 or (z < -0.02 and 0.255 < y < 0.48) or (abs(x) > 0.11 and 0.27 < y < 0.46)):
             skin_trunk.append(i)
 
 # Skin of head and neck keeps one shared weight function so that the seam stays closed.
 part("skin", skin_head, weights=w_head)
 part("skin", skin_trunk, weights=w_torso)
 part("skin", skin_hands, weights_by_vertex=HAND_W)
-part("lips", lips, weights=w_head)
-part("mouth", mouth_in, weights=w_head)
 
 # ------------------------------------------------------------ helpers on the body surface
 
@@ -482,6 +455,7 @@ def bvh_of(sets):
 
 
 head_bvh = bvh_of(HEAD_SETS - {29, 49, 27})
+lid_bvh = bvh_of(HEAD_SETS - {29, 49})
 trunk_bvh = bvh_of({6, 256, 257, 258, 259})
 
 
@@ -509,7 +483,7 @@ def crop_top():
 
     def neckline(th):
         a = abs((th + math.pi) % (2 * math.pi) - math.pi)
-        return float(np.interp(a, [0, 0.35, 0.75, 1.4, 2.2, math.pi], [0.365, 0.382, 0.43, 0.39, 0.41, 0.41]))
+        return float(np.interp(a, [0, 0.35, 0.75, 1.4, 2.2, math.pi], [0.384, 0.392, 0.43, 0.39, 0.41, 0.41]))
 
     def point(th, y, ease):
         d = (math.sin(th), 0.0, math.cos(th))
@@ -521,18 +495,6 @@ def crop_top():
     meshes.append(loft("top", rings, True, w_torso, [np.array([0, r[0][1], -0.004]) for r in rings]))
     for ring in (rings[0], rings[-1]):
         meshes.append(tube("panel", ring + [ring[0]], 0.0045, 4, w_torso, cap=False, up=(0, 1, 0)))
-    for s in (1, -1):
-        strap = catmull(
-            [
-                point(s * 0.75, 0.428, 0.006),
-                point(s * 0.72, 0.475, 0.006),
-                np.array([s * 0.062, 0.53, -0.004]),
-                point(s * (math.pi - 0.6), 0.47, 0.006),
-                point(s * (math.pi - 0.6), 0.405, 0.006),
-            ],
-            5,
-        )
-        meshes.append(tube("top", strap, 0.009, 6, w_torso, squash=0.4, up=(1, 0, 0)))
 
 
 crop_top()
@@ -570,53 +532,82 @@ def eyes():
         cap("shine", 0.0005, 0.1, 0.0022, off=(-0.16, 0.2), rings=2, seg=12)
         cap("shine", 0.0005, 0.045, 0.0022, off=(0.17, -0.15), rings=1, seg=10)
 
-        # Lashes along the upper lid, thicker toward the outer corner.
-        lid = [
-            i
-            for i in range(len(base))
-            if {28, 37} <= vert_sets[i] and base[i, 0] * s > 0
-        ]
-        pts = warped[lid]
-        pts = pts[pts[:, 1] > pts[:, 1].mean() - 0.006]
-        pts = pts[np.argsort(pts[:, 0] * s)]
-        path = catmull([p + np.array([0, 0.001, 0.004]) for p in pts[::2]] + [pts[-1] + [0, 0.001, 0.004]], 3)
-        outer = pts[-1] + np.array([s * 0.017, 0.01, -0.004])
-        path = np.vstack([path, outer])
-        widths = np.interp(np.linspace(0, 1, len(path)), [0, 0.15, 0.75, 0.93, 1], [0.0016, 0.0036, 0.0058, 0.005, 0.0008])
-        meshes.append(tube("ink", path, widths, 4, w_head, squash=0.55))
+        # Lashes: along the line where the upper lid starts to cover the eyeball.
+        edge = []
+        for x in np.linspace(centre[0] - s * r * 0.86, centre[0] + s * r * 0.9, 13):
+            for y in np.arange(centre[1], centre[1] + r, 0.0012):
+                rest_ = r * r - (x - centre[0]) ** 2 - (y - centre[1]) ** 2
+                ball = centre[2] + math.sqrt(max(rest_, 0.0))
+                hit = lid_bvh.ray_cast(Vector((x, y, 1.0)), Vector((0, 0, -1)))[0]
+                if hit is not None and hit[2] > ball:
+                    edge.append(np.array([x, y + 0.001, hit[2] + 0.002]))
+                    break
+        pts = np.array(edge)
+        pts[1:-1, 1:] = (pts[:-2, 1:] + 2 * pts[1:-1, 1:] + pts[2:, 1:]) / 4
+        path = np.vstack([pts, pts[-1] + np.array([s * 0.014, 0.01, -0.004])])
+        widths = np.interp(np.linspace(0, 1, len(path)), [0, 0.15, 0.7, 0.9, 1], [0.0014, 0.0034, 0.0056, 0.0048, 0.0008])
+        meshes.append(tube("ink", path, widths, 5, w_head, squash=0.6))
 
         brow = catmull(
             [
-                front(s * 0.026, 0.79, 0.004),
-                front(s * 0.058, 0.805, 0.004),
-                front(s * 0.092, 0.795, 0.003),
+                front(s * 0.028, 0.789, 0.004),
+                front(s * 0.06, 0.801, 0.004),
+                front(s * 0.094, 0.793, 0.003),
             ],
-            6,
+            5,
         )
         meshes.append(
-            tube("hair", brow, np.linspace(0.0062, 0.0022, len(brow)), 6, w_head, squash=0.5)
+            tube("hair", brow, np.linspace(0.0092, 0.0035, len(brow)), 6, w_head, squash=0.5)
         )
 
-    # Upper teeth behind the lip.
-    row = []
-    for k in range(13):
-        x = -0.03 + 0.06 * k / 12
-        bow = 1 - (x / 0.031) ** 2
-        row.append((x, MOUTH[1] - 0.0015 + 0.004 * (x / 0.03) ** 2, bow))
-    rings = []
-    for x, y, bow in row:
-        z = front(x, y + 0.016)[2] - 0.012
-        h = 0.0012 + 0.0062 * max(bow, 0)
-        rings.append(
-            [
-                (x, y + 0.001, z),
-                (x, y + 0.001, z + 0.0035),
-                (x, y - h, z + 0.003),
-                (x, y - h, z),
-            ]
-        )
-    meshes.append(loft("teeth", rings, True, w_head))
 
+def mouth():
+    """An open smile laid over the neutral mouth of the base: dark gap, teeth and two lips."""
+    half = 0.036
+    xs = np.linspace(-half, half, 17)
+    u = xs / half
+    top_y = 0.6305 + 0.0115 * u**2
+    low_y = 0.6115 + 0.0305 * u**2
+    depth = np.array(
+        [max(front(x, a + 0.007)[2], front(x, b - 0.008)[2]) for x, a, b in zip(xs, top_y, low_y)]
+    )
+    depth = np.convolve(np.pad(depth, 2, mode="edge"), np.ones(5) / 5, "valid")
+
+    def band(material, upper, lower, lift):
+        rings = [
+            [(x, a, z + lift), (x, b, z + lift)] for x, a, b, z in zip(xs, upper, lower, depth)
+        ]
+        meshes.append(loft(material, rings, False, w_head, [np.array([x, y, 0]) for x, y in zip(xs, upper)]))
+
+    band("mouth", top_y, low_y, 0.0015)
+    teeth = np.maximum(top_y - 0.0085 * (1 - u**2), low_y)
+    band("teeth", top_y, teeth, 0.0028)
+    for ys, thick, shift in ((top_y, 0.0042, 0.0022), (low_y, 0.0052, -0.0028)):
+        path = np.stack([xs, ys + shift * (1 - u**2), depth + 0.0015], 1)
+        widths = 0.0012 + (thick - 0.0012) * (1 - u**4)
+        meshes.append(tube("lips", path, widths, 7, w_head, squash=0.75, up=(0, 0, 1)))
+
+
+mouth()
+
+
+def cheeks_and_navel():
+    for s in (1, -1):
+        for k, (scale, lift) in enumerate(((1.0, 0.0012), (0.62, 0.0018))):
+            rings = []
+            for t in (0.02, 0.5, 1.0):
+                ring = []
+                for a in np.linspace(0, 2 * math.pi, 14, endpoint=False):
+                    x = s * 0.082 + math.cos(a) * 0.026 * scale * t
+                    y = 0.664 + math.sin(a) * 0.015 * scale * t
+                    ring.append(front(x, y, lift))
+                rings.append(ring)
+            meshes.append(loft("blush", rings, True, w_head, [np.array([s * 0.082, 0.664, -1])] * 3))
+    z = radius(trunk_bvh, (0, 0.165, -0.004), (0, 0, 1), 0.1, 0.35) - 0.004
+    meshes.append(ellipsoid("navel", (0, 0.165, z + 0.0012), (0.0042, 0.0075, 0.0016), 8, 6, w_torso))
+
+
+cheeks_and_navel()
 
 eyes()
 
@@ -702,11 +693,11 @@ def hair():
         ):
             loop = [
                 centre
-                + axis * (h + 0.007 * math.sin(3 * a + k))
-                + (u * math.cos(a) + v * math.sin(a)) * rad
+                + 1.14 * axis * (h + 0.007 * math.sin(3 * a + k))
+                + (u * math.cos(a) + v * math.sin(a)) * rad * 1.16
                 for a in np.linspace(0, 2 * math.pi, 16)
             ]
-            meshes.append(tube(name, loop, thick, 7, bone, cap=False, up=axis))
+            meshes.append(tube(name, loop, thick * 1.14, 7, bone, cap=False, up=axis))
         # Spiky ends.
         for k in range(11):
             a = 2 * math.pi * k / 11 + 0.3
@@ -754,6 +745,7 @@ hide_scalp()
 
 def badge(material, outline, pos, normal, size_depth=0.007, roll=0.0, weights=w_head):
     n = unit(normal)
+    outline = [(x * 1.25, y * 1.25) for x, y in outline]
     right = unit(np.cross([0, 1, 0], n))
     up = np.cross(n, right)
     c, s = math.cos(roll), math.sin(roll)
@@ -782,8 +774,8 @@ def clips():
         out = unit(seat - HEAD_C)
         centre = seat + out * 0.052
         face = unit([s * 0.25, 0.25, 1])
-        butterfly("clipYellow" if s > 0 else "clipCyan", centre + np.array([-s * 0.01, 0.045, 0.07]), face, 0.027, s * 0.3, bun)
-        butterfly("clipPink" if s < 0 else "clipYellow", centre + np.array([s * 0.035, -0.028, 0.068]), face, 0.025, -s * 0.2, bun)
+        butterfly("clipYellow" if s > 0 else "clipCyan", centre + np.array([-s * 0.01, 0.045, 0.07]), face, 0.03, s * 0.3, bun)
+        butterfly("clipPink" if s < 0 else "clipYellow", centre + np.array([s * 0.035, -0.028, 0.068]), face, 0.028, -s * 0.2, bun)
         # A row of snap clips along the front of the hair.
         for k, (theta, phi, name, shape) in enumerate(
             [
@@ -806,14 +798,14 @@ clips()
 
 
 def glasses():
-    y = head_map(app(0, 1.449, 0))[1] - 0.03
+    y = head_map(app(0, 1.449, 0))[1] - 0.022
     for s in (1, -1):
-        centre = np.array([s * 0.062, y, front(s * 0.062, y)[2] + 0.028])
+        centre = np.array([s * 0.064, y, front(s * 0.062, y)[2] + 0.028])
         centre[2] = max(centre[2], front(s * 0.03, y)[2] + 0.014)
         turn = s * 0.2
         right = np.array([math.cos(turn), 0, -math.sin(turn)])
         normal = np.array([math.sin(turn), 0, math.cos(turn)])
-        rx, ry = 0.038, 0.022
+        rx, ry = 0.042, 0.024
         loop = [
             centre + right * math.cos(a) * rx + np.array([0, math.sin(a) * ry, 0])
             for a in np.linspace(0, 2 * math.pi, 25)
@@ -899,11 +891,15 @@ def jacket():
         shell.append(ring)
     # Split into bands: ribbed hem, chrome body, colored yoke.
     centres_ = [np.array([0, min(r[0][1], 0.44), -0.004]) for r in shell]
-    for name, lo, hi in (("panel", hem - 0.01, 0.252), ("jacket", 0.252, 0.44), ("panel", 0.44, 9)):
+    for name, lo, hi in (("panel", hem - 0.01, 0.252), ("jacket", 0.252, 0.41), ("panel", 0.41, 9)):
         rows = [i for i, y in enumerate(levels) if lo - 0.008 <= y <= hi + 0.008]
         if hi > 1:
             rows = [i for i, y in enumerate(levels) if y >= lo - 0.008] + [len(levels), len(levels) + 1, len(levels) + 2]
         meshes.append(loft(name, [shell[i] for i in rows], False, w_torso, [centres_[i] for i in rows]))
+    # Colored side panels.
+    for s in (1, -1):
+        strip = [[trunk_ring(y, puff(y) + 0.003, s * th) for th in (1.42, 1.57, 1.72)] for y in levels[2:-4]]
+        meshes.append(loft("panel", strip, False, w_torso, [np.array([0, r[0][1], 0]) for r in strip]))
     # Zip along both open edges.
     for edge in (0, -1):
         path = [r[edge] + np.array([0, 0, 0.004]) for r in shell]
@@ -945,11 +941,11 @@ def jacket():
 
 def sleeves():
     cuff = WRIST_X - 0.05
-    xs = np.linspace(0.135, cuff, 32)
+    xs = np.linspace(0.085, cuff, 32)
     seams = (0.235, 0.35, ELBOW_X, 0.585, cuff)
 
     def sleeve_radius(x):
-        base_r = float(np.interp(x, [0.135, 0.18, 0.3, ELBOW_X, 0.6, cuff], [0.062, 0.066, 0.058, 0.056, 0.057, 0.047]))
+        base_r = float(np.interp(x, [0.085, 0.14, 0.18, 0.3, ELBOW_X, 0.6, cuff], [0.03, 0.058, 0.068, 0.058, 0.056, 0.057, 0.047]))
         gap = min(abs(x - q) for q in seams)
         return base_r + 0.015 * min(1.0, gap / 0.05) ** 0.5
 
@@ -958,13 +954,17 @@ def sleeves():
         rings = []
         for x in xs:
             r = sleeve_radius(x)
-            drop = float(np.interp(x, [0.135, 0.24], [0.022, 0.006]))
+            drop = float(np.interp(x, [0.085, 0.15, 0.25], [0.045, 0.026, 0.006]))
             rings.append(
                 [
                     np.array([s * x, CHEST_Y - drop + math.cos(a) * r, math.sin(a) * r])
                     for a in np.linspace(0, 2 * math.pi, sides + 1)
                 ]
             )
+        # The yoke goes on over the shoulder.
+        cap = [r[0 : sides // 2 + 1] for x, r in zip(xs, rings) if x < 0.235]
+        cap = [[p_ + (p_ - np.array([p_[0], CHEST_Y - 0.01, 0])) * 0.035 for p_ in r] for r in cap]
+        meshes.append(loft("panel", cap, False, w_arm, [np.array([r[0][0], CHEST_Y - 0.02, 0]) for r in cap]))
         # Colored stripe along the underside.
         for name, lo, hi in (("jacket", 0, 6), ("panel", 6, 10), ("jacket", 10, sides)):
             meshes.append(
@@ -998,12 +998,12 @@ def pants():
             d = (math.sin(th), 0.0, math.cos(th))
             yy = max(y, 0.0)
             r = radius(trunk_bvh, (0, yy, -0.004), d, 0.12, 0.4) + 0.012
-            wide = float(np.interp(y, [-0.125, -0.05, 0.035, 0.105], [0.9, 1.0, 1.0, 0.0]))
-            rx, rz = 0.198, 0.132
+            wide = float(np.interp(y, [-0.125, -0.05, 0.035, 0.105], [0.0, 0.3, 1.0, 0.0]))
+            rx, rz = 0.198, 0.118
             loose = 1 / math.sqrt((d[0] / rx) ** 2 + (d[2] / rz) ** 2)
             r = r + (max(r, loose) - r) * wide
-            if y < -0.07:
-                r *= float(np.interp(y, [-0.125, -0.07], [0.45, 1.0]))
+            if y < -0.05:
+                r *= float(np.interp(y, [-0.125, -0.095, -0.05], [0.4, 0.75, 0.93]))
             ring.append(np.array([d[0] * r, y, d[2] * r - 0.004]))
         seat.append(ring)
     meshes.append(loft("pants", seat, True, w_leg))
@@ -1019,8 +1019,8 @@ def pants():
 
     bottom = FLOOR_Y + 0.095
     profile_y = [bottom, bottom + 0.03, -0.66, -THIGH - 0.05, -THIGH + 0.06, -0.2, -0.08, 0.0]
-    profile_r = [0.094, 0.118, 0.113, 0.098, 0.105, 0.108, 0.108, 0.098]
-    profile_x = [0.15, 0.15, 0.142, 0.127, 0.122, 0.108, 0.097, 0.092]
+    profile_r = [0.118, 0.145, 0.14, 0.118, 0.12, 0.122, 0.12, 0.104]
+    profile_x = [0.168, 0.168, 0.158, 0.14, 0.132, 0.116, 0.1, 0.092]
     ys = np.concatenate(
         [np.linspace(bottom, -0.62, 9), np.linspace(-0.59, -0.45, 4), np.linspace(-0.43, -0.34, 6), np.linspace(-0.31, -0.005, 9)]
     )
@@ -1039,7 +1039,7 @@ def pants():
                 x = math.sin(a) * rr
                 # The inner side stays flat, so the legs never merge.
                 if x * s < 0:
-                    x *= float(np.interp(y, [-0.4, -0.1], [0.82, 0.95]))
+                    x *= float(np.interp(y, [-0.75, -0.4, -0.1], [0.74, 0.8, 0.96]))
                 ring.append(np.array([s * cx + x, y, math.cos(a) * rr * 0.96]))
             rings.append(ring)
             mids.append(np.array([s * cx, y, 0]))
@@ -1072,11 +1072,11 @@ def pants():
         meshes.append(loft("pants", pocket, False, w_leg, [np.array([s * 0.11, r[0][1], 0]) for r in pocket]))
         loop = catmull(
             [
-                np.array([s * 0.225, -0.27, 0.02]),
-                np.array([s * 0.252, -0.35, 0.028]),
-                np.array([s * 0.262, -0.44, 0.012]),
-                np.array([s * 0.252, -0.44, -0.012]),
-                np.array([s * 0.228, -0.3, -0.006]),
+                np.array([s * 0.242, -0.27, 0.02]),
+                np.array([s * 0.272, -0.35, 0.028]),
+                np.array([s * 0.284, -0.44, 0.012]),
+                np.array([s * 0.274, -0.44, -0.012]),
+                np.array([s * 0.245, -0.3, -0.006]),
             ],
             6,
         )
@@ -1110,8 +1110,8 @@ def shoes():
         return fn
 
     z_keys = [-0.092, -0.08, -0.04, 0.02, 0.08, 0.135, 0.175, 0.19]
-    half_w = [0.035, 0.062, 0.072, 0.074, 0.08, 0.077, 0.055, 0.025]
-    upper_h = [0.105, 0.14, 0.155, 0.135, 0.105, 0.085, 0.072, 0.058]
+    half_w = [0.04, 0.07, 0.082, 0.084, 0.09, 0.087, 0.063, 0.029]
+    upper_h = [0.115, 0.152, 0.168, 0.148, 0.118, 0.098, 0.082, 0.066]
     zs = np.linspace(-0.092, 0.19, 16)
     for side, s in SIDES:
         cx = s * (HIP_X + 0.012)
@@ -1144,12 +1144,12 @@ def shoes():
 
         rocker = lambda z: FLOOR_Y + 0.02 * smoothstep(0.1, 0.19, z) + 0.008 * smoothstep(-0.06, -0.092, z)
         # Chunky platform: colored tread, white midsole.
-        block("sole", rocker, lambda z: rocker(z) + 0.03, 0.009)
-        block("shoe", lambda z: rocker(z) + 0.028, lambda z: rocker(z) + 0.056, 0.004)
+        block("sole", rocker, lambda z: rocker(z) + 0.038, 0.009)
+        block("shoe", lambda z: rocker(z) + 0.036, lambda z: rocker(z) + 0.066, 0.004)
         top = lambda z: FLOOR_Y + float(np.interp(z, z_keys, upper_h))
-        block("shoe", lambda z: rocker(z) + 0.05, top, -0.006)
-        block("jacket", lambda z: rocker(z) + 0.05, lambda z: rocker(z) + 0.082, -0.002, -0.092, 0.07)
-        block("jacket", lambda z: rocker(z) + 0.05, lambda z: rocker(z) + 0.07, -0.002, 0.13, 0.19)
+        block("shoe", lambda z: rocker(z) + 0.06, top, -0.006)
+        block("jacket", lambda z: rocker(z) + 0.06, lambda z: rocker(z) + 0.094, -0.002, -0.092, 0.07)
+        block("jacket", lambda z: rocker(z) + 0.06, lambda z: rocker(z) + 0.082, -0.002, 0.13, 0.19)
         # Toe cap stripe, heel tab, collar and tongue.
         block("sole", lambda z: top(z) - 0.022, lambda z: top(z) - 0.002, -0.004, 0.09, 0.13)
         collar = [
@@ -1172,6 +1172,8 @@ shoes()
 PREVIEW = {
     "skin": (0.62, 0.36, 0.22),
     "lips": (0.5, 0.16, 0.14),
+    "blush": (0.6, 0.15, 0.14),
+    "navel": (0.25, 0.1, 0.06),
     "mouth": (0.08, 0.01, 0.02),
     "teeth": (0.9, 0.9, 0.88),
     "eyeWhite": (0.9, 0.9, 0.92),

@@ -95,7 +95,7 @@ sie für den gewählten Song im Display.
 - Y2K-Tänzerin („Chrome Pop“): zwei Haarknoten mit bunten Clips und Strähnen, kleine ovale
   Brille, Creolen, kurze Chrom-Pufferjacke, schwarzes Crop-Top, weite tiefsitzende Cargohose,
   Plateau-Sneaker. Chrom, Schwarz, Haut, Haar und Clips sind fest; Besätze, Hose, Haarsträhnen,
-  Iris, Gläser und Sohlen folgen den Songfarben. Werte nur in `COACH3D` (`src/theme.ts`).
+  Gläser und Sohlen folgen den Songfarben. Werte nur in `COACH3D` (`src/theme.ts`).
 - Ersatzfigur, falls das Modell nicht lädt: die Spielzeugfigur mit Kopfhörern und Hoodie.
 - Menü: Der Coach tanzt vor der Disc, daneben „Üben“.
 - Spiel: dunkle Bühne in Songfarben, Coach groß, Kamerabild als Karte unten links. Abschaltbar

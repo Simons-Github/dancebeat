@@ -1051,7 +1051,7 @@ Figur. Alles läuft im Browser, nichts davon verlässt das Gerät.
   sagt, welche Figur zu sehen ist (`model` oder `code`).
 - `figure.ts`, `stage.ts`: Three.js. Der Chunk `stage` (ca. 177 kB gzip) lädt erst mit dem ersten
   Coach und liegt im Offline-Cache.
-- `rig.ts`: macht aus einer Pose die Lage von 58 Knochen. Arme und Beine zeigen wie in der Quelle
+- `rig.ts`: macht aus einer Pose die Lage von 59 Knochen. Arme und Beine zeigen wie in der Quelle
   (Test: unter 1° Abweichung). **Alles Feinere ist abgeleitet, nicht gemessen**, denn die Quelle
   kennt nur die großen Gelenke: Drehung der Handfläche nach vorn bei gehobenem Arm (auf
   Twist-Knochen verteilt), lockere Finger, mitgehende Schultern, Hals zwischen Brust und Kopf,

@@ -392,7 +392,7 @@ export class Figure {
 
   /** `nowMs`: only for the swing of the hair, which is decoration and not part of the dance. */
   update(sample: MotionSample, nowMs = performance.now()) {
-    this.joints = poseRig(this.rig, sample, this.rest);
+    this.joints = poseRig(this.rig, sample, this.rest, this.kind === "model");
     const dt = Math.max(0, (nowMs - this.lastMs) / 1000);
     this.lastMs = nowMs;
     for (const { bone, tip, swing } of this.swings) {

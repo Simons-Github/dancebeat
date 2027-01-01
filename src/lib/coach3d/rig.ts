@@ -73,6 +73,8 @@ export function poseRig(
   out: RigPose,
   { pose, pelvis }: MotionSample,
   rest: Record<RigBone, Vec3> = REST,
+  // Off for the figure generated in code: it has no twist bones, its wrists would pinch.
+  palmTurn = true,
 ): Joints {
   const j = jointsOf(pose, pelvis);
   const world = (id: keyof typeof pose.bones) => v(rotateYaw(pose.bones[id], pose.yawDeg));
@@ -112,7 +114,7 @@ export function poseRig(
     carry(out, rest, `${s}Shoulder`, "chest", shoulder);
     // The higher the hand, the more the palm turns to the front; the arm turns with it.
     const high = Math.max(world(`${s}UpperArm`).y, world(`${s}Forearm`).y);
-    const palm = PALM_TURN * smooth(0.1, 0.85, high);
+    const palm = palmTurn ? PALM_TURN * smooth(0.1, 0.85, high) : 0;
     const twist = (q: Quaternion, share: number) =>
       q.clone().multiply(new Quaternion().setFromAxisAngle(axis, palm * share * axis.x));
     // Relaxed wrist: the hand hangs a little towards the palm.
