@@ -15,7 +15,8 @@ import {
  * soft shapes, one mesh per garment, each vertex bound to the rig.
  */
 
-export const RIG = [
+/** The bones the generated body is bound to; the Blender model has more (see `EXTRA_BONES`). */
+const BODY_BONES = [
   "pelvis",
   "spine",
   "chest",
@@ -33,7 +34,29 @@ export const RIG = [
   "rightShin",
   "rightFoot",
 ] as const;
-export type RigBone = (typeof RIG)[number];
+type BodyBone = (typeof BODY_BONES)[number];
+
+const FINGERS = ["Thumb", "Index", "Middle", "Ring", "Pinky"] as const;
+type Side = "left" | "right";
+type Finger = `${Side}${(typeof FINGERS)[number]}${1 | 2 | 3}`;
+type Extra = "Shoulder" | "UpperArmTwist" | "ForearmTwist" | "Toe" | "Bun" | "Strand";
+type ExtraBone = "neck" | Finger | `${Side}${Extra}`;
+
+const EXTRA_BONES: ExtraBone[] = [
+  "neck",
+  ...(["left", "right"] as const).flatMap((s): ExtraBone[] => [
+    `${s}Shoulder`,
+    `${s}UpperArmTwist`,
+    `${s}ForearmTwist`,
+    ...FINGERS.flatMap((f) => ([1, 2, 3] as const).map((n): Finger => `${s}${f}${n}`)),
+    `${s}Toe`,
+    `${s}Bun`,
+    `${s}Strand`,
+  ]),
+];
+
+export type RigBone = BodyBone | ExtraBone;
+export const RIG: readonly RigBone[] = [...BODY_BONES, ...EXTRA_BONES];
 
 const L = BONE_LENGTHS;
 const sx = L.shoulders / 2;
@@ -49,8 +72,7 @@ export const HEAD_Y = 0.262;
 /** The head is drawn larger than life, as in most dance games: the face stays readable. */
 export const HEAD_SCALE = 1.42;
 
-/** Joint a rig bone turns about, in the rest pose (pelvis at the origin, arms sideways). */
-export const REST: Record<RigBone, Vec3> = {
+const BODY_REST: Record<BodyBone, Vec3> = {
   pelvis: [0, 0, 0],
   spine: [0, chestY * 0.45, 0],
   chest: [0, chestY, 0],
@@ -69,8 +91,20 @@ export const REST: Record<RigBone, Vec3> = {
   rightFoot: [-hx, ankleY, 0],
 };
 
+/**
+ * Joint a rig bone turns about, in the rest pose (pelvis at the origin, arms sideways). The
+ * extra bones carry nothing in the generated body; the model brings their real places.
+ */
+export const REST: Record<RigBone, Vec3> = {
+  ...(Object.fromEntries(EXTRA_BONES.map((b) => [b, [0, 0, 0]])) as unknown as Record<
+    ExtraBone,
+    Vec3
+  >),
+  ...BODY_REST,
+};
+
 /** Line each bone influences, for the binding. */
-const INFLUENCE: Record<RigBone, [Vec3, Vec3]> = {
+const INFLUENCE: Record<BodyBone, [Vec3, Vec3]> = {
   pelvis: [
     [-hx * 0.6, 0, 0],
     [hx * 0.6, 0.02, 0],
@@ -120,7 +154,7 @@ const both = (k: number, make: (s: 1 | -1) => Sdf): Sdf => blend(k, make(1), mak
 
 const headC: Vec3 = [0, chestY + HEAD_Y, 0.012];
 
-function shapes(): { name: PartName; sdf: Sdf; min: Vec3; max: Vec3; bones?: RigBone[] }[] {
+function shapes(): { name: PartName; sdf: Sdf; min: Vec3; max: Vec3; bones?: BodyBone[] }[] {
   const y = chestY;
   const reach = sx + arm + fore;
   const finger = (s: 1 | -1, z: number, len: number, r: number) =>
@@ -276,8 +310,8 @@ function shapes(): { name: PartName; sdf: Sdf; min: Vec3; max: Vec3; bones?: Rig
   const floor = ankleY - 0.05;
   const shoes: Sdf = (x, yy, z) =>
     Math.max(Math.min(shoe(1)(x, yy, z), shoe(-1)(x, yy, z)), floor - yy);
-  const headBones: RigBone[] = ["head"];
-  const feet: RigBone[] = ["leftFoot", "rightFoot"];
+  const headBones: BodyBone[] = ["head"];
+  const feet: BodyBone[] = ["leftFoot", "rightFoot"];
   return [
     {
       name: "skin",
@@ -322,13 +356,13 @@ const hypotBox = (a: number, b: number) =>
   Math.min(Math.max(a, b), 0) + Math.hypot(Math.max(a, 0), Math.max(b, 0));
 
 /** Up to four bones per vertex, weighted by how close their line is. */
-function bind(mesh: SurfaceMesh, only?: RigBone[]) {
+function bind(mesh: SurfaceMesh, only?: BodyBone[]) {
   const count = mesh.positions.length / 3;
   const skinIndex = new Uint16Array(count * 4);
   const skinWeight = new Float32Array(count * 4);
-  const bones = only ?? RIG;
+  const bones = only ?? BODY_BONES;
   const lines = bones.map((b) => limb(...INFLUENCE[b], 0, 0));
-  const ids = bones.map((b) => RIG.indexOf(b));
+  const ids = bones.map((b) => BODY_BONES.indexOf(b));
   const sides = bones.map((b) => (b.startsWith("left") ? 1 : b.startsWith("right") ? -1 : 0));
   for (let i = 0; i < count; i++) {
     const [x, y, z] = [

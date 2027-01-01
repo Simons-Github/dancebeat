@@ -1,6 +1,9 @@
 import { buildBody, type BodyPart } from "./body";
+import { loadCoachModel, type CoachModel } from "./model";
 
-/** Built once per visit and shared by all figures. */
+/** Loaded once per visit and shared by all figures. */
+let model: CoachModel | null = null;
+/** Stand-in when the model cannot be loaded: the figure generated in code. */
 let body: BodyPart[] | null = null;
 let pending: Promise<void> | null = null;
 
@@ -15,15 +18,25 @@ const inWorker = () =>
     worker.onerror = () => end(() => reject(new Error("body worker failed")));
   });
 
-/** Builds the body in a worker; without one (old browser, blocked) `sharedBody` builds it itself. */
+/** Without a worker (old browser, blocked) `sharedBody` builds the stand-in itself. */
+const standIn = () =>
+  body
+    ? Promise.resolve()
+    : Promise.resolve()
+        .then(inWorker)
+        .then(
+          (parts) => void (body ??= parts),
+          () => undefined,
+        );
+
+/** Loads the model, else builds the stand-in. The next call tries the model again. */
 export function prepareBody(): Promise<void> {
-  if (body) return Promise.resolve();
-  return (pending ??= Promise.resolve()
-    .then(inWorker)
-    .then(
-      (parts) => void (body ??= parts),
-      () => void (pending = null),
-    ));
+  if (model) return Promise.resolve();
+  return (pending ??= loadCoachModel()
+    .then((m) => void (model = m), standIn)
+    .finally(() => void (pending = null)));
 }
+
+export const sharedModel = (): CoachModel | null => model;
 
 export const sharedBody = (): BodyPart[] => (body ??= buildBody());

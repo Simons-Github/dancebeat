@@ -1,4 +1,4 @@
-// The coach without WebGL, after a lost WebGL context, and with a blocked worker.
+// The coach without WebGL, after a lost WebGL context, and with a blocked model or worker.
 // Run: bun scripts/coach/fallback.ts
 import { openApp, songIdOf, watchConsole } from "./browser.ts";
 
@@ -8,8 +8,12 @@ const check = (name: string, ok: boolean, detail: unknown) => {
   failed ||= !ok;
   console.log(ok ? "ok  " : "FAIL", name, detail);
 };
-const open = async (setup?: () => void) => {
-  const page = await app.browser.newPage({ viewport: { width: 390, height: 844 } });
+const open = async (setup?: () => void, blocked?: string) => {
+  const page = await app.browser.newPage({
+    viewport: { width: 390, height: 844 },
+    serviceWorkers: "block",
+  });
+  if (blocked) await page.route(blocked, (route) => route.abort());
   const problems = watchConsole(page);
   if (setup) await page.addInitScript(setup);
   const id = await songIdOf(page, app.url, "Lemonade Skies");
@@ -42,15 +46,26 @@ try {
     check("lost context: 2D coach", true, "");
   }
   {
+    const { page } = await open(undefined, "**/coach/coach.glb");
+    const coach = page.locator('[data-coach="3d"][data-figure="code"]');
+    await coach.waitFor();
+    check("model blocked: figure generated in code", true, "");
+  }
+  {
+    const { page } = await open();
+    await page.locator('[data-coach="3d"][data-figure="model"]').waitFor();
+    check("model loaded", true, "");
+  }
+  {
     const { page } = await open(() => {
       window.Worker = class {
         constructor() {
           throw new Error("blocked");
         }
       } as unknown as typeof Worker;
-    });
-    await page.locator('[data-coach="3d"]').waitFor();
-    check("no worker: 3D coach built on the main thread", true, "");
+    }, "**/coach/coach.glb");
+    await page.locator('[data-coach="3d"][data-figure="code"]').waitFor();
+    check("no worker, no model: 3D coach built on the main thread", true, "");
   }
 } catch (e) {
   check("run", false, String(e).slice(0, 400));

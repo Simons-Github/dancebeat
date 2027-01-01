@@ -5,6 +5,7 @@ import {
   BufferGeometry,
   CanvasTexture,
   CapsuleGeometry,
+  DoubleSide,
   Color,
   ExtrudeGeometry,
   Group,
@@ -19,14 +20,16 @@ import {
   Sprite,
   SpriteMaterial,
   TorusGeometry,
+  Vector3,
 } from "three";
 
 import { COACH3D } from "@/theme";
 import { HEAD_SCALE, HEAD_Y, REST, RIG, type PartName, type RigBone } from "./body";
-import { sharedBody } from "./sharedBody";
+import { sharedBody, sharedModel } from "./sharedBody";
 import { GLOW_JOINTS, type GlowJoint } from "./joints";
 import type { Joints, MotionSample } from "./motion";
 import { createRigPose, poseRig } from "./rig";
+import { Swing } from "./swing";
 
 export interface FigureColors {
   accent: string;
@@ -65,9 +68,33 @@ function star(points: number, outer: number, inner: number): Shape {
   return s;
 }
 
+type ModelMaterial = keyof typeof COACH3D.model;
+
+/** What a model material may set besides its color. */
+interface Look {
+  color: string;
+  mix?: readonly [string, number];
+  roughness: number;
+  metalness?: number;
+  clearcoat?: number;
+  sheen?: number;
+  opacity?: number;
+  env?: number;
+  glow?: number;
+  double?: boolean;
+}
+
+/** Parts that swing, with the offset of their tip from the joint in the rest pose. */
+const SWINGING: [RigBone, [number, number, number]][] = [
+  ["leftBun", [0.07, 0.07, -0.02]],
+  ["rightBun", [-0.07, 0.07, -0.02]],
+  ["leftStrand", [0.01, -0.22, 0.02]],
+  ["rightStrand", [-0.01, -0.22, 0.02]],
+];
+
 /**
- * The dancing figure: one skinned mesh per garment on a shared skeleton, plus glasses and
- * headphones on the head.
+ * The dancing figure on a shared skeleton: the model from Blender, or, if that could not be
+ * loaded, the toy figure generated in code with its glasses and headphones.
  */
 export class Figure {
   readonly group = new Group();
@@ -77,38 +104,85 @@ export class Figure {
   private readonly glow = new Map<GlowJoint, Sprite>();
   private readonly glowColor = new Color();
   private readonly own: { dispose(): void }[] = [];
+  private readonly rest: typeof REST;
+  /** `model`: built in Blender; `code`: the stand-in. */
+  readonly kind: "model" | "code";
+  private readonly swings: { bone: RigBone; tip: Vector3; swing: Swing }[] = [];
+  private lastMs = 0;
   /** Joint positions of the last `update`. */
   joints: Joints | null = null;
 
   constructor(colors: FigureColors) {
+    const model = sharedModel();
+    this.kind = model ? "model" : "code";
+    this.rest = model?.rest ?? REST;
     this.bones = RIG.map((name) => {
       const b = new Bone();
       b.name = name;
-      b.position.set(...REST[name]);
+      b.position.set(...this.rest[name]);
       b.updateMatrixWorld(true);
       return b;
     });
     const inverses = this.bones.map((b) => new Matrix4().copy(b.matrixWorld).invert());
     const skeleton = new Skeleton(this.bones, inverses);
     this.group.add(...this.bones);
-    for (const part of sharedBody()) {
-      const g = new BufferGeometry();
-      g.setAttribute("position", new BufferAttribute(part.positions, 3));
-      g.setAttribute("normal", new BufferAttribute(part.normals, 3));
-      g.setAttribute("skinIndex", new BufferAttribute(part.skinIndex, 4));
-      g.setAttribute("skinWeight", new BufferAttribute(part.skinWeight, 4));
-      g.setIndex(new BufferAttribute(part.indices, 1));
-      const mesh = new SkinnedMesh(g, this.material(part.name));
+    const parts: [BufferGeometry, MeshStandardMaterial][] = model
+      ? model.parts.map((p) => [p.geometry, this.modelMaterial(p.name as ModelMaterial)])
+      : sharedBody().map((part) => {
+          const g = new BufferGeometry();
+          g.setAttribute("position", new BufferAttribute(part.positions, 3));
+          g.setAttribute("normal", new BufferAttribute(part.normals, 3));
+          g.setAttribute("skinIndex", new BufferAttribute(part.skinIndex, 4));
+          g.setAttribute("skinWeight", new BufferAttribute(part.skinWeight, 4));
+          g.setIndex(new BufferAttribute(part.indices, 1));
+          return [g, this.material(part.name)];
+        });
+    for (const [g, material] of parts) {
+      const mesh = new SkinnedMesh(g, material);
       mesh.bind(skeleton, new Matrix4());
       mesh.frustumCulled = false;
-      mesh.castShadow = true;
+      mesh.castShadow = !material.transparent;
       mesh.receiveShadow = true;
       this.group.add(mesh);
+      // The model's geometry is shared; disposing only frees its GPU buffers until the next use.
       this.own.push(g);
     }
     this.own.push(skeleton);
-    this.accessories();
+    if (model) {
+      const { stiffness, damping, maxRad } = COACH3D.swing;
+      for (const [bone, tip] of SWINGING)
+        this.swings.push({
+          bone,
+          tip: new Vector3(...tip),
+          swing: new Swing(stiffness, damping, maxRad),
+        });
+    } else this.accessories();
     this.setColors(colors);
+  }
+
+  private modelMaterial(name: ModelMaterial): MeshStandardMaterial {
+    const found = this.materials.get(name);
+    if (found) return found;
+    const look: Look = COACH3D.model[name];
+    if (!look) throw new Error(`unknown material ${name}`);
+    const m = new MeshPhysicalMaterial({
+      roughness: look.roughness,
+      metalness: look.metalness ?? 0,
+      clearcoat: look.clearcoat ?? 0,
+      clearcoatRoughness: 0.25,
+      sheen: look.sheen ?? 0,
+      sheenRoughness: 0.5,
+      envMapIntensity: look.env ?? 1,
+    });
+    if (look.opacity !== undefined) {
+      m.transparent = true;
+      m.opacity = look.opacity;
+      m.depthWrite = false;
+    }
+    if (look.double) m.side = DoubleSide;
+    this.materials.set(name, m);
+    this.own.push(m);
+    return m;
   }
 
   private material(
@@ -261,6 +335,16 @@ export class Figure {
     const b = new Color(secondary);
     this.glowColor.copy(b).lerp(white, 0.35);
     for (const m of this.glow.values()) m.material.color.copy(this.glowColor);
+    if (this.kind === "model") {
+      for (const [name, m] of this.materials) {
+        const look: Look = COACH3D.model[name as ModelMaterial];
+        const song = look.color === "accent" ? a : look.color === "secondary" ? b : null;
+        m.color.copy(song ?? new Color(look.color));
+        if (look.mix) m.color.lerp(new Color(look.mix[0]), look.mix[1]);
+        if (look.glow) m.emissive.copy(m.color).multiplyScalar(look.glow);
+      }
+      return;
+    }
     set("skin", new Color(COACH3D.skin));
     set("hair", b.clone().lerp(white, 0.15));
     set("top", a);
@@ -306,8 +390,16 @@ export class Figure {
     }
   }
 
-  update(sample: MotionSample) {
-    this.joints = poseRig(this.rig, sample);
+  /** `nowMs`: only for the swing of the hair, which is decoration and not part of the dance. */
+  update(sample: MotionSample, nowMs = performance.now()) {
+    this.joints = poseRig(this.rig, sample, this.rest);
+    const dt = Math.max(0, (nowMs - this.lastMs) / 1000);
+    this.lastMs = nowMs;
+    for (const { bone, tip, swing } of this.swings) {
+      const { pos, rot } = this.rig[bone];
+      const target = tip.clone().applyQuaternion(rot).add(pos);
+      rot.premultiply(swing.step(pos, target, dt));
+    }
     this.bones.forEach((b, i) => {
       const { pos, rot } = this.rig[RIG[i] as RigBone];
       b.position.copy(pos);

@@ -368,6 +368,43 @@ export const COACH3D = {
     frame: { roughness: 0.2, metalness: 0.1, clearcoat: 1, sheen: 0 },
     phones: { roughness: 0.25, metalness: 0.2, clearcoat: 1, sheen: 0 },
   },
+  /**
+   * The model from Blender. `color` is a fixed color or the song's `accent` or `secondary`,
+   * `mix` blends it toward a second color by the given share.
+   */
+  model: {
+    skin: { color: "#C6875F", roughness: 0.6, sheen: 0.35 },
+    lips: { color: "#B25650", roughness: 0.45, clearcoat: 0.25 },
+    mouth: { color: "#3A0E16", roughness: 0.9 },
+    teeth: { color: "#F4F1EC", roughness: 0.3, clearcoat: 0.5 },
+    eyeWhite: { color: "#F2F0F4", roughness: 0.2, clearcoat: 1 },
+    irisRim: { color: "#1B0B30", roughness: 0.15, clearcoat: 1 },
+    iris: { color: "#7A46C8", roughness: 0.15, clearcoat: 1 },
+    ink: { color: "#0E0716", roughness: 0.5 },
+    shine: { color: "#FFFFFF", roughness: 0.2, glow: 0.9 },
+    hair: { color: "#241630", roughness: 0.38, clearcoat: 0.4 },
+    hairStreak: { color: "accent", mix: ["#FFFFFF", 0.25], roughness: 0.38, clearcoat: 0.4 },
+    top: { color: "#17131F", roughness: 0.75, sheen: 0.4 },
+    jacket: { color: "#D5D9E4", metalness: 0.85, roughness: 0.27, clearcoat: 0.6, env: 2.2 },
+    panel: { color: "accent", roughness: 0.34, clearcoat: 0.8, double: true },
+    pants: {
+      color: "accent",
+      mix: ["#140B26", 0.83],
+      roughness: 0.62,
+      clearcoat: 0.1,
+      double: true,
+    },
+    cord: { color: "accent", mix: ["#FFFFFF", 0.2], roughness: 0.5 },
+    frame: { color: "#C9CCD8", metalness: 0.9, roughness: 0.22, env: 2 },
+    lens: { color: "accent", roughness: 0.06, metalness: 0.3, clearcoat: 1, opacity: 0.4 },
+    shoe: { color: "#F1EFF5", roughness: 0.4, clearcoat: 0.6 },
+    sole: { color: "accent", roughness: 0.36, clearcoat: 0.6 },
+    clipPink: { color: "#FF4FA3", roughness: 0.3, clearcoat: 1 },
+    clipYellow: { color: "#FFD23F", roughness: 0.3, clearcoat: 1 },
+    clipCyan: { color: "#33D6E8", roughness: 0.3, clearcoat: 1 },
+  },
+  /** Soft parts of the model that swing after the head: spring, damping (per second) and limit. */
+  swing: { stiffness: 140, damping: 11, maxRad: 0.5 },
 } as const;
 
 /** Behind the coach in the game: spotlight from above, the song colors towards the edges. */

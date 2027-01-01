@@ -126,6 +126,7 @@ export function CoachView({
           return;
         }
         stageRef.current = stage;
+        canvas.dataset["figure"] = stage.figure.kind;
         canvas.addEventListener("webglcontextlost", onLost);
         stage.resize(canvas.clientWidth, canvas.clientHeight);
         size.observe(canvas);

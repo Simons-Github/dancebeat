@@ -105,6 +105,18 @@ const PIXEL_FONT_CREDIT: Credit = {
   links: [{ label: "Pixelify Sans", href: "https://github.com/eifetx/Pixelify-Sans" }],
 };
 
+// Base mesh of the coach (scripts/coach/blender/build.py). CC0 asks for no credit; named anyway.
+const MODEL_CREDIT: Credit = {
+  title: "3D-Figur des Coachs",
+  lines: [
+    "Grundkörper aus „Human Base Meshes“ von Blender Studio (CC0 1.0), für DanceBeat umgeformt, neu gewichtet und mit eigener Kleidung und Frisur versehen.",
+  ],
+  links: [
+    { label: "Blender Demo Files", href: "https://www.blender.org/download/demo-files/" },
+    { label: "CC0 1.0", href: "https://creativecommons.org/publicdomain/zero/1.0/" },
+  ],
+};
+
 const PACKAGES_CREDIT: Credit = {
   title: "Open-Source-Pakete",
   lines: [
@@ -117,6 +129,7 @@ export const CREDITS: readonly Credit[] = [
   APP_CREDIT,
   MUSIC_CREDIT,
   ...(SHIPS_AIST ? AIST_CREDITS : []),
+  MODEL_CREDIT,
   MEDIAPIPE_CREDIT,
   FONT_CREDIT,
   PIXEL_FONT_CREDIT,
