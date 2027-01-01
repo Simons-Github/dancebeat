@@ -17,7 +17,9 @@ The look is a Y2K jelly MP3 player: the whole device takes the color of the sele
 
 - Four demo songs, or your own music from a file, a URL, YouTube or Spotify
 - Choreographies generated from motion-capture clips (AIST++), imported from JSON or extracted from a dance video on the device
-- Pictogram bar and coach figure, combos, Gold Moves and a star rating with highscores
+- 3D coach built from the dance itself: practise section by section at reduced speed, from the front or from behind
+- Replay of your own dance next to the coach, with the sections that differ most
+- Pictogram bar, combos, Gold Moves and a star rating with highscores
 - Setup check for framing, light and full body before each song
 - Motion mode without the camera: hold the phone and the motion sensor measures your movement on the beat
 - Choreography editor, latency calibration, installable and playable offline
@@ -35,6 +37,7 @@ The look is a Y2K jelly MP3 player: the whole device takes the color of the sele
 |                |                                                                                     |
 | -------------- | ----------------------------------------------------------------------------------- |
 | UI             | React 19, TypeScript (strict), TanStack Router and Query, Tailwind CSS 4, shadcn/ui |
+| 3D coach       | Three.js, loaded on demand, figure generated in code                                |
 | Pose detection | MediaPipe Pose Landmarker, models hosted with the app                               |
 | Storage        | IndexedDB, validated with zod                                                       |
 | Offline        | Custom service worker built by a Vite plugin                                        |

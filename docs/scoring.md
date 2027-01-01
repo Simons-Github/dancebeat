@@ -268,6 +268,28 @@ jeden Move. Logik in `src/lib/motion.ts`, Konstanten in `MOTION`.
 - **Highscore:** wird wie im Kameramodus gespeichert (gleicher Song, gleiches Feld, kein
   Formatwechsel). Ein Bewegungsmodus-Ergebnis kann also einen Kamera-Highscore überschreiben.
 
+## Gelenk-Feedback (Etappe 18)
+
+`analyzeRun` (`src/lib/feedback/analyze.ts`) vergleicht je Abschnitt die 2D-Winkel des Spielers mit
+der Choreografie, nach Ausgleich einer gemeinsamen Verschiebung bis 250 ms. Deshalb gibt es kein
+Feedback zum Timing. Als Schwachstelle zählt ein Abschnitt erst, wenn ein Gelenk deutlich stärker
+abweicht, als es zwischen zwei Profis mit derselben Choreografie üblich ist.
+
+Messung gegen AIST++ (`bun scripts/coach/eval-feedback.ts`), Ziel in Klammern:
+
+| Prüfung                                                | Mocap          | durch den Tracker |
+| ------------------------------------------------------ | -------------- | ----------------- |
+| richtige gegen andere Choreografie, AUC (≥ 0,75)       | 0,785          | 0,740, verfehlt   |
+| künstlicher Fehler von 30° als erstes genannt (≥ 80 %) | 72 %, verfehlt | 77,5 %, verfehlt  |
+| Fehlalarm je Abschnitt                                 | 16,7 %         | 11,4 %            |
+
+Folge: Die App sagt „größte Abweichung“, nie „falsch“. Im Spiel leuchten nur Gelenke, die passen
+(`MatchGlow`, höchstens 25° Abstand); nicht passende werden nicht markiert. Ellbogen sind am
+unzuverlässigsten.
+
+Wiederholte Abschnitte: 96,6 % der bekannten Wiederholungen werden gefunden, 0,3 % der Paare sind
+falsch. In gefilmten Tänzen werden Wiederholungen oft übersehen, gespiegelte immer.
+
 ## Simulierter Spieler
 
 `src/lib/game/simulatedPlayer.ts` liefert die Winkel der Choreografie zur Zeit `t` mit
