@@ -7,7 +7,6 @@ import {
   LatheGeometry,
   Matrix4,
   Mesh,
-  PCFShadowMap,
   PerspectiveCamera,
   Plane,
   PlaneGeometry,
@@ -17,6 +16,7 @@ import {
   SphereGeometry,
   Vector2,
   Vector3,
+  VSMShadowMap,
   WebGLRenderer,
 } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
@@ -49,7 +49,8 @@ const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true });
 renderer.toneMapping = ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = !LOW;
-renderer.shadowMap.type = PCFShadowMap;
+// PCF turns the whole floor dark in Safari (seen in the iOS 27 simulator).
+renderer.shadowMap.type = VSMShadowMap;
 // The dancer sinks into the floor for the result: nothing of them may show below it.
 renderer.clippingPlanes = [new Plane(new Vector3(0, 1, 0), 0.02)];
 const scene = new Scene();
