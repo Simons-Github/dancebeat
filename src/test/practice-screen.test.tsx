@@ -163,6 +163,32 @@ describe("Übungsmodus", () => {
   });
 });
 
+describe("Übungsmodus ohne Kamera", () => {
+  afterEach(() => void Reflect.deleteProperty(navigator, "mediaDevices"));
+
+  it("nennt den Grund und versucht es auf Knopfdruck erneut", async () => {
+    const getUserMedia = vi.fn().mockRejectedValue(new DOMException("none", "NotFoundError"));
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getUserMedia,
+        enumerateDevices: async () => [],
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      },
+    });
+    await renderAt(`/practice/${ID}`);
+    fireEvent.click(screen.getByRole("button", { name: /^Kamera/ }));
+    await settle();
+    const alert = screen.getByRole("alert");
+    const before = getUserMedia.mock.calls.length;
+    expect(before).toBeGreaterThan(0);
+    fireEvent.click(within(alert).getByRole("button", { name: "Erneut versuchen" }));
+    await settle();
+    expect(getUserMedia.mock.calls.length).toBeGreaterThan(before);
+  });
+});
+
 describe("Replay", () => {
   const record = (change: number) => {
     const { frames } = library.songs[0]!.choreo;

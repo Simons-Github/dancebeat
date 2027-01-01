@@ -551,7 +551,7 @@ export function GameScreen({
       <div
         className={cn(
           stage
-            ? "absolute bottom-[max(env(safe-area-inset-bottom),0.75rem)] left-[max(env(safe-area-inset-left),1rem)] z-10 aspect-[3/4] w-[clamp(5.5rem,24vw,11rem)] overflow-hidden rounded-2xl ring-2 ring-white/80 landscape:w-[clamp(5.5rem,13vw,13rem)]"
+            ? "absolute bottom-[max(env(safe-area-inset-bottom),0.75rem)] left-[max(env(safe-area-inset-left),1rem)] z-10 aspect-[3/4] w-[clamp(5.5rem,24vw,11rem)] overflow-hidden rounded-2xl ring-2 ring-white/80 landscape:w-[clamp(4.5rem,min(13vw,30dvh),13rem)]"
             : "absolute inset-0",
           stage && motion && "hidden",
           settings.mirror && "-scale-x-100",

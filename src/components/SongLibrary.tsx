@@ -170,9 +170,10 @@ export function SongLibrary({
                     <Link
                       to="/practice/$songId"
                       params={{ songId: selected.id }}
+                      // Placed from the middle: the disc shrinks on short screens, the key does not.
                       // Inside the tap: iOS starts the music on the next screen only then.
                       onClick={unlockAudio}
-                      className="candy absolute -bottom-[4%] -left-[34%] z-10 flex h-12 items-center gap-2 rounded-full px-4 text-lg landscape:-left-[20%] font-bold whitespace-nowrap outline-none focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-6"
+                      className="candy absolute -bottom-[4%] left-[calc(50%-min(40vw,10rem))] z-10 flex h-12 items-center gap-2 rounded-full px-4 text-lg landscape:-left-[20%] font-bold whitespace-nowrap outline-none focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-6"
                     >
                       <GraduationCap aria-hidden />
                       {t("practice.open")}

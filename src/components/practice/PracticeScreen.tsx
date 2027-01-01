@@ -8,6 +8,7 @@ import {
   Check,
   Pause,
   Play,
+  RefreshCw,
   Repeat,
   SkipBack,
   Sparkles,
@@ -40,7 +41,7 @@ import {
 import { practiceBest, savePractice } from "@/lib/lesson/progress";
 import { lessonSections, type LessonSection } from "@/lib/lesson/sections";
 import { computeAngles, frameAt } from "@/lib/pose";
-import { useSettings } from "@/lib/settings";
+import { saveSettings, useSettings } from "@/lib/settings";
 import type { AngleKey, Song } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -91,6 +92,7 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
   const [speed, setSpeed] = useState<PracticeSpeed>(1);
   const [side, setSide] = useState<CoachSide>("front");
   const [cameraOn, setCameraOn] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
   const [pass, setPass] = useState<{ n: number; result: PassResult | null }>({
     n: 1,
     result: null,
@@ -213,7 +215,9 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
   const camera = usePoseTracking({
     enabled: cameraOn,
     ...(settings.cameraId ? { cameraId: settings.cameraId } : {}),
+    retryKey,
     onFrame,
+    onStaleCamera: () => saveSettings({ cameraId: "" }),
   });
 
   // The first round with the camera starts when it sees the player, not while it loads.
@@ -254,9 +258,18 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
     );
   else if (cameraOn && camera.error)
     status = (
-      <p role="alert">
-        {camera.error.title} {camera.error.hint}
-      </p>
+      <div role="alert" className="flex flex-col items-center gap-1.5 py-1">
+        <p className="text-base">{camera.error.title}</p>
+        <p className="font-sans font-medium">{camera.error.hint}</p>
+        <button
+          type="button"
+          onClick={() => setRetryKey((k) => k + 1)}
+          className="pixel-key flex h-11 items-center gap-2 rounded-full px-4 outline-none focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-5"
+        >
+          <RefreshCw aria-hidden />
+          {t("settings.camera.retry")}
+        </button>
+      </div>
     );
   else if (!cameraOn) status = <p>{t("practice.passHintNoCamera")}</p>;
   else if (camera.status !== "ready") status = <p>{t("practice.cameraStarting")}</p>;
