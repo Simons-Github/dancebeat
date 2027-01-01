@@ -130,8 +130,10 @@ try {
     "rate:",
     await p.evaluate(async () => {
       const el = (window as unknown as { music: HTMLMediaElement }).music;
+      // The speed key starts the section again: measure once the music runs from there.
+      await new Promise((r) => setTimeout(r, 700));
       const [a, t] = [el.currentTime, performance.now()];
-      await new Promise((r) => setTimeout(r, 1000));
+      await new Promise((r) => setTimeout(r, 2000));
       return `${el.playbackRate}, measured ${(((el.currentTime - a) * 1000) / (performance.now() - t)).toFixed(2)}`;
     }),
   );

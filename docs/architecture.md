@@ -1066,13 +1066,14 @@ und Spieler nebeneinander, dazu die Abschnitte mit dem größten Abstand
 
 Prüfskripte in `scripts/coach/` (eigenes headless Chrome, nie die echte Kamera):
 
-| Skript                 | Zweck                                                                  |
-| ---------------------- | ---------------------------------------------------------------------- |
-| `e2e.ts`               | Video importieren, üben, mit Video als Kamera tanzen, Ergebnis, Replay |
-| `fallback.ts`          | ohne WebGL, verlorener Kontext, ohne Worker                            |
-| `perf.ts`              | Bildrate im Spiel mit laufender Erkennung, auch gebremst               |
-| `shots.ts`, `sheet.ts` | Screenshots der Screens, Kontaktbögen der Figur                        |
-| `eval-*.ts`            | Messungen gegen die AIST++-Mocap (Import, Abschnitte, Feedback, Tiefe) |
+| Skript                 | Zweck                                                                              |
+| ---------------------- | ---------------------------------------------------------------------------------- |
+| `e2e.ts`               | Video importieren, üben, mit Video als Kamera tanzen, Ergebnis, Replay             |
+| `switch.ts`            | bleibt der Coach bei Song-, Ansichts- und Bühnenwechseln 3D, auch nach 20 Besuchen |
+| `fallback.ts`          | ohne WebGL, verlorener Kontext, ohne Worker                                        |
+| `perf.ts`              | Bildrate im Spiel mit laufender Erkennung, auch gebremst                           |
+| `shots.ts`, `sheet.ts` | Screenshots der Screens, Kontaktbögen der Figur                                    |
+| `eval-*.ts`            | Messungen gegen die AIST++-Mocap (Import, Abschnitte, Feedback, Tiefe)             |
 
 ## Choreografie-Editor (Etappe 8d-1)
 

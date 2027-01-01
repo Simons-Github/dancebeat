@@ -167,8 +167,9 @@ export function CoachView({
   const rotate = turnable && !flat;
   return (
     <canvas
-      // A canvas keeps its first context type: the 2D fallback needs a new element.
-      key={flat ? "2d" : "3d"}
+      // A canvas keeps its first context, and the stage gives its own up when it is disposed: the
+      // 2D fallback and every new stage need a new element (same values as the effect above).
+      key={flat ? "2d" : `3d-${floor}-${withPartner}-${maxPixelRatio}`}
       ref={canvasRef}
       role="img"
       aria-label={label}

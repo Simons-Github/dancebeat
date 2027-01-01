@@ -24,6 +24,8 @@ export async function openApp(port: number, plugins: Plugin[] = []) {
       "--use-angle=metal",
       "--enable-gpu",
       "--autoplay-policy=no-user-gesture-required",
+      // Silent, and the music runs without a sound device (closed lid) as well.
+      "--mute-audio",
     ],
   });
   return {
