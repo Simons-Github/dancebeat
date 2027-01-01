@@ -312,7 +312,7 @@ export function EditSongDialog({
       {song && (
         <DialogTrigger asChild>
           <Button
-            variant={keyClassName ? "ghost" : "secondary"}
+            variant={keyClassName ? "light" : "secondary"}
             size="icon"
             aria-label={t("editor.edit.trigger")}
             className={

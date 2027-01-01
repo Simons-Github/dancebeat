@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { MotionSample } from "@/lib/coach3d/motion";
 import { REST_BONES } from "@/lib/coach3d/motion";
 import { contrast, hexToRgb } from "@/lib/contrast";
+import { titleLines } from "@/lib/sculpture/lines";
 import { sceneOf } from "@/lib/sculpture/palette";
 import { HandPath, POINT } from "@/lib/sculpture/path";
 import { DanceQuality, NEUTRAL } from "@/lib/sculpture/quality";
@@ -148,6 +149,21 @@ describe("sceneOf", () => {
     expect(contrast(hexToRgb(SCULPTURE.light), hexToRgb(SCULPTURE.deep))).toBeGreaterThanOrEqual(
       MIN_CONTRAST.text,
     );
+  });
+});
+
+describe("titleLines", () => {
+  it.each([
+    ["Gold in My Pocket", ["Gold in", "My Pocket"]],
+    ["Lemonade Skies", ["Lemonade", "Skies"]],
+    ["Solo", ["Solo", ""]],
+    ["", ["", ""]],
+  ])("teilt %s", (title, lines) => expect(titleLines(title)).toEqual(lines));
+  it("kürzt überlange Titel", () => {
+    for (const line of titleLines(
+      "Some Artist - An Extraordinarily Long Song Title (Official Video)",
+    ))
+      expect(line.length).toBeLessThanOrEqual(18);
   });
 });
 

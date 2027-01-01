@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { sceneOf } from "@/lib/sculpture/palette";
 import { contrast, hexToRgb, over, type Rgb } from "@/lib/contrast";
 import {
   APP_BACKGROUND,
@@ -10,6 +11,7 @@ import {
   PLASTIC,
   PAPER,
   SCRIM,
+  SCULPTURE,
   SONG_PALETTES,
   TRIM,
 } from "@/theme";
@@ -91,3 +93,15 @@ describe.each(SONG_PALETTES)("gameplay HUD on $accent", ({ accent }) => {
     expect(contrast(WHITE, hud)).toBeGreaterThanOrEqual(MIN_CONTRAST.text);
   });
 });
+
+const SCENES = [...SONG_PALETTES, { accent: "#000000", secondary: "#FFFFFF" }];
+it.each(SCENES)(
+  "text, secondary text and the main button on the page of $accent",
+  ({ accent, secondary }) => {
+    const page = hexToRgb(sceneOf({ accentColor: accent, secondaryColor: secondary }).page);
+    for (const text of [TEXT, MUTED, hexToRgb(SCULPTURE.ink)])
+      expect(contrast(text, page)).toBeGreaterThanOrEqual(MIN_CONTRAST.text);
+    expect(contrast(hexToRgb(SCULPTURE.deep), page)).toBeGreaterThanOrEqual(MIN_CONTRAST.large);
+    expect(contrast(WHITE, hexToRgb(SCULPTURE.deep))).toBeGreaterThanOrEqual(MIN_CONTRAST.text);
+  },
+);

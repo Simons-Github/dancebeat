@@ -1,16 +1,16 @@
 import { forwardRef } from "react";
-import { motion, type MotionStyle } from "framer-motion";
+import { motion } from "framer-motion";
 
-import { SongCover } from "@/components/SongCover";
 import { ChromeStar, HotFlame } from "@/components/Y2KIcons";
+import { sceneOf } from "@/lib/sculpture/palette";
 import { formatBpm } from "@/lib/library/newSong";
 import { cn } from "@/lib/utils";
 import type { Song } from "@/lib/types";
 import { SPRING, TILE_SCALE } from "@/theme";
 import { useT } from "@/lib/i18n";
 
-/** Size of a mini disc in the rack, also used by the loading placeholders. */
-export const TILE_BOX = "size-14 shrink-0 rounded-full";
+/** Size of a song in the list, also used by the loading placeholders. */
+export const TILE_BOX = "size-11 shrink-0 rounded-full";
 
 interface SongTileProps {
   song: Song;
@@ -19,12 +19,13 @@ interface SongTileProps {
 }
 
 /**
- * A song as a mini disc in the player's rack. Its details are on the display once it is selected;
- * here they are read by screen readers only.
+ * A song as a drop in the colors of its scene. Its details are shown once it is selected; here they
+ * are read by screen readers only.
  */
 export const SongTile = forwardRef<HTMLButtonElement, SongTileProps>(
   ({ song, selected, onSelect }, ref) => {
     const t = useT();
+    const { page, band } = sceneOf(song.choreo);
     return (
       <motion.button
         ref={ref}
@@ -32,24 +33,17 @@ export const SongTile = forwardRef<HTMLButtonElement, SongTileProps>(
         aria-pressed={selected}
         onClick={onSelect}
         title={song.title}
-        // Each disc is pressed in its own song colors, not in the selected song's.
-        style={
-          {
-            "--song": song.choreo.accentColor,
-            "--song-2": song.choreo.secondaryColor,
-          } as MotionStyle
-        }
+        style={{ backgroundImage: `linear-gradient(135deg, ${[page, ...band].join(", ")})` }}
         animate={{ scale: selected ? TILE_SCALE.selected : TILE_SCALE.idle }}
         whileTap={{ scale: 0.9 }}
         transition={SPRING}
         className={cn(
           TILE_BOX,
-          "chrome-trim relative block snap-center p-[3px] outline-none",
+          "relative block snap-center border-3 border-white outline-none",
           "focus-visible:ring-4 focus-visible:ring-focus",
-          selected && "ring-[3px] ring-ink",
+          selected && "ring-3 ring-(--deep-ink)",
         )}
       >
-        <SongCover song={song} spinning={selected} />
         <span className="sr-only">
           <span>{song.title}</span> <span>{song.artist}</span>{" "}
           <span>{formatBpm(song.bpm)} BPM</span>

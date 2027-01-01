@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { UpdateBanner } from "@/components/UpdateBanner";
 import { SongThemeContext, useSongTheme, type SongTheme } from "@/hooks/useSongTheme";
 import { scrimCss } from "@/lib/contrast";
+import { sceneOf } from "@/lib/sculpture/palette";
 import { cn } from "@/lib/utils";
 import {
   APP_BACKGROUND,
@@ -47,6 +48,7 @@ function Frame({ children }: { children: ReactNode }) {
   // Menu and result are the player device itself and carry their own wordmark and settings knob.
   const device = path === "/" || /^\/(result|practice|replay)\//.test(path);
   const style = {
+    "--page": sceneOf({ accentColor: theme.accent, secondaryColor: theme.secondary }).page,
     "--song": theme.accent,
     "--song-2": theme.secondary,
     "--theme-fade": `${THEME_FADE_MS}ms`,
@@ -121,7 +123,7 @@ function AppHeader() {
         to="/"
         className="rounded-lg px-1 focus-visible:ring-4 focus-visible:ring-focus focus-visible:outline-none"
       >
-        <span className="font-title inline-block -skew-x-8 text-3xl leading-tight">DanceBeat</span>
+        <span className="font-title inline-block text-2xl leading-tight">DanceBeat</span>
       </Link>
       <Button
         asChild

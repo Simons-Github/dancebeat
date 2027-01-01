@@ -27,7 +27,7 @@ export function PiktoBar({
       {/* Target marker: a small triangle under the bar. */}
       <div
         aria-hidden
-        className="absolute -bottom-2.5 size-0 -translate-x-1/2 border-x-[10px] border-b-[12px] border-x-transparent border-b-(--deep-ink)"
+        className="absolute -bottom-2.5 size-0 -translate-x-1/2 border-x-[10px] border-b-[12px] border-x-transparent border-b-white drop-shadow-[0_0_2px_var(--deep-ink)]"
         style={{ left: `${PIKTO.markerX * 100}%` }}
       />
       {goldSoon && (

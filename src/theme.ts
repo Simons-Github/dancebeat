@@ -25,9 +25,9 @@ export const PLASTIC = {
   pageTop: "#F6F8FB",
   pageBottom: "#C9D1DE",
   /** Text and focus rings on light surfaces. */
-  ink: "#10131C",
+  ink: "#26084F",
   /** Secondary text on light surfaces. */
-  muted: "#3F4658",
+  muted: "#3B2659",
   label: "#FFFFFF",
   /** Opacity of the white panel plastic over the page. */
   panel: 0.88,

@@ -540,9 +540,10 @@ export function AddSongDialog({
       <DialogTrigger asChild>
         {keyClassName ? (
           <Button
-            variant="ghost"
+            variant="light"
             size="icon"
             aria-label={t("songs.add.title")}
+            data-add-song
             className={keyClassName}
           >
             <Plus aria-hidden />

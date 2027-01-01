@@ -696,11 +696,11 @@ export function GameScreen({
           />
           <Button
             size="icon"
-            variant="ghost"
+            variant="light"
             aria-label={t("shell.game.pause")}
             disabled={phase !== "playing" && phase !== "countdown"}
             onClick={() => controllerRef.current?.pause("user")}
-            className="btn-light size-12 shrink-0 rounded-full focus-visible:ring-4 focus-visible:ring-focus landscape:order-last [&_svg]:size-6"
+            className="size-12 shrink-0 focus-visible:ring-4 focus-visible:ring-focus landscape:order-last [&_svg]:size-6"
           >
             <Pause aria-hidden fill="currentColor" strokeWidth={0} />
           </Button>

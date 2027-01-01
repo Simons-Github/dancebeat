@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { SculptureView } from "@/components/sculpture/SculptureView";
 import { Button } from "@/components/ui/button";
 import { ChromeStar } from "@/components/Y2KIcons";
+import { useFreeArea } from "@/hooks/useFreeArea";
 import { useSongTheme } from "@/hooks/useSongTheme";
 import { unlockAudio } from "@/lib/audio/unlock";
 import { getLastDance, getLastRun } from "@/lib/game/session";
@@ -26,6 +27,16 @@ const SPOKEN: Partial<Record<Rating, MessageKey>> = { X: "shell.result.missed" }
 const TITLE_PX = 60;
 /** Between the puddle under the sculpture and what follows. */
 const MARGIN_PX = 14;
+
+const besidePanel = (root: DOMRect, panel: DOMRect): Insets => {
+  const beside = root.width > root.height;
+  return {
+    left: 0,
+    right: beside ? root.right - panel.left : 0,
+    top: TITLE_PX,
+    bottom: beside ? MARGIN_PX : root.bottom - panel.top + MARGIN_PX,
+  };
+};
 
 const fmt = (n: number) => Math.round(n).toLocaleString(localeOf());
 
@@ -51,29 +62,7 @@ export function ResultScreen({ result: r }: { result: GameResult }) {
 
   const rootRef = useRef<HTMLElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const freeRef = useRef<Insets>({ left: 0, right: 0, top: 0, bottom: 0 });
-  useEffect(() => {
-    const root = rootRef.current;
-    const panel = panelRef.current;
-    if (!root || !panel || typeof ResizeObserver === "undefined") return;
-    const measure = () => {
-      const all = root.getBoundingClientRect();
-      const box = panel.getBoundingClientRect();
-      const beside = all.width > all.height;
-      freeRef.current = {
-        left: 0,
-        right: beside ? all.right - box.left : 0,
-        top: TITLE_PX,
-        bottom: beside ? MARGIN_PX : all.bottom - box.top + MARGIN_PX,
-      };
-    };
-    measure();
-    const size = new ResizeObserver(measure);
-    size.observe(root);
-    size.observe(panel);
-    return () => size.disconnect();
-  }, []);
-  const free = useCallback(() => freeRef.current, []);
+  const free = useFreeArea(rootRef, panelRef, besidePanel);
   const atEnd = useCallback(() => danced?.section.toMs ?? 0, [danced]);
   const onFailed = useCallback(() => setNoStage(true), []);
   const onStage = useCallback((s: SculptureStage | null) => void (stageRef.current = s), []);
@@ -213,18 +202,14 @@ export function ResultScreen({ result: r }: { result: GameResult }) {
             </p>
           </section>
           <div className="flex gap-3">
-            <Button asChild variant="ghost" className={cn("btn-light", pill)}>
+            <Button asChild variant="light" className={pill}>
               <Link to="/setup/$songId" params={{ songId: r.songId }}>
                 <RotateCcw aria-hidden />
                 {t("shell.result.again")}
               </Link>
             </Button>
             {sculpture && (
-              <Button
-                variant="ghost"
-                onClick={() => void poster()}
-                className={cn("btn-deep", pill)}
-              >
+              <Button variant="deep" onClick={() => void poster()} className={pill}>
                 <ImageDown aria-hidden />
                 {t("shell.result.poster")}
               </Button>

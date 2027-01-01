@@ -165,7 +165,7 @@ export function PauseMenu({
   return (
     <Layer label={t("shell.pause.title")}>
       <div className={cn(PANEL, "max-h-full w-full overflow-y-auto")}>
-        <h2 className="lcd rounded-xl px-4 py-2 text-3xl font-bold">{t("shell.pause.title")}</h2>
+        <h2 className="font-title text-4xl leading-none">{t("shell.pause.title")}</h2>
         {reasonKey && <p className="text-base">{t(reasonKey)}</p>}
         {cameraError && <CameraErrorPanel error={cameraError} onRetry={onRetryCamera} />}
         <div className="flex flex-col gap-3">

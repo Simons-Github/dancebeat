@@ -30,7 +30,8 @@ export const enPractice = {
   "practice.cameraView": "Your camera picture",
   "practice.cameraStarting": "Starting the camera …",
   "practice.passHint": "Dance along; after each round you see your result.",
-  "practice.passHintNoCamera": "Turn on the camera to see your result.",
+  "practice.passHintNoCamera":
+    "The ribbons show where the hands go next. Turn the camera on to see your result.",
   "practice.unseen": "Not enough of you in view. Step further back.",
   "practice.focus": "Watch your: {joint}",
   "practice.great": "Nailed it!",

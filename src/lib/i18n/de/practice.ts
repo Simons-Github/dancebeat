@@ -28,7 +28,8 @@ export const dePractice = {
   "practice.cameraView": "Dein Kamerabild",
   "practice.cameraStarting": "Kamera startet …",
   "practice.passHint": "Tanz mit, nach jedem Durchgang siehst du dein Ergebnis.",
-  "practice.passHintNoCamera": "Schalte die Kamera ein, um dein Ergebnis zu sehen.",
+  "practice.passHintNoCamera":
+    "Die Bänder zeigen, wohin die Hände gleich gehen. Mit Kamera siehst du dein Ergebnis.",
   "practice.unseen": "Zu wenig zu sehen. Tritt weiter zurück.",
   "practice.focus": "Achte auf: {joint}",
   "practice.great": "Sitzt!",

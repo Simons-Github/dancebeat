@@ -24,10 +24,12 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { SCULPTURE } from "@/theme";
 import { Figure } from "../coach3d/figure";
 import type { MotionSample } from "../coach3d/motion";
+import type { DataTexture } from "three";
 import { blendSamples } from "./blend";
 import { chromeMaterial, createChromeColors } from "./chrome";
 import type { Dance } from "./dance";
 import { POINT } from "./path";
+import { letterField, Title } from "./title";
 import type { DanceQuality } from "./quality";
 import {
   Ribbon,
@@ -39,7 +41,7 @@ import {
 } from "./ribbon";
 import type { DanceSection } from "./section";
 
-export type StageMode = "dance" | "result";
+export type StageMode = "home" | "practice" | "dance" | "result";
 
 /** Space in CSS pixels at each edge that buttons and text need; the picture stays clear of it. */
 export interface Insets {
@@ -55,6 +57,8 @@ export interface StageView {
   quality: DanceQuality | null;
   /** The stretch of the dance in the sculpture (mode `result`). */
   section?: DanceSection | undefined;
+  /** Two lines of chrome lettering around the dancer (mode `home`). */
+  title?: readonly [string, string] | undefined;
 }
 
 interface Box {
@@ -64,9 +68,18 @@ interface Box {
   h: number;
 }
 
-const FORM: Record<StageMode, RibbonForm> = { dance: "trail", result: "sculpture" };
+const FORM: Record<StageMode, RibbonForm> = {
+  home: "home",
+  practice: "ahead",
+  dance: "trail",
+  result: "sculpture",
+};
+/** Seconds of the dance in the band (`result`: the length of its section). */
+const SPAN = { home: 7, practice: 1.1, dance: SCULPTURE.trailSeconds };
 /** What has to fit into the free part of the picture (metres). */
 const BOXES: Record<StageMode, { tall: Box; wide: Box }> = {
+  home: { tall: { x: 0, y: 1.2, w: 1.95, h: 2.8 }, wide: { x: 0, y: 1.22, w: 3.9, h: 2.8 } },
+  practice: { tall: { x: 0, y: 1.05, w: 1.9, h: 2.4 }, wide: { x: 0, y: 1.05, w: 2, h: 2.4 } },
   dance: { tall: { x: 0, y: 1.14, w: 1.85, h: 2.6 }, wide: { x: -0.85, y: 1.12, w: 3.9, h: 2.5 } },
   result: { tall: { x: 0, y: 1.25, w: 2.3, h: 2.75 }, wide: { x: 0, y: 1.25, w: 2.3, h: 2.75 } },
 };
@@ -76,6 +89,13 @@ const PUDDLE_RADIUS = 0.72;
 /** Height angle of the camera: at rest, and the limits when dragging. */
 const TILT = { rest: 0.03, result: 0.1, min: 0.02, max: 1.1 };
 const SPLASH_S = 1.1;
+/** Place of the two lines of the title: x, y, z, size, slant. */
+const LINES = [
+  { tall: [0, 2.36, -0.5, 2.05, 0.05], wide: [0, 2.06, -0.6, 3.95, 0.04] },
+  { tall: [0, 0.42, 0.6, 1.72, -0.05], wide: [0, 0.44, 0.6, 2.9, -0.04] },
+] as const;
+/** Lettering kept ready for the way back to a song. */
+const KEEP_FIELDS = 8;
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 const ease = (x: number) => x * x * (3 - 2 * x);
@@ -113,6 +133,10 @@ export class SculptureStage {
   private readonly drops: InstancedMesh;
   private readonly own: { dispose(): void }[] = [];
   private ribbon: Ribbon;
+  private readonly titles: readonly [Title, Title];
+  private readonly fields = new Map<string, DataTexture>();
+  private sinceTitle = 0;
+  private readonly ray = new Vector3();
   private maxPixelRatio = 2;
   private simple = false;
   private width = 1;
@@ -195,6 +219,7 @@ export class SculptureStage {
     this.drops.frustumCulled = false;
     this.drops.visible = false;
     this.ribbon = new Ribbon(SCULPTURE.rows, this.chrome);
+    this.titles = [new Title(this.chrome, 0.2), new Title(this.chrome, 0.42)];
     this.figure = new Figure({ accent: "#ffffff", secondary: "#ffffff" });
     this.scene.add(
       key,
@@ -204,25 +229,37 @@ export class SculptureStage {
       this.drops,
       this.ribbon.mesh,
       this.figure.group,
+      ...this.titles.map((t) => t.mesh),
     );
-    this.own.push(floorShape, floorLook, shape, metal, drop, this.drops, this.figure);
+    this.own.push(
+      floorShape,
+      floorLook,
+      shape,
+      metal,
+      drop,
+      this.drops,
+      this.figure,
+      ...this.titles,
+    );
   }
 
   /** What is shown from now on. The old band draws in, the new one grows out of the hands. */
   show(next: StageView) {
     const old = this.view;
-    if (old?.mode === next.mode && old.dance === next.dance && old.quality === next.quality)
-      return void (this.view = next);
+    if (old?.mode === next.mode && old.dance === next.dance && old.quality === next.quality) {
+      this.view = next;
+      this.letter(next, old);
+      return;
+    }
     this.view = next;
+    this.letter(next, old);
     this.still = false;
     if (this.band) this.leaving = { ...this.band, age: 0 };
     this.band = null;
     this.grow = 0;
     if (this.shown) this.glide = { pose: this.shown, age: 0 };
+    this.face();
     if (next.mode === "result") {
-      this.yaw = 0;
-      this.spin = 0;
-      this.pitch = TILT.result;
       // Opened without the game before it: the sculpture is simply there.
       if (!old) this.sink = 1;
     } else this.sink = 0;
@@ -231,6 +268,34 @@ export class SculptureStage {
     this.colors = ribbonColors(scene.band, scene.accent);
     this.chrome.uA.value.set(scene.accent);
     this.chrome.uB.value.set(scene.second);
+  }
+
+  /** Turns the view back to the front. */
+  face() {
+    this.yaw = 0;
+    this.spin = 0;
+    this.pitch = TILT.result;
+  }
+
+  private letter(next: StageView, old: StageView | null) {
+    const title = next.mode === "home" ? next.title : undefined;
+    if (!title || (old?.mode === "home" && old.title?.join("\n") === title.join("\n"))) return;
+    this.sinceTitle = 0;
+    this.titles.forEach((t, i) => t.show(this.field(title[i as 0 | 1], i)));
+  }
+
+  private field(text: string, seed: number): DataTexture {
+    const key = `${seed} ${text}`;
+    const known = this.fields.get(key) ?? letterField(text, seed + text.length);
+    // The oldest ones go; the two on screen and the two they came from are always newer.
+    this.fields.delete(key);
+    this.fields.set(key, known);
+    for (const [old, texture] of this.fields) {
+      if (this.fields.size <= KEEP_FIELDS) break;
+      this.fields.delete(old);
+      texture.dispose();
+    }
+    return known;
   }
 
   resize(width: number, height: number, maxPixelRatio = this.maxPixelRatio) {
@@ -258,7 +323,7 @@ export class SculptureStage {
     this.resize(this.width, this.height);
   }
 
-  /** Turns the sculpture by dragging, in pixels. */
+  /** Turns sculpture or coach by dragging, in pixels. */
   drag(move: { x: number; y: number }) {
     this.spin = 0;
     this.yaw -= move.x * SCULPTURE.turnPerPx;
@@ -289,7 +354,9 @@ export class SculptureStage {
     const result = mode === "result";
     this.seconds += dt;
     this.sink = clamp01(this.sink + (result ? dt / (calm ? 0.01 : SCULPTURE.sink) : -dt / 0.9));
-    this.orbit += ((result ? 1 : 0) - this.orbit) * (1 - Math.exp(-dt * 3));
+    this.sinceTitle += dt;
+    const turnable = result || mode === "practice";
+    this.orbit += ((turnable ? 1 : 0) - this.orbit) * (1 - Math.exp(-dt * 3));
 
     this.pose(result ? null : dance.track.at(opts.timeMs), dt);
     this.ribbonStep(view, opts.timeMs, dt, calm);
@@ -298,6 +365,9 @@ export class SculptureStage {
     if (result && !opts.dragging && !calm) this.spin = Math.min(1, this.spin + dt);
     if (!opts.dragging) this.yaw += dt * SCULPTURE.spin * this.spin;
     this.frame(mode, free, dt, calm);
+    const home = mode === "home" && view.title !== undefined;
+    for (const t of this.titles) t.step(dt, calm ? 0 : this.seconds, home ? 0 : 1);
+    this.pourTitle(home && !calm);
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -340,8 +410,9 @@ export class SculptureStage {
     const span =
       mode === "result" && section
         ? (section.toMs - section.fromMs) / 1000
-        : SCULPTURE.trailSeconds;
-    const source = { path: dance.path, quality, colors: this.colors };
+        : SPAN[mode === "result" ? "dance" : mode];
+    const source: RibbonSource = { path: dance.path, quality, colors: this.colors };
+    if (dance.wrap) source.wrap = dance.wrap;
     const shape = { form: FORM[mode], timeMs: at, span, wide: this.wide, grow: ease(this.grow) };
     this.ribbon.update(source, shape);
     this.band = { source, shape };
@@ -408,6 +479,45 @@ export class SculptureStage {
       width,
       height,
     );
+    camera.updateMatrixWorld();
+    LINES.forEach(({ tall, wide }, i) => {
+      const [x, y, z, size, slant] = tall.map((a, k) => a + (wide[k]! - a) * this.wide) as [
+        number,
+        number,
+        number,
+        number,
+        number,
+      ];
+      const { mesh } = this.titles[i as 0 | 1];
+      mesh.position.set(x, y, z);
+      mesh.scale.setScalar(size);
+      mesh.rotation.set(0, -slant * 1.5, slant);
+    });
+  }
+
+  /** Drops leave the band, fly to the lettering and melt into it. */
+  private pourTitle(on: boolean) {
+    this.titles.forEach((title, line) => {
+      title.mesh.updateMatrixWorld();
+      this.matrix.copy(title.mesh.matrixWorld).invert();
+      const eye = this.ray.copy(this.camera.position).applyMatrix4(this.matrix);
+      title.blobs.forEach((b, i) => {
+        const k = clamp01((this.sinceTitle - 0.08 * i) / 0.95);
+        if (!on || k >= 1 || k <= 0) return b.set(0, 0, -1);
+        this.ribbon.point(0.12 + i * 0.1, (i + line) % 2, this.point).applyMatrix4(this.matrix);
+        // Where the drop is seen on the plane of the letters.
+        const q = eye.z / (eye.z - this.point.z);
+        const fx = eye.x + (this.point.x - eye.x) * q + 0.5;
+        const fy = eye.y + (this.point.y - eye.y) * q + 0.208;
+        const go = ease(k);
+        const tx = 0.14 + (0.72 * i) / (title.blobs.length - 1);
+        return b.set(
+          fx + (tx - fx) * go,
+          fy + (0.22 - fy) * go + Math.sin(k * Math.PI) * 0.05,
+          0.034 * Math.sin(Math.PI * Math.min(1, k * 1.15 + 0.06)) ** 0.6,
+        );
+      });
+    });
   }
 
   /** The sculpture as it is turned now, drawn into a new 2D canvas of the given size. */
@@ -443,6 +553,7 @@ export class SculptureStage {
 
   dispose() {
     this.ribbon.dispose();
+    for (const t of this.fields.values()) t.dispose();
     for (const o of this.own) o.dispose();
     this.renderer.dispose();
     // Browsers allow only a few contexts at once, and the pose detection needs one too.

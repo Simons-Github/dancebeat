@@ -15,6 +15,8 @@ interface SculptureViewProps {
   quality?: DanceQuality | null;
   /** Stretch of the dance in the sculpture (mode `result`). */
   section?: DanceSection;
+  /** Two lines of chrome lettering (mode `home`). */
+  title?: readonly [string, string];
   /** Song time, read once per drawn frame. Keep its identity stable. */
   timeMs: () => number;
   label: string;
@@ -38,7 +40,7 @@ interface SculptureViewProps {
  * per frame.
  */
 export function SculptureView(props: SculptureViewProps) {
-  const { mode, dance, quality = null, section, label, hit = null, className } = props;
+  const { mode, dance, quality = null, section, title, label, hit = null, className } = props;
   const { maxPixelRatio = 2 } = props;
   const calm = useReducedMotion() ?? false;
   const boxRef = useRef<HTMLDivElement>(null);
@@ -49,8 +51,8 @@ export function SculptureView(props: SculptureViewProps) {
   const dragging = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
-    if (state === "3d") stageRef.current?.show({ mode, dance, quality, section });
-  }, [state, mode, dance, quality, section]);
+    if (state === "3d") stageRef.current?.show({ mode, dance, quality, section, title });
+  }, [state, mode, dance, quality, section, title]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -91,6 +93,7 @@ export function SculptureView(props: SculptureViewProps) {
             dance: now.dance,
             quality: now.quality ?? null,
             section: now.section,
+            title: now.title,
           });
           size.observe(box);
           now.onStage?.(stage);
@@ -129,7 +132,7 @@ export function SculptureView(props: SculptureViewProps) {
     };
   }, [maxPixelRatio]);
 
-  const turnable = mode === "result";
+  const turnable = mode === "result" || mode === "practice";
   return (
     <div
       ref={boxRef}
@@ -147,6 +150,7 @@ export function SculptureView(props: SculptureViewProps) {
         stageRef.current?.drag({ x: e.clientX - from.x, y: e.clientY - from.y });
         dragging.current = { x: e.clientX, y: e.clientY };
       }}
+      onDoubleClick={() => turnable && stageRef.current?.face()}
       onPointerUp={() => (dragging.current = null)}
       onPointerCancel={() => (dragging.current = null)}
       className={cn(
