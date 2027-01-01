@@ -409,3 +409,84 @@ export const STAGE_BACKGROUND = [
   "radial-gradient(90% 60% at 90% 5%, color-mix(in srgb, var(--song) 60%, transparent), transparent 70%)",
   "linear-gradient(180deg, color-mix(in srgb, var(--song) 30%, #120b22), #120b22 85%)",
 ].join(", ");
+
+/**
+ * "Skulptur + Chrom": the coach on a flat, loud page, followed by a band of liquid chrome that
+ * becomes the sculpture of the dance. One scene per song palette, by accent color: `page` behind
+ * everything, `accent`/`second` for the figure and what the chrome mirrors, `band` along the
+ * dance. Other colors (imported choreographies) get a derived scene (lib/sculpture/palette.ts).
+ */
+export interface SculptureScene {
+  page: string;
+  accent: string;
+  second: string;
+  band: readonly [string, string, string, string];
+}
+export const SCULPTURE_SCENES: Readonly<Record<string, SculptureScene>> = {
+  "#FF2E93": {
+    page: "#B9F25A",
+    accent: "#FF2E93",
+    second: "#00E5FF",
+    band: ["#FFFFFF", "#FF8AC2", "#8A6BFF", "#5FE6FF"],
+  },
+  "#FF8A00": {
+    page: "#8FD8FF",
+    accent: "#FF7A00",
+    second: "#FFF04A",
+    band: ["#FFFFFF", "#FFB04A", "#FF5C8D", "#C8FF5A"],
+  },
+  "#2E7BFF": {
+    page: "#FF6FB5",
+    accent: "#2E7BFF",
+    second: "#FFE600",
+    band: ["#FFFFFF", "#7FC2FF", "#5E7BFF", "#FFEE5A"],
+  },
+  "#13D99A": {
+    page: "#FF8F5C",
+    accent: "#00B87E",
+    second: "#FF7BE0",
+    band: ["#FFFFFF", "#6CF0C2", "#39B8FF", "#FF8BE6"],
+  },
+  "#B13CFF": {
+    page: "#FFC400",
+    accent: "#B13CFF",
+    second: "#FFB800",
+    band: ["#FFFFFF", "#D58BFF", "#FF5FB0", "#FFD23D"],
+  },
+  "#FF3B3B": {
+    page: "#7FE9DC",
+    accent: "#FF3B3B",
+    second: "#FFE066",
+    band: ["#FFFFFF", "#FF8A7A", "#FF4F9A", "#FFE066"],
+  },
+};
+
+export const SCULPTURE = {
+  /** Text on the page and on white. */
+  ink: "#26084F",
+  /** Main button; its text is white. */
+  deep: "#4D12B0",
+  light: "#FFFFFF",
+  exposure: 1.05,
+  ambient: 0.8,
+  key: 2.3,
+  shadow: 0.26,
+  fov: 28,
+  /** Rows of the band, and on slow devices. */
+  rows: 620,
+  lowRows: 260,
+  /** Seconds of the dance that the band behind the dancer keeps. */
+  trailSeconds: 8.5,
+  /** The band runs once through its four colors in this time. */
+  colorSeconds: 25,
+  /** Scene changes (s): old band draws in, new one grows, dancer sinks. */
+  drawIn: 0.28,
+  grow: 0.6,
+  sink: 1.3,
+  /** Turn of the finished sculpture: on its own (rad/s) and per dragged pixel. */
+  spin: 0.28,
+  turnPerPx: 0.008,
+  drops: 26,
+  /** Poster as PNG, in pixels. */
+  poster: { width: 1080, height: 1440 },
+} as const;
