@@ -106,7 +106,7 @@ try {
   await p.goto(app.url);
   await p.getByRole("button", { name: "Mein Video" }).first().click();
   await p.waitForTimeout(1500);
-  log("menu:", await p.locator(".lcd-ticker").first().getAttribute("data-text"));
+  log("menu:", await p.getByRole("region", { name: "Ausgewählter Song" }).innerText());
   log(
     "console:",
     [...new Set(problems)].filter((m) => !m.startsWith("warning: W0")),

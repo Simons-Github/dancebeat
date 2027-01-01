@@ -23,7 +23,9 @@ try {
         .evaluateAll((all) =>
           all.map((c) => [
             c.getAttribute("data-coach"),
-            (c as HTMLCanvasElement).getContext("webgl2")?.isContextLost(),
+            (c.matches("canvas") ? (c as HTMLCanvasElement) : c.querySelector("canvas"))
+              ?.getContext("webgl2")
+              ?.isContextLost(),
           ]),
         );
       check(name, state.length > 0 && state.every(([s, lost]) => s === "3d" && lost === false));

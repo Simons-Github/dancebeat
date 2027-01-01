@@ -1062,6 +1062,22 @@ Figur. Alles läuft im Browser, nichts davon verlässt das Gerät.
   einmalig auf einfache Auflösung ohne Schatten.
 - `DancingCoach` im Menü läuft ohne Musik nach der Bilduhr. Das ist Dekoration und keine Spielzeit.
 
+### Chromszene (`src/lib/sculpture/`)
+
+Menü, Üben, Spiel und Ergebnis zeigen dieselbe Szene; das Aussehen beschreibt
+[design.md](design.md). `CoachView` bleibt für das Replay (zwei Figuren) und als Rückfall.
+
+- Ohne Three.js und mit Tests: `path.ts` (Weg beider Hände), `quality.ts` (`DanceQuality`, Breite und
+  Glanz aus jeder Wertung), `section.ts` (beste 25 Sekunden), `palette.ts` (Farben), `lines.ts`
+  (Titel in zwei Zeilen). `dance.ts` bündelt das je Choreografie und merkt es sich.
+- `ribbon.ts`, `chrome.ts`, `title.ts`, `stage.ts`: Band, Material, Buchstaben, Szene.
+- `host.ts`: **eine** Leinwand und ein WebGL-Kontext für alle Screens. Beim Seitenwechsel zieht die
+  Leinwand um, deshalb geht der Tanz ohne Schnitt in die Skulptur über. Vier Sekunden nach dem
+  letzten Screen wird sie freigegeben.
+- `SculptureView` zeichnet pro Bild ohne React-Render und meldet `onFailed` (kein WebGL, Kontext
+  verloren); der Screen wählt dann den Ersatz.
+- `session.ts` hält den letzten Tanz nur im Arbeitsspeicher. Nach dem Neuladen gibt es keine Skulptur.
+
 `/practice/$songId` (`PracticeScreen`): `lessonSections` teilt den Tanz in Achter und markiert
 Wiederholungen; gespeichert wird davon nichts. Ein Durchgang beginnt vier Schläge vor dem Abschnitt
 und wird mit dem `Scorer` des Spiels bewertet (`ratePass`). Das Tempo setzt `AudioSource.setRate`;
@@ -1081,7 +1097,9 @@ Prüfskripte in `scripts/coach/` (eigenes headless Chrome, nie die echte Kamera)
 | `e2e.ts`               | Video importieren, üben, mit Video als Kamera tanzen, Ergebnis, Replay             |
 | `switch.ts`            | bleibt der Coach bei Song-, Ansichts- und Bühnenwechseln 3D, auch nach 20 Besuchen |
 | `fallback.ts`          | ohne WebGL, verlorener Kontext, ohne Modell, ohne Worker                           |
-| `perf.ts`              | Bildrate im Spiel mit laufender Erkennung, auch gebremst                           |
+| `perf.ts`              | Bildrate im Spiel mit Erkennung, auch gebremst; `PLAYER_CLIP` zeigt eine Person    |
+| `sculpture.ts`         | Bilder von Countdown, Tanz und Ergebnis mit simuliertem Spieler                    |
+| `menu.ts`              | Bilder von Menü, Üben, Kamera-Check, Dialogen, Pause und ohne WebGL                |
 | `shots.ts`, `sheet.ts` | Screenshots der Screens, Kontaktbögen der Figur                                    |
 | `eval-*.ts`            | Messungen gegen die AIST++-Mocap (Import, Abschnitte, Feedback, Tiefe)             |
 

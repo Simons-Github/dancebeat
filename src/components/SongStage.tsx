@@ -38,7 +38,11 @@ export function SongStage({
   const dance = useMemo(() => loopFor(song), [song]);
   const title = useMemo(() => titleLines(song.title), [song.title]);
   useEffect(() => {
-    const timers = neighbours.map((s, i) => setTimeout(() => loopFor(s), PREPARE_MS * (i + 1)));
+    // In two steps each, so that no single frame waits for all of it.
+    const timers = neighbours.flatMap((s, i) => [
+      setTimeout(() => danceOf(s.choreo), PREPARE_MS * (i + 1)),
+      setTimeout(() => loopFor(s), PREPARE_MS * (i + 1.5)),
+    ]);
     return () => timers.forEach(clearTimeout);
   }, [neighbours]);
 
