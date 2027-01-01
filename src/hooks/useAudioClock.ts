@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createSource, type AudioSource } from "@/lib/audio/sources";
-import { effectivePlaybackRate } from "@/lib/audio/rate";
-import { gameTimeMs, type ClockOffsets } from "@/lib/audio/clock";
+import { appliesPlaybackRate, effectivePlaybackRate } from "@/lib/audio/rate";
+import { audioTimeMs, gameTimeMs, type ClockOffsets } from "@/lib/audio/clock";
 import type { Song } from "@/lib/types";
 
 export type AudioClockState = "idle" | "loading" | "ready" | "error";
@@ -9,6 +9,8 @@ export type AudioClockState = "idle" | "loading" | "ready" | "error";
 export interface AudioClockOptions {
   latencyMs: number;
   volume: number;
+  /** Practice speed on top of the song's own rate; ignored by sources without `setRate`. */
+  speed?: number;
   /**
    * Returns the shared, gesture-unlocked element for file and URL sources (see
    * src/lib/audio/unlock.ts). Called inside the effect, never during render, and only for file
@@ -48,6 +50,9 @@ export function useAudioClock(song: Song | null, opts: AudioClockOptions) {
   const [ended, setEnded] = useState(false);
   const latest = useRef(opts);
   latest.current = opts;
+  const rate = song
+    ? effectivePlaybackRate(song) * (appliesPlaybackRate(song.source) ? (opts.speed ?? 1) : 1)
+    : 1;
   const offsets = useRef<ClockOffsets>({
     latencyMs: 0,
     syncOffsetMs: 0,
@@ -58,12 +63,16 @@ export function useAudioClock(song: Song | null, opts: AudioClockOptions) {
     latencyMs: opts.latencyMs,
     syncOffsetMs: song?.syncOffsetMs ?? 0,
     choreoOffsetMs: song?.choreo.offsetMs ?? 0,
-    rate: song ? effectivePlaybackRate(song) : 1,
+    rate,
   };
 
   useEffect(() => {
     src.current?.setVolume(opts.volume);
   }, [opts.volume]);
+
+  useEffect(() => {
+    if (state === "ready") src.current?.setRate?.(rate);
+  }, [rate, state]);
 
   const songId = song?.id;
   useEffect(() => {
@@ -131,11 +140,16 @@ export function useAudioClock(song: Song | null, opts: AudioClockOptions) {
     [],
   );
 
+  /** Jumps to a game time (choreography time), not before the start of the audio. */
+  const seekMs = useCallback((gameMs: number) => {
+    src.current?.seek(Math.max(0, audioTimeMs(gameMs, offsets.current)));
+  }, []);
+
   /** Shows a start failure (e.g. `play()` rejected with a real error) like a runtime error. */
   const reportError = useCallback((message: string) => {
     setError(message);
     setState("error");
   }, []);
 
-  return { source: src, state, error, ended, timeMs, reportError };
+  return { source: src, state, error, ended, timeMs, seekMs, rate, reportError };
 }

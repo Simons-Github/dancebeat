@@ -1,7 +1,9 @@
 import {
   Bone,
+  AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
+  CanvasTexture,
   CapsuleGeometry,
   Color,
   ExtrudeGeometry,
@@ -14,6 +16,8 @@ import {
   Skeleton,
   SkinnedMesh,
   SphereGeometry,
+  Sprite,
+  SpriteMaterial,
   TorusGeometry,
 } from "three";
 
@@ -28,6 +32,7 @@ import {
   type PartName,
   type RigBone,
 } from "./body";
+import { GLOW_JOINTS, type GlowJoint } from "./joints";
 import type { Joints, MotionSample } from "./motion";
 import { createRigPose, poseRig } from "./rig";
 
@@ -36,20 +41,27 @@ export interface FigureColors {
   secondary: string;
 }
 
-/** Joints that can light up; named like the joints in `Joints`. */
-export const GLOW_JOINTS = [
-  "leftShoulder",
-  "rightShoulder",
-  "leftElbow",
-  "rightElbow",
-  "leftHip",
-  "rightHip",
-  "leftKnee",
-  "rightKnee",
-] as const;
-export type GlowJoint = (typeof GLOW_JOINTS)[number];
-
 let sharedBody: BodyPart[] | null = null;
+
+let sharedGlow: CanvasTexture | null = null;
+
+/** Soft round light, shared by all figures. */
+function glowTexture(): CanvasTexture {
+  if (sharedGlow) return sharedGlow;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, "rgba(255,255,255,1)");
+    g.addColorStop(0.35, "rgba(255,255,255,0.55)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+  }
+  sharedGlow = new CanvasTexture(canvas);
+  return sharedGlow;
+}
 
 function star(points: number, outer: number, inner: number): Shape {
   const s = new Shape();
@@ -72,7 +84,8 @@ export class Figure {
   private readonly bones: Bone[];
   private readonly rig = createRigPose();
   private readonly materials = new Map<string, MeshStandardMaterial>();
-  private readonly glow = new Map<GlowJoint, Mesh<SphereGeometry, MeshStandardMaterial>>();
+  private readonly glow = new Map<GlowJoint, Sprite>();
+  private readonly glowColor = new Color();
   private readonly own: { dispose(): void }[] = [];
   /** Joint positions of the last `update`. */
   joints: Joints | null = null;
@@ -113,7 +126,7 @@ export class Figure {
   }
 
   private material(
-    name: PartName | "lens" | "frame" | "phones" | "lips" | "teeth" | "print",
+    name: PartName | "lens" | "frame" | "phones" | "lips" | "teeth" | "print" | "eye",
   ): MeshStandardMaterial {
     const look = COACH3D.material[name];
     const m = new MeshPhysicalMaterial({
@@ -127,6 +140,12 @@ export class Figure {
     if (this.ghost) {
       m.transparent = true;
       m.opacity = COACH3D.ghostOpacity;
+      m.depthWrite = false;
+    }
+    if (name === "lens") {
+      // Tinted glass: the eyes stay visible.
+      m.transparent = true;
+      m.opacity = COACH3D.lensOpacity;
       m.depthWrite = false;
     }
     this.materials.set(name, m);
@@ -163,15 +182,33 @@ export class Figure {
     const frame = this.material("frame");
     const phones = this.material("phones");
     const mouth = this.material("lips");
+    const eye = this.material("eye");
+    const shine = this.material("teeth");
     for (const s of [1, -1]) {
+      // Eye, its highlight and a brow, seen through the tinted glass.
       onHead(
-        new SphereGeometry(0.031, 28, 18).scale(1.14, 0.94, 0.2),
+        new SphereGeometry(0.0135, 20, 14).scale(0.86, 1.25, 0.4),
+        eye,
+        [s * 0.038, 0.006, 0.0995],
+        s * 0.3,
+      );
+      onHead(new SphereGeometry(0.0042, 10, 8), shine, [s * 0.038 + 0.004, 0.0135, 0.1045]);
+      onHead(
+        new TorusGeometry(0.022, 0.0034, 8, 16, Math.PI * 0.55)
+          .rotateZ(Math.PI * 0.225)
+          .scale(1, 0.6, 1),
+        eye,
+        [s * 0.042, 0.036, 0.096],
+        s * 0.3,
+      );
+      onHead(
+        new SphereGeometry(0.033, 28, 18).scale(1.14, 0.94, 0.22),
         lens,
         [s * 0.041, 0.008, 0.101],
         s * 0.3,
       );
       onHead(
-        new TorusGeometry(0.031, 0.0052, 12, 40).scale(1.14, 0.94, 1),
+        new TorusGeometry(0.033, 0.005, 12, 40).scale(1.14, 0.94, 1),
         frame,
         [s * 0.041, 0.008, 0.103],
         s * 0.3,
@@ -204,14 +241,22 @@ export class Figure {
       return g;
     };
     const flat = { depth: 0.004, bevelEnabled: false, curveSegments: 20, steps: 1 };
-    onHead(bend(new ExtrudeGeometry(smile, flat), 7), mouth, [0, -0.052, 0.1035]);
+    onHead(
+      bend(new ExtrudeGeometry(smile, flat).scale(1.3, 1.25, 1), 7),
+      mouth,
+      [0, -0.052, 0.1035],
+    );
     const teeth = new Shape();
     teeth.moveTo(-0.0235, -0.0015);
     teeth.quadraticCurveTo(0, -0.0068, 0.0235, -0.0015);
     teeth.quadraticCurveTo(0.018, -0.0095, 0.012, -0.011);
     teeth.quadraticCurveTo(0, -0.0135, -0.012, -0.011);
     teeth.quadraticCurveTo(-0.018, -0.0095, -0.0235, -0.0015);
-    onHead(bend(new ExtrudeGeometry(teeth, flat), 7), this.material("teeth"), [0, -0.052, 0.1047]);
+    onHead(
+      bend(new ExtrudeGeometry(teeth, flat).scale(1.3, 1.25, 1), 7),
+      shine,
+      [0, -0.052, 0.1047],
+    );
     onHead(
       new TorusGeometry(0.122, 0.0105, 12, 48, Math.PI).scale(0.95, 1.13, 1),
       phones,
@@ -225,7 +270,7 @@ export class Figure {
       bevelThickness: 0.003,
       bevelSegments: 2,
     });
-    add("chest", print, this.material("print"), [0, -0.235, 0.124]);
+    add("chest", print, this.material("print"), [0, -0.235, 0.14]);
   }
 
   setColors({ accent, secondary }: FigureColors) {
@@ -241,45 +286,50 @@ export class Figure {
       return;
     }
     const b = new Color(secondary);
+    this.glowColor.copy(b).lerp(white, 0.35);
+    for (const m of this.glow.values()) m.material.color.copy(this.glowColor);
     set("skin", new Color(COACH3D.skin));
     set("hair", b.clone().lerp(white, 0.15));
     set("top", a);
-    set("trim", a.clone().lerp(new Color(COACH3D.ink), 0.22));
+    set("trim", a.clone().lerp(white, 0.6));
     set("pants", a.clone().lerp(new Color(COACH3D.denim), 0.94));
     set("lips", new Color(COACH3D.lips));
     set("shoes", white);
     set("soles", b);
-    set("lens", new Color(COACH3D.ink));
+    set("lens", b.clone().lerp(white, 0.2));
+    set("eye", new Color(COACH3D.ink));
     set("frame", b);
     set("print", b);
     set("teeth", white);
     set("phones", a.clone().lerp(white, 0.8));
   }
 
-  /** Lights up joints in a colour; null switches one off. Missing entries stay as they are. */
-  setGlow(levels: Partial<Record<GlowJoint, string | null>>) {
-    for (const [joint, color] of Object.entries(levels) as [GlowJoint, string | null][]) {
+  /** Lights up joints, 0..1. Joints without an entry go dark. */
+  setGlow(levels: Partial<Record<GlowJoint, number>>) {
+    for (const joint of GLOW_JOINTS) {
+      const level = levels[joint] ?? 0;
       let m = this.glow.get(joint);
       if (!m) {
-        if (!color) continue;
-        const g = new SphereGeometry(0.1, 20, 14);
-        const mat = new MeshStandardMaterial({
-          transparent: true,
-          opacity: 0.55,
-          depthTest: false,
-        });
-        m = new Mesh(g, mat);
+        if (level <= 0) continue;
+        m = new Sprite(
+          new SpriteMaterial({
+            map: glowTexture(),
+            color: this.glowColor,
+            transparent: true,
+            blending: AdditiveBlending,
+            depthTest: false,
+            depthWrite: false,
+          }),
+        );
         m.renderOrder = 5;
-        this.own.push(g, mat);
+        this.own.push(m.material);
         this.glow.set(joint, m);
         this.group.add(m);
+        if (this.joints) m.position.set(...this.joints[joint]);
       }
-      m.visible = color !== null;
-      if (color) {
-        m.material.color.set(color);
-        m.material.emissive.set(color);
-        m.material.emissiveIntensity = 0.9;
-      }
+      m.visible = level > 0.02;
+      m.material.opacity = level * COACH3D.glow.opacity;
+      m.scale.setScalar(COACH3D.glow.radius * 2 * (0.7 + 0.5 * level));
     }
   }
 

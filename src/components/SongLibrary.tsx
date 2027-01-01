@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Settings } from "lucide-react";
+import { GraduationCap, Settings } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 
 import { getSettings, saveSettings } from "@/lib/settings";
 
+import { DancingCoach } from "@/components/coach/DancingCoach";
 import { CaseStones, StrapLoop } from "@/components/DeviceDecor";
 import { Glint, HeartGem, StarGem } from "@/components/Gems";
 import { SongBanner } from "@/components/SongBanner";
@@ -159,6 +160,22 @@ export function SongLibrary({
                     </AnimatePresence>
                   </div>
                 </div>
+                {selected && selected.choreo.moves.length > 0 && (
+                  <>
+                    <DancingCoach
+                      song={selected}
+                      className="pointer-events-none absolute -inset-x-[30%] -top-[22%] -bottom-[6%]"
+                    />
+                    <Link
+                      to="/practice/$songId"
+                      params={{ songId: selected.id }}
+                      className="candy absolute -bottom-[4%] -left-[34%] z-10 flex h-12 items-center gap-2 rounded-full px-4 text-lg landscape:-left-[20%] font-bold whitespace-nowrap outline-none focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-6"
+                    >
+                      <GraduationCap aria-hidden />
+                      {t("practice.open")}
+                    </Link>
+                  </>
+                )}
                 <HeartGem className="absolute -right-[6%] bottom-[2%] w-[30%] rotate-12 drop-shadow-md" />
                 <StarGem className="absolute -top-[2%] -left-[5%] w-[19%] -rotate-12 drop-shadow-md" />
                 <Glint className="absolute top-[4%] right-0 w-[13%]" />

@@ -1,14 +1,17 @@
 import type { GameResult } from "../types";
+import type { RunRecording } from "./recording";
 
 /**
  * Small in-memory hand-over between screens (not persisted; highscore and stars are stored in the
  * song by `recordResult` in results.ts before the result is handed over):
  * - the final result for /result/$songId,
+ * - the recorded movement of that round for /replay/$songId (never stored),
  * - whether the setup may start the game on its own. After "Abbrechen" in the countdown the
  *   setup would otherwise send the player straight back into the game; auto-start stays off for
  *   that song until the next manual "Los geht's".
  */
 let lastResult: GameResult | null = null;
+let lastRun: RunRecording | null = null;
 const autoStartOff = new Set<string>();
 
 export function setLastResult(r: GameResult) {
@@ -17,6 +20,14 @@ export function setLastResult(r: GameResult) {
 
 export function getLastResult(songId: string): GameResult | null {
   return lastResult?.songId === songId ? lastResult : null;
+}
+
+export function setLastRun(r: RunRecording | null) {
+  lastRun = r;
+}
+
+export function getLastRun(songId: string): RunRecording | null {
+  return lastRun?.songId === songId ? lastRun : null;
 }
 
 export function disarmAutoStart(songId: string) {
@@ -33,5 +44,6 @@ export function isAutoStartArmed(songId: string) {
 
 export function resetSessionForTests() {
   lastResult = null;
+  lastRun = null;
   autoStartOff.clear();
 }

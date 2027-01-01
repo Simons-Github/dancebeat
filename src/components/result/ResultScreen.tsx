@@ -1,12 +1,13 @@
 import { useEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "framer-motion";
-import { Home, RotateCcw, Trophy } from "lucide-react";
+import { Clapperboard, Home, RotateCcw, Trophy } from "lucide-react";
 
 import { Glint, HeartGem, StarGem } from "@/components/Gems";
 import { LevelBars } from "@/components/PlayerDisplay";
 import { Button } from "@/components/ui/button";
 import { ChromeStar } from "@/components/Y2KIcons";
+import { getLastRun } from "@/lib/game/session";
 import { localeOf, useT, type MessageKey } from "@/lib/i18n";
 import { rankTitle } from "@/lib/scoring";
 import type { GameResult, Rating } from "@/lib/types";
@@ -133,6 +134,18 @@ export function ResultScreen({ result: r }: { result: GameResult }) {
           <p className="jelly-ink text-lg font-bold">
             {t("shell.result.maxCombo")} <span className="tabular-nums">{r.maxCombo}</span>
           </p>
+          {getLastRun(r.songId) && (
+            <Button
+              asChild
+              size="lg"
+              className="candy h-14 w-full gap-2 rounded-2xl text-xl font-bold focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-6"
+            >
+              <Link to="/replay/$songId" params={{ songId: r.songId }}>
+                <Clapperboard aria-hidden />
+                {t("replay.open")}
+              </Link>
+            </Button>
+          )}
           <div className="flex flex-wrap justify-center gap-4 pb-2">
             <Button asChild size="lg" variant="ghost" className={BTN}>
               <Link to="/setup/$songId" params={{ songId: r.songId }}>

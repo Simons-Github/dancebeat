@@ -26,6 +26,9 @@ export const enSettings = {
     "Positive: the pictograms arrive later. This helps when Bluetooth headphones delay the sound. A sync test that measures the value will follow later.",
   "settings.audio.latencyReset": "Reset",
   "settings.display.title": "Display",
+  "settings.display.stage.label": "3D stage",
+  "settings.display.stage.hint":
+    "The coach dances large on the stage, your camera picture is small. Off: camera full screen.",
   "settings.display.skeleton.label": "Show skeleton",
   "settings.display.skeleton.hint": "Draws your detected joints over the camera image.",
   "settings.display.beatPulse.label": "Beat pulse on the edge",

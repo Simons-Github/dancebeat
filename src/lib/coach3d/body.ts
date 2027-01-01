@@ -45,9 +45,9 @@ const thigh = L.leftThigh;
 const shin = L.leftShin;
 const ankleY = -thigh - shin;
 /** Centre of the head above the shoulder line. */
-export const HEAD_Y = 0.25;
+export const HEAD_Y = 0.262;
 /** The head is drawn larger than life, as in most dance games: the face stays readable. */
-export const HEAD_SCALE = 1.34;
+export const HEAD_SCALE = 1.42;
 
 /** Joint a rig bone turns about, in the rest pose (pelvis at the origin, arms sideways). */
 export const REST: Record<RigBone, Vec3> = {
@@ -197,7 +197,7 @@ function shapes(): { name: PartName; sdf: Sdf; min: Vec3; max: Vec3; bones?: Rig
     );
   const torso = blend(
     0.09,
-    limb([0, 0.1, 0], [0, y - 0.11, 0], 0.166, 0.156, 0.8),
+    limb([0, 0.12, 0], [0, y - 0.11, 0], 0.186, 0.16, 0.77),
     limb([-sx * 0.62, y - 0.055, 0], [sx * 0.62, y - 0.055, 0], 0.088, 0.088, 0.95),
   );
   const hood = blend(
@@ -226,15 +226,27 @@ function shapes(): { name: PartName; sdf: Sdf; min: Vec3; max: Vec3; bones?: Rig
     both(0.001, (s) =>
       blend(
         0.01,
-        limb([s * (hx * 0.9 + 0.098), -0.1, 0], [s * (hx + 0.089), -thigh, 0.004], 0.011, 0.011),
-        limb([s * (hx + 0.089), -thigh, 0.004], [s * (hx + 0.101), ankleY + 0.06, 0], 0.011, 0.011),
+        limb(
+          [s * (hx * 0.76 + 0.101), -0.08, 0],
+          [s * (hx * 1.02 + 0.087), -thigh, 0.004],
+          0.006,
+          0.006,
+          2.6,
+        ),
+        limb(
+          [s * (hx * 1.02 + 0.087), -thigh, 0.004],
+          [s * (hx * 1.06 + 0.097), ankleY + 0.055, 0],
+          0.006,
+          0.006,
+          2.6,
+        ),
       ),
     ),
     // Ribbed hem of the hoodie.
     (x, yy, z) =>
       hypotBox(Math.hypot(x, z / 0.74) - 0.186, Math.abs(yy + 0.022) - 0.02) * 0.74 - 0.01,
     both(0.001, (s) =>
-      limb([s * 0.032, y - 0.03, 0.126], [s * 0.037, y - 0.16, 0.144], 0.0075, 0.0075),
+      limb([s * 0.032, y - 0.03, 0.13], [s * 0.037, y - 0.16, 0.15], 0.0075, 0.0095),
     ),
   );
   // Wide trousers that fall over the shoe.

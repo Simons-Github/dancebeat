@@ -42,6 +42,7 @@ export class CoachStage {
   private readonly camera = new PerspectiveCamera(28, 1, 0.1, 30);
   private readonly rim: SpotLight;
   private readonly ring: Mesh<RingGeometry, MeshBasicMaterial> | null = null;
+  private floorMaterial: MeshStandardMaterial | null = null;
   private readonly own: { dispose(): void }[] = [];
   private readonly center = new Vector3(0, 0.9, 0);
   private yaw = 0;
@@ -105,6 +106,7 @@ export class CoachStage {
         roughness: 0.28,
         metalness: 0.2,
       });
+      this.floorMaterial = mat;
       const floor = new Mesh(disc, mat);
       floor.receiveShadow = true;
       const ringShape = new RingGeometry(1.2, 1.25, 96).rotateX(-Math.PI / 2);
@@ -126,6 +128,7 @@ export class CoachStage {
     this.ghost?.setColors(colors);
     this.rim.color = new Color(colors.secondary).lerp(new Color(0xffffff), 0.35);
     this.ring?.material.color.set(colors.accent);
+    this.floorMaterial?.color.set(COACH3D.floor).lerp(new Color(colors.accent), COACH3D.floorTint);
   }
 
   /** Size in CSS pixels. */

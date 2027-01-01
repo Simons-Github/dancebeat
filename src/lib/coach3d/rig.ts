@@ -69,7 +69,7 @@ export function poseRig(out: RigPose, { pose, pelvis }: MotionSample): Joints {
     set(`${s}UpperArm`, v(j[`${s}Shoulder`]).add(up), upper);
     set(`${s}Forearm`, j[`${s}Elbow`], fore);
     // Relaxed wrist: the hand hangs a little towards the palm.
-    const droop = new Quaternion().setFromAxisAngle(FORWARD, s === "left" ? -0.22 : 0.22);
+    const droop = new Quaternion().setFromAxisAngle(FORWARD, s === "left" ? -0.12 : 0.12);
     set(`${s}Hand`, j[`${s}Wrist`], fore.clone().multiply(droop));
 
     const thigh = swing(hip, DOWN, world(`${s}Thigh`));

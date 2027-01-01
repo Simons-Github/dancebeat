@@ -44,7 +44,7 @@ function Frame({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const immersive = path.startsWith("/play/");
   // Menu and result are the player device itself and carry their own wordmark and settings knob.
-  const device = path === "/" || path.startsWith("/result/");
+  const device = path === "/" || /^\/(result|practice|replay)\//.test(path);
   const style = {
     "--song": theme.accent,
     "--song-2": theme.secondary,

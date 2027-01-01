@@ -595,7 +595,7 @@ describe("Spielscreen mit YouTube-Quelle", () => {
     await renderAt(`/play/${SONG_ID}?sim=1`);
     const host = screen.getByLabelText("YouTube-Video");
     expect(host).toHaveClass("bottom-0", "right-0");
-    expect(screen.getByRole("img", { name: "Coach" })).toHaveClass("bottom-0", "left-0");
+    expect(screen.getByRole("img", { name: "Coach" })).toBeInTheDocument();
     expect(audio.opts?.container).toBe(host);
     await advance(5100);
     expect(phase()).toBe("playing");

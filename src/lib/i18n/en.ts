@@ -1,5 +1,6 @@
 import { enCommon } from "./en/common";
 import { enEditor } from "./en/editor";
+import { enPractice } from "./en/practice";
 import { enSettings } from "./en/settings";
 import { enShell } from "./en/shell";
 import { enSongs } from "./en/songs";
@@ -12,4 +13,5 @@ export const en = {
   ...enSettings,
   ...enSongs,
   ...enEditor,
+  ...enPractice,
 } satisfies Record<keyof typeof de, string>;

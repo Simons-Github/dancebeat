@@ -46,3 +46,13 @@ export function watchConsole(page: Page): string[] {
   });
   return out;
 }
+
+/** Id of a song of the library by its title, read from the menu. */
+export async function songIdOf(page: Page, url: string, title: string): Promise<string> {
+  await page.goto(url);
+  await page.getByRole("button", { name: title }).first().click();
+  const href = await page.locator('a[href^="/setup/"]').first().getAttribute("href");
+  const id = href?.split("/").at(-1);
+  if (!id) throw new Error(`no song "${title}"`);
+  return id;
+}
