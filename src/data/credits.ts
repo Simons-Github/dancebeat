@@ -105,16 +105,14 @@ const PIXEL_FONT_CREDIT: Credit = {
   links: [{ label: "Pixelify Sans", href: "https://github.com/eifetx/Pixelify-Sans" }],
 };
 
-// Base mesh of the coach (scripts/coach/blender/build.py). CC0 asks for no credit; named anyway.
+// The coach's model (rigged by scripts/coach/blender/meshy.py). Made on a paid Meshy plan, which
+// leaves it to us; named anyway.
 const MODEL_CREDIT: Credit = {
   title: "3D-Figur des Coachs",
   lines: [
-    "Grundkörper aus „Human Base Meshes“ von Blender Studio (CC0 1.0), für DanceBeat umgeformt, neu gewichtet und mit eigener Kleidung und Frisur versehen.",
+    "Eigenes Modell, mit Meshy aus einem Bildentwurf erzeugt und für DanceBeat mit einem Skelett versehen.",
   ],
-  links: [
-    { label: "Blender Demo Files", href: "https://www.blender.org/download/demo-files/" },
-    { label: "CC0 1.0", href: "https://creativecommons.org/publicdomain/zero/1.0/" },
-  ],
+  links: [{ label: "Meshy", href: "https://www.meshy.ai" }],
 };
 
 const PACKAGES_CREDIT: Credit = {

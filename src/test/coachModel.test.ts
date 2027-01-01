@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { Vector3 } from "three";
+import { Matrix4, Vector3 } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import gold from "@/data/demos/gold-in-my-pocket.choreo.json";
@@ -39,6 +39,44 @@ describe("coach model", () => {
     for (const bone of own)
       model.rest[bone].forEach((v, i) => expect(v).toBeCloseTo(REST[bone][i]!, 3));
     expect(Object.keys(model.rest).sort()).toEqual([...RIG].sort());
+  });
+
+  it("binds the A-posed mesh onto the skeleton", () => {
+    // At rest a bone sits at its joint, unturned: sleeves must lie level, trousers must hang.
+    const moved = RIG.map((b) =>
+      new Matrix4().makeTranslation(...model.rest[b]).multiply(model.bind[b]),
+    );
+    const found = { forearm: 0, shin: 0 };
+    for (const { geometry } of model.parts) {
+      const position = geometry.getAttribute("position");
+      const index = geometry.getAttribute("skinIndex");
+      const weight = geometry.getAttribute("skinWeight");
+      for (let i = 0; i < position.count; i++) {
+        const p = new Vector3();
+        for (let k = 0; k < 4; k++)
+          p.addScaledVector(
+            new Vector3()
+              .fromBufferAttribute(position, i)
+              .applyMatrix4(moved[index.getComponent(i, k)]!),
+            weight.getComponent(i, k),
+          );
+        const main = RIG[index.getX(i)]!;
+        if (weight.getX(i) < 0.9) continue;
+        const side = main.startsWith("left") ? 1 : -1;
+        if (main.endsWith("Forearm")) {
+          found.forearm++;
+          expect(side * p.x).toBeGreaterThan(REST.leftForearm[0] - 0.08);
+          expect(Math.hypot(p.y - REST.leftForearm[1], p.z)).toBeLessThan(0.14);
+        }
+        if (main.endsWith("Shin")) {
+          found.shin++;
+          expect(p.y).toBeLessThan(REST.leftShin[1] + 0.1);
+          expect(Math.hypot(p.x - side * REST.leftShin[0], p.z)).toBeLessThan(0.22);
+        }
+      }
+    }
+    expect(found.forearm).toBeGreaterThan(100);
+    expect(found.shin).toBeGreaterThan(100);
   });
 
   it("points arms and legs like the source pose (under 1°)", () => {
@@ -99,6 +137,8 @@ describe("prepareBody", () => {
     await prepareBody();
     expect(sharedModel()).toBeNull();
     vi.stubGlobal("fetch", () => Promise.resolve(new Response(data())));
+    // jsdom cannot decode pictures.
+    vi.stubGlobal("createImageBitmap", () => Promise.resolve({ width: 1, height: 1 }));
     await prepareBody();
     expect(sharedModel()?.parts.length).toBeGreaterThan(0);
   });

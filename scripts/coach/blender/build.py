@@ -1,4 +1,6 @@
-"""Builds public/coach/coach.glb, the 3D coach of DanceBeat.
+"""No longer used: public/coach/coach.glb now comes from meshy.py.
+
+Builds the earlier coach, modelled in code.
 
 Base: "Human Base Meshes" v1.4.1 by Blender Studio (CC0), mesh GEO-body_female_stylized.
     https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip

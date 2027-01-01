@@ -30,6 +30,7 @@ import { GLOW_JOINTS, type GlowJoint } from "./joints";
 import type { Joints, MotionSample } from "./motion";
 import { createRigPose, poseRig } from "./rig";
 import { Swing } from "./swing";
+import { tintViolet } from "./tint";
 
 export interface FigureColors {
   accent: string;
@@ -74,6 +75,8 @@ type ModelMaterial = keyof typeof COACH3D.model;
 interface Look {
   color: string;
   mix?: readonly [string, number];
+  /** Which of the model's pictures the part wears. */
+  maps?: "all" | "color";
   roughness: number;
   metalness?: number;
   clearcoat?: number;
@@ -93,7 +96,7 @@ const SWINGING: [RigBone, [number, number, number]][] = [
 ];
 
 /**
- * The dancing figure on a shared skeleton: the model from Blender, or, if that could not be
+ * The dancing figure on a shared skeleton: the rigged model, or, if that could not be
  * loaded, the toy figure generated in code with its glasses and headphones.
  */
 export class Figure {
@@ -105,10 +108,11 @@ export class Figure {
   private readonly glowColor = new Color();
   private readonly own: { dispose(): void }[] = [];
   private readonly rest: typeof REST;
-  /** `model`: built in Blender; `code`: the stand-in. */
+  /** `model`: loaded from coach.glb; `code`: the stand-in. */
   readonly kind: "model" | "code";
   private readonly swings: { bone: RigBone; tip: Vector3; swing: Swing }[] = [];
   private lastMs = 0;
+  private readonly tints: ((accent: Color) => void)[] = [];
   /** Joint positions of the last `update`. */
   joints: Joints | null = null;
 
@@ -123,7 +127,10 @@ export class Figure {
       b.updateMatrixWorld(true);
       return b;
     });
-    const inverses = this.bones.map((b) => new Matrix4().copy(b.matrixWorld).invert());
+    // The model brings its own bind matrices: its mesh is stored in an A-pose.
+    const inverses = this.bones.map((b) =>
+      model ? model.bind[b.name as RigBone] : new Matrix4().copy(b.matrixWorld).invert(),
+    );
     const skeleton = new Skeleton(this.bones, inverses);
     this.group.add(...this.bones);
     const parts: [BufferGeometry, MeshStandardMaterial][] = model
@@ -180,6 +187,18 @@ export class Figure {
       m.depthWrite = false;
     }
     if (look.double) m.side = DoubleSide;
+    const textures = sharedModel()?.textures;
+    if (look.maps && textures) {
+      m.map = textures.color;
+      if (look.maps === "all") {
+        m.normalMap = textures.normal;
+        // The model has no tangents; three derives them, mirrored against glTF.
+        m.normalScale.set(1, -1);
+        m.roughnessMap = textures.orm;
+        m.metalnessMap = textures.orm;
+      }
+      this.tints.push(tintViolet(m));
+    }
     this.materials.set(name, m);
     this.own.push(m);
     return m;
@@ -336,6 +355,7 @@ export class Figure {
     this.glowColor.copy(b).lerp(white, 0.35);
     for (const m of this.glow.values()) m.material.color.copy(this.glowColor);
     if (this.kind === "model") {
+      for (const tint of this.tints) tint(a);
       for (const [name, m] of this.materials) {
         const look: Look = COACH3D.model[name as ModelMaterial];
         const song = look.color === "accent" ? a : look.color === "secondary" ? b : null;

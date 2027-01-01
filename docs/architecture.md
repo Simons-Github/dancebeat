@@ -1042,7 +1042,7 @@ Figur. Alles läuft im Browser, nichts davon verlässt das Gerät.
   Quelle hat keine verlässliche Position im Raum, deshalb folgt sie aus den Füßen: der tiefere Fuß
   steht und rutscht nicht. Echte Sprünge gehen dadurch verloren. `front` zeigt das Spiegelbild
   (wie der 2D-Coach), `back` den ungespiegelten Körper von hinten.
-- `model.ts`: lädt `public/coach/coach.glb` (in Blender gebaut, siehe unten) vom eigenen Origin.
+- `model.ts`: lädt `public/coach/coach.glb` (siehe unten) vom eigenen Origin.
   Die Datei steht im Precache des Service Workers; `sharedBody.ts` lädt sie einmal je Besuch und
   teilt die Geometrie zwischen allen Figuren.
 - Rückfall: Kommt das Modell nicht (Fehler, nach 15 s keine Antwort, Datei passt nicht zum Rig),
@@ -1087,18 +1087,25 @@ Prüfskripte in `scripts/coach/` (eigenes headless Chrome, nie die echte Kamera)
 
 ### Coach-Modell bauen
 
-`scripts/coach/blender/build.py` erzeugt `public/coach/coach.glb` (Blender 4.4). Grundkörper ist
-`GEO-body_female_stylized` aus „Human Base Meshes“ 1.4.1 von Blender Studio (CC0); das Paket wird
-nicht eingecheckt, Adresse und SHA-256 stehen im Skript. Das Skript formt den Körper auf das
-App-Skelett um, setzt die Gewichte und baut Kleidung, Haare und Zubehör selbst.
+`scripts/coach/blender/meshy.py` erzeugt `public/coach/coach.glb` aus einem eigenen Modell, das
+mit Meshy (Image-to-3D, bezahlter Tarif) entstanden ist. Die Quelldatei (40 MB) wird nicht
+eingecheckt; Name und SHA-256 stehen im Skript.
 
 ```bash
-/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup -Y <Paket>/human_base_meshes_bundle.blend --python scripts/coach/blender/build.py -- public/coach/coach.glb
+/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup -Y --python scripts/coach/blender/meshy.py -- <Quelle.glb> public/coach/coach.glb
 ```
 
+Das Netz bleibt in der A-Pose des Modells. Jeder Knochen bekommt eine Bind-Matrix, die es auf das
+App-Skelett (T-Pose) trägt, so wird die Haut nur einmal verformt. Die Gelenkpunkte sind am
+Quellmodell abgemessen und passen zu keinem anderen. Wie viel eines Punkts zum Arm gehört,
+verläuft entlang der Oberfläche, damit der Ärmel nicht an der Jacke zieht. Die Bilder (Farbe 2048,
+Normalen 1024, Rauheit und Metall 512 Pixel, WebP) liegen ohne glTF-Textur in der Datei und werden
+in `model.ts` geladen. `tint.ts` gibt den violetten Flächen die Akzentfarbe des Songs.
+`build.py` ist der Bau der früheren, selbst modellierten Figur und wird nicht mehr verwendet.
+
 Regeln für die Datei (Test `coachModel.test.ts`): höchstens 40.000 Dreiecke und 1,5 MB, ein Netz je
-Material, Materialnamen wie in `COACH3D.model` (`src/theme.ts`, dort kommen alle Farben her),
-Gelenke ohne Drehung. Aktuell rund 39.900 Dreiecke und 800 kB, ohne Draco oder meshopt.
+Material, Materialnamen wie in `COACH3D.model` (`src/theme.ts`), Gelenke ohne Drehung. Aktuell
+30.000 Dreiecke und rund 1,3 MB, ohne Draco oder meshopt.
 
 ## Choreografie-Editor (Etappe 8d-1)
 

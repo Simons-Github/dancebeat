@@ -1,4 +1,4 @@
-"""Geometry, skinning and GLB helpers for build.py (runs inside Blender's Python).
+"""Geometry, skinning and GLB helpers for meshy.py and build.py (run inside Blender's Python).
 
 World system as in the app: x toward the dancer's left, y up, z toward the viewer; metres,
 origin at the pelvis.
@@ -187,8 +187,11 @@ def catmull(points, steps):
 # ---------------------------------------------------------------- GLB
 
 
-def write_glb(path, joints, meshes, materials):
-    """`joints`: [(name, rest position)]. `meshes`: Mesh with `weights`. One primitive per material."""
+def write_glb(path, joints, meshes, materials, inverses=None, images=()):
+    """`joints`: [(name, rest position)]. `meshes`: Mesh with `weights` (and `uv` if textured). One
+    primitive per material. `inverses`: bind matrices (4x4) if the mesh is not in the joints' rest
+    pose. `images`: (name, mime type, bytes), kept in the file without a glTF texture, so that the
+    app loads them itself."""
     index = {name: i for i, (name, _) in enumerate(joints)}
     blob = bytearray()
     views, accessors = [], []
@@ -224,7 +227,7 @@ def write_glb(path, joints, meshes, materials):
     primitives, gltf_materials = [], []
     triangles = vertices = 0
     for name in sorted(groups):
-        pos, nrm, ji, jw, tri = [], [], [], [], []
+        pos, nrm, ji, jw, tri, uvs = [], [], [], [], [], []
         base = 0
         for mesh in groups[name]:
             t = mesh.triangles()
@@ -237,6 +240,8 @@ def write_glb(path, joints, meshes, materials):
             weights = mesh.weights(mesh.v[used])
             pos.append(mesh.v[used])
             nrm.append(normals)
+            if getattr(mesh, "uv", None) is not None:
+                uvs.append(mesh.uv[used])
             for w in weights:
                 best = sorted(w.items(), key=lambda kv: -kv[1])[:4]
                 total = sum(v for _, v in best)
@@ -261,6 +266,9 @@ def write_glb(path, joints, meshes, materials):
             "JOINTS_0": add(np.array(ji, np.uint8), 34962, 5121, "VEC4"),
             "WEIGHTS_0": add(np.array(jw, np.uint8), 34962, 5121, "VEC4", normalized=True),
         }
+        if uvs:
+            uv16 = np.round(np.vstack(uvs) * 65535).astype(np.uint16)
+            attributes["TEXCOORD_0"] = add(uv16, 34962, 5123, "VEC2", normalized=True)
         indices = add(
             tri.reshape(-1).astype(np.uint16 if short else np.uint32),
             34963,
@@ -275,15 +283,18 @@ def write_glb(path, joints, meshes, materials):
             {"attributes": attributes, "indices": indices, "material": len(gltf_materials) - 1}
         )
 
-    inverse = np.zeros((len(joints), 16), np.float32)
-    for i, (_, p) in enumerate(joints):
-        inverse[i] = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -p[0], -p[1], -p[2], 1]
+    if inverses is None:
+        inverses = [np.eye(4) for _ in joints]
+        for m, (_, p) in zip(inverses, joints):
+            m[:3, 3] = [-x for x in p]
+    # glTF stores matrices column by column.
+    inverse = np.array([np.asarray(m).T.reshape(16) for m in inverses], np.float32)
     inverse_acc = add(inverse, None, 5126, "MAT4")
     # Joints are flat siblings without rotation: the app computes world transforms itself.
     nodes = [{"name": n, "translation": [float(x) for x in p]} for n, p in joints]
     nodes.append({"name": "coach", "mesh": 0, "skin": 0})
     gltf = {
-        "asset": {"version": "2.0", "generator": "DanceBeat scripts/coach/blender/build.py"},
+        "asset": {"version": "2.0", "generator": "DanceBeat scripts/coach/blender"},
         "extensionsUsed": ["KHR_mesh_quantization"],
         "extensionsRequired": ["KHR_mesh_quantization"],
         "scene": 0,
@@ -296,6 +307,12 @@ def write_glb(path, joints, meshes, materials):
         "bufferViews": views,
         "buffers": [{"byteLength": len(blob)}],
     }
+    for name, mime, data in images:
+        while len(blob) % 4:
+            blob.append(0)
+        views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(data)})
+        blob.extend(data)
+        gltf.setdefault("images", []).append({"name": name, "mimeType": mime, "bufferView": len(views) - 1})
     while len(blob) % 4:
         blob.append(0)
     gltf["buffers"][0]["byteLength"] = len(blob)

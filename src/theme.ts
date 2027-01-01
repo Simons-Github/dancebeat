@@ -373,37 +373,21 @@ export const COACH3D = {
    * `mix` blends it toward a second color by the given share.
    */
   model: {
-    skin: { color: "#C6875F", roughness: 0.6, sheen: 0.35 },
-    lips: { color: "#B25650", roughness: 0.45, clearcoat: 0.25 },
-    blush: { color: "#E0605F", roughness: 0.7, opacity: 0.34 },
-    navel: { color: "#8A5235", roughness: 0.7 },
-    mouth: { color: "#3A0E16", roughness: 0.9 },
-    teeth: { color: "#F4F1EC", roughness: 0.3, clearcoat: 0.5 },
-    eyeWhite: { color: "#F2F0F4", roughness: 0.2, clearcoat: 1 },
-    irisRim: { color: "#0A0408", roughness: 0.15, clearcoat: 1 },
-    iris: { color: "#26121C", roughness: 0.15, clearcoat: 1 },
-    ink: { color: "#0E0716", roughness: 0.5 },
-    shine: { color: "#FFFFFF", roughness: 0.2, glow: 0.9 },
-    hair: { color: "#241630", roughness: 0.38, clearcoat: 0.4 },
-    hairStreak: { color: "accent", mix: ["#FFFFFF", 0.25], roughness: 0.38, clearcoat: 0.4 },
-    top: { color: "#17131F", roughness: 0.75, sheen: 0.4 },
-    jacket: { color: "#D5D9E4", metalness: 0.85, roughness: 0.27, clearcoat: 0.6, env: 2.2 },
-    panel: { color: "accent", roughness: 0.34, clearcoat: 0.8, double: true },
-    pants: {
-      color: "accent",
-      mix: ["#140B26", 0.83],
-      roughness: 0.62,
-      clearcoat: 0.1,
+    // The painted model; violet areas of its picture take the song's accent (coach3d/tint.ts).
+    figure: {
+      // Below white: the stage light would bleach the painted skin.
+      color: "#CFC8C6",
+      maps: "all",
+      roughness: 1,
+      metalness: 1,
+      env: 0.75,
       double: true,
     },
-    cord: { color: "accent", mix: ["#FFFFFF", 0.2], roughness: 0.5 },
-    frame: { color: "#C9CCD8", metalness: 0.9, roughness: 0.22, env: 2 },
-    lens: { color: "accent", roughness: 0.06, metalness: 0.3, clearcoat: 1, opacity: 0.45 },
-    shoe: { color: "#F1EFF5", roughness: 0.4, clearcoat: 0.6 },
-    sole: { color: "accent", roughness: 0.36, clearcoat: 0.6 },
-    clipPink: { color: "#FF2E93", roughness: 0.3, clearcoat: 1 },
-    clipYellow: { color: "#FFB800", roughness: 0.3, clearcoat: 1 },
-    clipCyan: { color: "#00BFD8", roughness: 0.3, clearcoat: 1 },
+    // Frame of the glasses, its lenses and the eyeballs behind them.
+    rim: { color: "accent", mix: ["#140B26", 0.45], roughness: 0.36, metalness: 0.3 },
+    lens: { color: "accent", mix: ["#FFFFFF", 0.15], roughness: 0.17, opacity: 0.22 },
+    eye: { color: "#FFFFFF", maps: "color", roughness: 0.52, double: true },
+    eyeBack: { color: "#BFA690", roughness: 0.6, double: true },
   },
   /** Soft parts of the model that swing after the head: spring, damping (per second) and limit. */
   swing: { stiffness: 140, damping: 12, maxRad: 0.35 },
