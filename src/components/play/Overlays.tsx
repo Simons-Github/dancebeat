@@ -121,6 +121,7 @@ export function PauseMenu({
   cameraError,
   skeleton,
   beatPulse,
+  stage,
   danceVideo = null,
   danceVideoLarge = null,
   onResume,
@@ -129,6 +130,7 @@ export function PauseMenu({
   onRetryCamera,
   onSkeleton,
   onBeatPulse,
+  onStage,
   onDanceVideo,
   onDanceVideoLarge,
 }: {
@@ -138,7 +140,9 @@ export function PauseMenu({
   /** null: no skeleton (movement mode), the switch is hidden. */
   skeleton: boolean | null;
   beatPulse: boolean;
-  /** null: the song has no dance video, the switch is hidden. */
+  /** The large 3D coach; it takes the place of the dance video. */
+  stage: boolean;
+  /** null: the song has no dance video or the stage is on, the switch is hidden. */
   danceVideo?: boolean | null;
   /** null: no dance video or it is switched off, the switch is hidden. */
   danceVideoLarge?: boolean | null;
@@ -148,6 +152,7 @@ export function PauseMenu({
   onRetryCamera: () => void;
   onSkeleton: (v: boolean) => void;
   onBeatPulse: (v: boolean) => void;
+  onStage: (v: boolean) => void;
   onDanceVideo?: (v: boolean) => void;
   onDanceVideoLarge?: (v: boolean) => void;
 }) {
@@ -201,6 +206,12 @@ export function PauseMenu({
               {t("shell.pause.pulse")}
             </Label>
             <Switch id="toggle-pulse" checked={beatPulse} onCheckedChange={onBeatPulse} />
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor="toggle-stage" className="text-base">
+              {t("settings.display.stage.label")}
+            </Label>
+            <Switch id="toggle-stage" checked={stage} onCheckedChange={onStage} />
           </div>
           {danceVideo !== null && onDanceVideo && (
             <div className="flex items-center justify-between gap-3">

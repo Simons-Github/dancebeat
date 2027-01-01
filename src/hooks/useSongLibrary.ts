@@ -5,6 +5,7 @@ import {
   useQueryClient,
   type QueryFunctionContext,
 } from "@tanstack/react-query";
+import { clearPractice } from "@/lib/lesson/progress";
 import { songRepository } from "@/lib/library/repository";
 import { markDemoDeleted, seedDemos } from "@/data/demo";
 import { audioTiming, regenerateSong } from "@/lib/library/regenerate";
@@ -88,6 +89,7 @@ export function useSongLibrary() {
       // A mark left behind by a failed delete is harmless: seeding only adds missing demos.
       markDemoDeleted(s.id);
       await songRepository.delete(s.id);
+      clearPractice(s.id);
       await refreshAfterWrite();
     },
     [refreshAfterWrite],

@@ -324,3 +324,56 @@ export const CONFETTI = {
  * than the gameplay pulse (PULSE_DECAY_MS) so the flash onset is easier to compare with the beat.
  */
 export const SYNC_PREVIEW = { decayMs: 180, scale: 1.12 } as const;
+
+/** The 3D coach (src/lib/coach3d): look of the materials and the light. */
+export const COACH3D = {
+  white: "#FFFFFF",
+  ink: "#120B22",
+  skin: "#B9794F",
+  lips: "#5A2A22",
+  denim: "#1E1B3A",
+  floor: "#1B1330",
+  /** Share of the song color in the stage floor. */
+  floorTint: 0.3,
+  exposure: 1.05,
+  /** Pixel density in the game, where the pose detection needs the GPU as well. */
+  gamePixelRatio: 1.5,
+  /** Camera height angle and its limits, and the turn per dragged pixel (radians). */
+  pitch: 0.07,
+  minPitch: 0,
+  maxPitch: 0.9,
+  turnPerPx: 0.009,
+  /** Look of a joint that lights up. */
+  glow: { radius: 0.13, opacity: 0.6 },
+  ambient: 0.55,
+  key: 2.4,
+  rim: 34,
+  shadow: 0.35,
+  /** Two figures side by side: distance of each from the middle, and how much larger the stage is. */
+  pair: { offset: 0.62, stage: 1.5 },
+  lensOpacity: 0.42,
+  material: {
+    skin: { roughness: 0.62, metalness: 0, clearcoat: 0, sheen: 0.3 },
+    hair: { roughness: 0.5, metalness: 0, clearcoat: 0.25, sheen: 0 },
+    top: { roughness: 0.92, metalness: 0, clearcoat: 0, sheen: 0.6 },
+    trim: { roughness: 0.95, metalness: 0, clearcoat: 0, sheen: 0.5 },
+    pants: { roughness: 0.9, metalness: 0, clearcoat: 0, sheen: 0.35 },
+    shoes: { roughness: 0.45, metalness: 0, clearcoat: 0.4, sheen: 0 },
+    soles: { roughness: 0.4, metalness: 0, clearcoat: 0.5, sheen: 0 },
+    print: { roughness: 0.4, metalness: 0, clearcoat: 0.6, sheen: 0 },
+    lips: { roughness: 0.6, metalness: 0, clearcoat: 0, sheen: 0 },
+    teeth: { roughness: 0.3, metalness: 0, clearcoat: 0.5, sheen: 0 },
+    eye: { roughness: 0.15, metalness: 0, clearcoat: 1, sheen: 0 },
+    lens: { roughness: 0.06, metalness: 0.3, clearcoat: 1, sheen: 0 },
+    frame: { roughness: 0.2, metalness: 0.1, clearcoat: 1, sheen: 0 },
+    phones: { roughness: 0.25, metalness: 0.2, clearcoat: 1, sheen: 0 },
+  },
+} as const;
+
+/** Behind the coach in the game: spotlight from above, the song colors towards the edges. */
+export const STAGE_BACKGROUND = [
+  "radial-gradient(60% 45% at 50% 62%, color-mix(in srgb, var(--song) 55%, transparent), transparent 75%)",
+  "radial-gradient(90% 60% at 15% 0%, color-mix(in srgb, var(--song-2) 45%, transparent), transparent 70%)",
+  "radial-gradient(90% 60% at 90% 5%, color-mix(in srgb, var(--song) 60%, transparent), transparent 70%)",
+  "linear-gradient(180deg, color-mix(in srgb, var(--song) 30%, #120b22), #120b22 85%)",
+].join(", ");

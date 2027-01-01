@@ -90,6 +90,17 @@ sie für den gewählten Song im Display.
   dort der sichtbare YouTube-Player (Box `max(200px, …)` in der rechten unteren Ecke, also mindestens 200 × 200 px, Vorgabe der YouTube-API).
 - Dezenter Beat-Puls am Rand. Countdown 3-2-1, Pause-Button. Kein Scrollen.
 
+## 3D-Coach und Bühne (Etappe 18)
+
+- Spielzeugfigur mit großem Kopf, Brille, Kopfhörern, Hoodie und weiter Hose in den Songfarben.
+  Werte nur in `COACH3D` (`src/theme.ts`).
+- Menü: Der Coach tanzt vor der Disc, daneben „Üben“.
+- Spiel: dunkle Bühne in Songfarben, Coach groß, Kamerabild als Karte unten links. Abschaltbar
+  mit „3D-Bühne“; dann gilt das Layout oben mit Vollbildkamera und auf Wunsch Tanzvideo.
+- Üben und Replay: Coach oben oder links, Gerät mit Display und Tasten unten oder rechts.
+  Im Replay trägt „Du“ die vertauschten Songfarben.
+- Screens blenden kurz über (View Transitions), nicht bei reduzierter Bewegung.
+
 ## Ergebnis-Screen
 
 Das Ergebnis ist derselbe Player: Songtitel, großes Display mit Rangtitel zwischen Noten,

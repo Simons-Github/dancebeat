@@ -3,9 +3,9 @@
 import { frameAt } from "../../src/lib/pose.ts";
 import { MOVE_WINDOW_MS } from "../../src/lib/scorer.ts";
 import { accuracyPoints } from "../../src/lib/scoring.ts";
+import { dtwDeviation } from "../../src/lib/sequence.ts";
 import type { Angles } from "../../src/lib/types.ts";
 import { anglesBetween, movementTimes } from "../../src/lib/movement.ts";
-import { dtwDeviation } from "../ml/baselines.ts";
 import { auc, similarity, type ScoredRow } from "../ml/metrics.ts";
 import { liveSamples, moveDeviations, referenceChoreo, type TimedAngles } from "./metrics.ts";
 import type { Take } from "./summary.ts";

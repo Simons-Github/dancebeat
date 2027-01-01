@@ -300,6 +300,7 @@ Abbrechen im Countdown ──▶ /setup/$songId
 | Songs inkl. Choreografie         | IndexedDB `dancebeat`, Store `songs`          | `SongRepository`               |
 | Audiodateien (auch Tanzvideos)   | IndexedDB, Store `blobs`                      | `SongRepository.getAudio`      |
 | Einstellungen                    | `localStorage` `dancebeat.settings`           | `useSettings`                  |
+| Übungsergebnisse je Abschnitt    | `localStorage` `dancebeat.practice`           | `lib/lesson/progress.ts`       |
 | Gelöschte Demo-Songs (IDs)       | `localStorage` `dancebeat.deletedDemos`       | `seedDemos`, `markDemoDeleted` |
 | Version der Demo-Audiodaten      | `localStorage` `dancebeat.demoAudioVersion`   | `seedDemos`                    |
 | Version der Demo-Choreografien   | `localStorage` `dancebeat.demoChoreoVersions` | `seedDemos`                    |
@@ -1032,6 +1033,48 @@ Ohne Argumente liest es alle `*.posetrack.json` aus `$DANCEBEAT_POSETRACK_DIR` (
   des Repos.
 - Ausgabe als JSON in `eval-results/eval-video.json`.
 
+## 3D-Coach, Üben und Replay (Etappe 18)
+
+Aus den 3D-Posen einer Choreografie (`Frame.pose3d`, auch aus importierten Videos) tanzt eine
+Figur. Alles läuft im Browser, nichts davon verlässt das Gerät.
+
+- `src/lib/coach3d/motion.ts` (ohne Three.js): `MotionTrack` setzt die Posen auf einen Boden. Die
+  Quelle hat keine verlässliche Position im Raum, deshalb folgt sie aus den Füßen: der tiefere Fuß
+  steht und rutscht nicht. Echte Sprünge gehen dadurch verloren. `front` zeigt das Spiegelbild
+  (wie der 2D-Coach), `back` den ungespiegelten Körper von hinten.
+- `body.ts`, `surface.ts`: erzeugen die Figur im Code (keine fremden Modelle). `body.worker.ts`
+  rechnet das außerhalb des Hauptthreads, `sharedBody.ts` hält das Ergebnis für alle Figuren.
+- `figure.ts`, `stage.ts`: Three.js. Der Chunk `stage` (ca. 157 kB gzip) lädt erst mit dem ersten
+  Coach und liegt im Offline-Cache.
+- `CoachView` zeichnet genau eine Leinwand, hält außerhalb des Bildes an und gibt den
+  WebGL-Kontext beim Verlassen frei. Ohne WebGL, nach verlorenem Kontext und bei Songs ohne
+  `pose3d` erscheint der 2D-Coach. `PaceMeter` schaltet bei dauerhaft unter etwa 38 Bildern/s
+  einmalig auf einfache Auflösung ohne Schatten.
+- `DancingCoach` im Menü läuft ohne Musik nach der Bilduhr. Das ist Dekoration und keine Spielzeit.
+
+`/practice/$songId` (`PracticeScreen`): `lessonSections` teilt den Tanz in Achter und markiert
+Wiederholungen; gespeichert wird davon nichts. Ein Durchgang beginnt vier Schläge vor dem Abschnitt
+und wird mit dem `Scorer` des Spiels bewertet (`ratePass`). Das Tempo setzt `AudioSource.setRate`;
+Spotify kann das nicht, YouTube nur bei Songs ohne eigenes Tempo. `?section=n` öffnet einen
+Abschnitt. Die besten Ergebnisse liegen in `localStorage` unter `dancebeat.practice` (zod-geprüft)
+und verschwinden mit dem Song.
+
+`/replay/$songId`: `RunRecorder` schreibt während der Runde Winkel und 3D-Pose mit, **nur im
+Arbeitsspeicher** (`session.ts`), bis zur nächsten Runde oder zum Neuladen. Gezeigt werden Coach
+und Spieler nebeneinander, dazu die Abschnitte mit dem größten Abstand
+([scoring.md](scoring.md#gelenk-feedback-etappe-18)).
+
+Prüfskripte in `scripts/coach/` (eigenes headless Chrome, nie die echte Kamera):
+
+| Skript                 | Zweck                                                                              |
+| ---------------------- | ---------------------------------------------------------------------------------- |
+| `e2e.ts`               | Video importieren, üben, mit Video als Kamera tanzen, Ergebnis, Replay             |
+| `switch.ts`            | bleibt der Coach bei Song-, Ansichts- und Bühnenwechseln 3D, auch nach 20 Besuchen |
+| `fallback.ts`          | ohne WebGL, verlorener Kontext, ohne Worker                                        |
+| `perf.ts`              | Bildrate im Spiel mit laufender Erkennung, auch gebremst                           |
+| `shots.ts`, `sheet.ts` | Screenshots der Screens, Kontaktbögen der Figur                                    |
+| `eval-*.ts`            | Messungen gegen die AIST++-Mocap (Import, Abschnitte, Feedback, Tiefe)             |
+
 ## Choreografie-Editor (Etappe 8d-1)
 
 Route `/edit/$songId` (`src/routes/edit/$songId.tsx`, gleicher Aufbau wie der Sync-Test), Einstieg
@@ -1183,7 +1226,8 @@ erhalten). Keine `src/pages/` und kein `app/layout.tsx` anlegen.
 `src/routeTree.gen.ts` erzeugt das Vite-Plugin; nicht von Hand bearbeiten.
 
 Routen der App: `/` (Bibliothek), `/setup/$songId` (Aufstellhilfe), `/play/$songId` (Spiel,
-Vollbild), `/result/$songId` (Ergebnis), `/sync/$songId` (Sync-Test pro Song, siehe
+Vollbild), `/result/$songId` (Ergebnis), `/practice/$songId` (Üben) und `/replay/$songId` (Replay,
+siehe [3D-Coach](#3d-coach-üben-und-replay-etappe-18)), `/sync/$songId` (Sync-Test pro Song, siehe
 [scoring.md](scoring.md#sync-test-pro-song)), `/edit/$songId` (Choreografie-Editor, siehe
 [oben](#choreografie-editor-etappe-8d-1)), `/settings`, `/spotify-callback` (Rücksprung der
 Spotify-Anmeldung, siehe [Spotify-Anmeldung](#spotify-anmeldung-etappe-10a)).

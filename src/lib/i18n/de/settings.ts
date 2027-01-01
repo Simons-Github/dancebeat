@@ -24,13 +24,16 @@ export const deSettings = {
     "Positiv: die Piktogramme kommen später. Das hilft, wenn Bluetooth-Kopfhörer den Ton verzögern. Ein Sync-Test, der den Wert misst, folgt später.",
   "settings.audio.latencyReset": "Zurücksetzen",
   "settings.display.title": "Anzeige",
+  "settings.display.stage.label": "3D-Bühne",
+  "settings.display.stage.hint":
+    "Der Coach tanzt groß auf der Bühne, dein Kamerabild ist klein. Aus: Kamerabild im Vollbild.",
   "settings.display.skeleton.label": "Skelett anzeigen",
   "settings.display.skeleton.hint": "Zeichnet deine erkannten Gelenke über das Kamerabild.",
   "settings.display.beatPulse.label": "Beat-Puls am Rand",
   "settings.display.beatPulse.hint": "Der Bildschirmrand pulsiert im Takt der Musik.",
   "settings.display.danceVideo.label": "Tanzvideo zeigen",
   "settings.display.danceVideo.hint":
-    "Bei Songs mit Tanzvideo läuft das Video stumm statt der Strichfigur mit.",
+    "Ohne 3D-Bühne läuft bei Songs mit Tanzvideo das Video stumm statt der Strichfigur mit.",
   "settings.display.danceVideoLarge.label": "Tanzvideo groß",
   "settings.display.danceVideoLarge.hint":
     "Zeigt das Tanzvideo im Spiel größer; es verdeckt dann mehr vom Kamerabild.",

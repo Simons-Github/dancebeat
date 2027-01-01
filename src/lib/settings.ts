@@ -15,6 +15,7 @@ const D = {
   latencyMs: 0,
   skeleton: true,
   beatPulse: true,
+  stage: true,
   difficulty: "normal" as Difficulty,
   mirror: true,
   spotifyClientId: "",
@@ -46,6 +47,8 @@ export const SettingsSchema = z.object({
   skeleton: z.boolean().catch(D.skeleton),
   /** Subtle beat pulse at the screen edge during play (off with prefers-reduced-motion anyway). */
   beatPulse: z.boolean().catch(D.beatPulse),
+  /** In play, the 3D coach large on a stage and the camera small, instead of a full camera. */
+  stage: z.boolean().catch(D.stage),
   difficulty: z.enum(DIFFICULTIES).catch(D.difficulty),
   mirror: z.boolean().catch(D.mirror),
   spotifyClientId: z.string().catch(D.spotifyClientId),

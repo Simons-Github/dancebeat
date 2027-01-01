@@ -8,13 +8,8 @@ import { judge } from "@/lib/scoring";
 import type { Angles, Frame } from "@/lib/types";
 
 import { alignmentReport, beatClip } from "../../scripts/ml/alignment";
-import {
-  b0Deviation,
-  b1Deviation,
-  dtwDeviation,
-  moveSamples,
-  windowAngles,
-} from "../../scripts/ml/baselines";
+import { b0Deviation, b1Deviation, moveSamples, windowAngles } from "../../scripts/ml/baselines";
+import { dtwDeviation } from "@/lib/sequence";
 import { anglesAt, beatMs, mirrorAngles, parseClipName, type Clip } from "../../scripts/ml/clips";
 import {
   ANGLE_ORDER,

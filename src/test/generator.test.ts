@@ -363,7 +363,8 @@ describe("selectMoves", () => {
               moves[i - 1]!.iconId,
             );
         }
-  });
+    // About 3 s alone; the default 5 s is too short when everything runs at once.
+  }, 30_000);
 
   it("prefers the mirror partner right after a mirrored clip", () => {
     // Statistic: P(next move = mirror partner | move has mirrorOf and is not itself the answer

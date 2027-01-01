@@ -4,7 +4,8 @@ import * as pose from "@/lib/pose";
 import { MOVE_WINDOW_MS, Scorer } from "@/lib/scorer";
 import { GOLD_FACTOR, POINTS } from "@/lib/scoring";
 import { seededRandom, simulatedAngles, type SimOptions } from "@/lib/game/simulatedPlayer";
-import type { Choreography } from "@/lib/types";
+import { sequenceMoves } from "@/lib/sequence";
+import type { Angles, Choreography } from "@/lib/types";
 import { makeChoreo } from "./fixtures";
 
 /** Moves every second from 1000 ms on; frames at the move times (fixtures place them every 500 ms). */
@@ -236,5 +237,57 @@ describe("Bewegungs-Check", () => {
     const s = new Scorer(c, "normal", { movementCheck: true });
     for (let t = 0; t <= 4000; t += 100) s.sample(t, s.target(0)!);
     expect(s.snapshot().counts.X).toBe(0);
+  });
+});
+
+describe("Sequenzvergleich", () => {
+  // The arms swing between two poses; a move every second beat, at the same arm position.
+  const swing = (icon: string) => {
+    const c = makeChoreo(
+      Array.from({ length: 17 }, (_, i) => (i % 2 ? { la: 170, ra: 170 } : { la: 20, ra: 20 })),
+    );
+    // Not the last frame: after it the choreography stands still too.
+    const moves = c.moves.filter((_, i) => i >= 2 && i < 16 && i % 2 === 0);
+    return { ...c, moves: moves.map((m) => ({ ...m, iconId: icon })) };
+  };
+  const play = (c: Choreography, player: (t: number) => Angles | null, sequence = true) => {
+    const s = new Scorer(c, "normal", { sequence });
+    for (let t = 0; t <= 9000; t += 100) s.sample(t, player(t));
+    return s.snapshot();
+  };
+  const dancer = (c: Choreography) => (t: number) => pose.frameAt(c.frames, t)!.angles;
+
+  it("wertet den richtigen Verlauf eines importierten Videos als PERFECT", () => {
+    const c = swing("video");
+    expect(play(c, dancer(c)).counts.PERFECT).toBe(c.moves.length);
+  });
+
+  it("reicht nicht die passende Einzelpose, zählt der Weg dorthin", () => {
+    const c = swing("video");
+    const still = () => c.frames[0]!.angles;
+    expect(play(c, still, false).counts.PERFECT).toBe(c.moves.length);
+    expect(play(c, still).counts.PERFECT).toBe(0);
+  });
+
+  it("lässt generierte Choreos bei der Einzelpose", () => {
+    const c = swing("arms-up");
+    const still = () => c.frames[0]!.angles;
+    expect(play(c, still)).toEqual(play(c, still, false));
+  });
+
+  it("zählt im Editor ergänzte Moves nur in importierten Choreos mit", () => {
+    const icons = (...ids: string[]) => sequenceMoves(ids.map((iconId) => ({ iconId })));
+    expect(icons("video", "editor")).toEqual([true, true]);
+    expect(icons("arms-up", "editor")).toEqual([false, false]);
+  });
+
+  it("fällt am Songanfang auf die Einzelpose zurück und wertet Unsichtbare als X", () => {
+    const c = swing("video");
+    const early = { ...c, moves: [{ ...c.moves[0]!, timeMs: 0 }] };
+    expect(play(early, dancer(c)).counts.PERFECT).toBe(1);
+    expect(play(c, () => null).counts.X).toBe(c.moves.length);
+    // Visible only at the moment of the move: the pose fits, the sequence is not judgeable.
+    const glimpse = (t: number) => (t % 1000 === 0 ? dancer(c)(t) : null);
+    expect(play(c, glimpse).counts.X).toBe(c.moves.length);
   });
 });

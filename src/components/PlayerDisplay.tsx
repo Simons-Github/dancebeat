@@ -1,4 +1,8 @@
+import { useMemo } from "react";
+
 import { formatBpm } from "@/lib/library/newSong";
+import { learnedShare, practiceBest } from "@/lib/lesson/progress";
+import { lessonSections } from "@/lib/lesson/sections";
 import { cn } from "@/lib/utils";
 import type { Song } from "@/lib/types";
 import { useT } from "@/lib/i18n";
@@ -67,10 +71,17 @@ export function PlayerDisplay({ song, loading, className }: PlayerDisplayProps) 
   const t = useT();
   const title = loading ? " " : (song?.title ?? t("shell.banner.noSong"));
   // Tempo, level and stars stand still below; the running line carries the rest.
+  // Read on every visit of the menu: practising happens on another screen.
+  const learned = useMemo(() => {
+    if (!song) return 0;
+    const best = practiceBest(song.id, lessonSections(song.choreo));
+    return Math.round(learnedShare(best) * 100);
+  }, [song]);
   const ticker = song
     ? [
         song.artist,
         t("shell.tile.highscore", { score: song.highscore.toLocaleString(t.locale) }),
+        ...(learned > 0 ? [t("practice.learnedShare", { percent: learned })] : []),
         "",
       ].join("  ✦  ")
     : "";

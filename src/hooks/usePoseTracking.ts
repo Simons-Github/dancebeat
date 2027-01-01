@@ -14,7 +14,7 @@ import {
 import { FrameStats } from "@/lib/frameStats";
 import { createMediaPipeEstimator } from "@/lib/mediapipePoseEstimator";
 import type { PoseDelegate, PoseEstimator } from "@/lib/poseEstimator";
-import type { Landmark } from "@/lib/types";
+import type { Landmark, Landmark3d } from "@/lib/types";
 
 export type PoseStatus = "idle" | "loading" | "ready" | "error";
 
@@ -27,6 +27,8 @@ export interface PoseFrame {
 /** What the per-frame callback receives. `landmarks` is null when nobody is in the picture. */
 export interface FrameInfo {
   landmarks: Landmark[] | null;
+  /** World landmarks of the same person (metres), if the estimator gives any. Never stored. */
+  world?: Landmark3d[] | null;
   aspect: number;
   /** Pixel size of the video the landmarks refer to. */
   videoWidth: number;
@@ -228,8 +230,13 @@ export function usePoseTracking(opts: PoseTrackingOptions) {
         // The model needs strictly increasing timestamps.
         lastTs = t0 > lastTs ? t0 : lastTs + 1;
         let landmarks: Landmark[] | null = null;
+        let world: Landmark3d[] | null = null;
         try {
-          landmarks = est.detect(v, lastTs);
+          if (est.detectAllWorld) {
+            const person = est.detectAllWorld(v, lastTs)[0];
+            landmarks = person?.landmarks ?? null;
+            world = person?.world ?? null;
+          } else landmarks = est.detect(v, lastTs);
           detectErrors = 0;
         } catch {
           // Skip this frame. Errors in a row mean the delegate is broken (lost WebGL context).
@@ -258,6 +265,7 @@ export function usePoseTracking(opts: PoseTrackingOptions) {
           capture != null && capture <= t0 && t0 - capture < MAX_CAPTURE_AGE_MS ? capture : t0;
         cbRef.current.onFrame?.({
           landmarks,
+          world,
           aspect: a,
           videoWidth: v.videoWidth,
           videoHeight: v.videoHeight,

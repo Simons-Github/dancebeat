@@ -1,0 +1,60 @@
+// The coach without WebGL, after a lost WebGL context, and with a blocked worker.
+// Run: bun scripts/coach/fallback.ts
+import { openApp, songIdOf, watchConsole } from "./browser.ts";
+
+const app = await openApp(5213);
+let failed = false;
+const check = (name: string, ok: boolean, detail: unknown) => {
+  failed ||= !ok;
+  console.log(ok ? "ok  " : "FAIL", name, detail);
+};
+const open = async (setup?: () => void) => {
+  const page = await app.browser.newPage({ viewport: { width: 390, height: 844 } });
+  const problems = watchConsole(page);
+  if (setup) await page.addInitScript(setup);
+  const id = await songIdOf(page, app.url, "Lemonade Skies");
+  await page.goto(`${app.url}/practice/${id}`);
+  return { page, problems };
+};
+try {
+  {
+    const { page, problems } = await open(() => {
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string) {
+        return type.startsWith("webgl") ? null : get.call(this, type);
+      } as typeof get;
+    });
+    await page.locator('[data-coach="2d"]').waitFor();
+    check(
+      "no WebGL: 2D coach",
+      true,
+      problems.filter((p) => p.startsWith("pageerror")),
+    );
+  }
+  {
+    const { page } = await open();
+    const coach = page.locator('[data-coach="3d"]');
+    await coach.waitFor();
+    await coach.evaluate((c: HTMLCanvasElement) =>
+      c.getContext("webgl2")!.getExtension("WEBGL_lose_context")!.loseContext(),
+    );
+    await page.locator('[data-coach="2d"]').waitFor();
+    check("lost context: 2D coach", true, "");
+  }
+  {
+    const { page } = await open(() => {
+      window.Worker = class {
+        constructor() {
+          throw new Error("blocked");
+        }
+      } as unknown as typeof Worker;
+    });
+    await page.locator('[data-coach="3d"]').waitFor();
+    check("no worker: 3D coach built on the main thread", true, "");
+  }
+} catch (e) {
+  check("run", false, String(e).slice(0, 400));
+} finally {
+  await app.close();
+}
+process.exitCode = failed ? 1 : 0;

@@ -1,7 +1,12 @@
 // What the tracker bench measures: angle errors of the tracker against the mocap, and what the
 // game's own Scorer makes of both. Pure logic.
 import { angleDiff, computeAngles, frameAt } from "../../src/lib/pose.ts";
-import { MOVE_WINDOW_MS, Scorer, type ScoreSnapshot } from "../../src/lib/scorer.ts";
+import {
+  MOVE_WINDOW_MS,
+  Scorer,
+  type ScorerOptions,
+  type ScoreSnapshot,
+} from "../../src/lib/scorer.ts";
 import { angleDeviation } from "../../src/lib/scoring.ts";
 import type { AngleKey, Angles, Frame, Landmark, Move } from "../../src/lib/types.ts";
 import { ANGLE_ORDER } from "../ml/features.ts";
@@ -125,13 +130,13 @@ export function moveDeviations(ref: Reference, samples: readonly TimedAngles[]):
   });
 }
 
-/** The game's own Scorer over the samples; without the movement check it rates by pose alone. */
+/** The game's own Scorer over the samples; without options it rates by pose alone. */
 export function playThrough(
   ref: Reference,
   samples: readonly TimedAngles[],
-  movementCheck = false,
+  options: ScorerOptions = {},
 ): ScoreSnapshot {
-  const scorer = new Scorer(ref, "normal", { movementCheck });
+  const scorer = new Scorer(ref, "normal", options);
   for (const s of samples) scorer.sample(s.timeMs, s.angles);
   scorer.sample((ref.moves.at(-1)?.timeMs ?? 0) + 10 * MOVE_WINDOW_MS, null);
   return scorer.snapshot();

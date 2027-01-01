@@ -455,6 +455,13 @@ export function SettingsScreen() {
 
         <Section title={t("settings.display.title")}>
           <SwitchRow
+            id="stage"
+            label={t("settings.display.stage.label")}
+            hint={t("settings.display.stage.hint")}
+            checked={settings.stage}
+            onChange={(stage) => save({ stage })}
+          />
+          <SwitchRow
             id="skeleton"
             label={t("settings.display.skeleton.label")}
             hint={t("settings.display.skeleton.hint")}

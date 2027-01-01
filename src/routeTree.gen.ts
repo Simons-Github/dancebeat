@@ -14,6 +14,8 @@ import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SpotifyCallbackRouteImport } from './routes/spotify-callback'
 import { Route as EditSongIdRouteImport } from './routes/edit/$songId'
 import { Route as PlaySongIdRouteImport } from './routes/play/$songId'
+import { Route as PracticeSongIdRouteImport } from './routes/practice/$songId'
+import { Route as ReplaySongIdRouteImport } from './routes/replay/$songId'
 import { Route as ResultSongIdRouteImport } from './routes/result/$songId'
 import { Route as SetupSongIdRouteImport } from './routes/setup/$songId'
 import { Route as SyncSongIdRouteImport } from './routes/sync/$songId'
@@ -43,6 +45,16 @@ const PlaySongIdRoute = PlaySongIdRouteImport.update({
   path: '/play/$songId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PracticeSongIdRoute = PracticeSongIdRouteImport.update({
+  id: '/practice/$songId',
+  path: '/practice/$songId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReplaySongIdRoute = ReplaySongIdRouteImport.update({
+  id: '/replay/$songId',
+  path: '/replay/$songId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResultSongIdRoute = ResultSongIdRouteImport.update({
   id: '/result/$songId',
   path: '/result/$songId',
@@ -65,6 +77,8 @@ export interface FileRoutesByFullPath {
   '/spotify-callback': typeof SpotifyCallbackRoute
   '/edit/$songId': typeof EditSongIdRoute
   '/play/$songId': typeof PlaySongIdRoute
+  '/practice/$songId': typeof PracticeSongIdRoute
+  '/replay/$songId': typeof ReplaySongIdRoute
   '/result/$songId': typeof ResultSongIdRoute
   '/setup/$songId': typeof SetupSongIdRoute
   '/sync/$songId': typeof SyncSongIdRoute
@@ -75,6 +89,8 @@ export interface FileRoutesByTo {
   '/spotify-callback': typeof SpotifyCallbackRoute
   '/edit/$songId': typeof EditSongIdRoute
   '/play/$songId': typeof PlaySongIdRoute
+  '/practice/$songId': typeof PracticeSongIdRoute
+  '/replay/$songId': typeof ReplaySongIdRoute
   '/result/$songId': typeof ResultSongIdRoute
   '/setup/$songId': typeof SetupSongIdRoute
   '/sync/$songId': typeof SyncSongIdRoute
@@ -86,6 +102,8 @@ export interface FileRoutesById {
   '/spotify-callback': typeof SpotifyCallbackRoute
   '/edit/$songId': typeof EditSongIdRoute
   '/play/$songId': typeof PlaySongIdRoute
+  '/practice/$songId': typeof PracticeSongIdRoute
+  '/replay/$songId': typeof ReplaySongIdRoute
   '/result/$songId': typeof ResultSongIdRoute
   '/setup/$songId': typeof SetupSongIdRoute
   '/sync/$songId': typeof SyncSongIdRoute
@@ -98,6 +116,8 @@ export interface FileRouteTypes {
     | '/spotify-callback'
     | '/edit/$songId'
     | '/play/$songId'
+    | '/practice/$songId'
+    | '/replay/$songId'
     | '/result/$songId'
     | '/setup/$songId'
     | '/sync/$songId'
@@ -108,6 +128,8 @@ export interface FileRouteTypes {
     | '/spotify-callback'
     | '/edit/$songId'
     | '/play/$songId'
+    | '/practice/$songId'
+    | '/replay/$songId'
     | '/result/$songId'
     | '/setup/$songId'
     | '/sync/$songId'
@@ -118,6 +140,8 @@ export interface FileRouteTypes {
     | '/spotify-callback'
     | '/edit/$songId'
     | '/play/$songId'
+    | '/practice/$songId'
+    | '/replay/$songId'
     | '/result/$songId'
     | '/setup/$songId'
     | '/sync/$songId'
@@ -129,6 +153,8 @@ export interface RootRouteChildren {
   SpotifyCallbackRoute: typeof SpotifyCallbackRoute
   EditSongIdRoute: typeof EditSongIdRoute
   PlaySongIdRoute: typeof PlaySongIdRoute
+  PracticeSongIdRoute: typeof PracticeSongIdRoute
+  ReplaySongIdRoute: typeof ReplaySongIdRoute
   ResultSongIdRoute: typeof ResultSongIdRoute
   SetupSongIdRoute: typeof SetupSongIdRoute
   SyncSongIdRoute: typeof SyncSongIdRoute
@@ -171,6 +197,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlaySongIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/practice/$songId': {
+      id: '/practice/$songId'
+      path: '/practice/$songId'
+      fullPath: '/practice/$songId'
+      preLoaderRoute: typeof PracticeSongIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/replay/$songId': {
+      id: '/replay/$songId'
+      path: '/replay/$songId'
+      fullPath: '/replay/$songId'
+      preLoaderRoute: typeof ReplaySongIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/result/$songId': {
       id: '/result/$songId'
       path: '/result/$songId'
@@ -201,6 +241,8 @@ const rootRouteChildren: RootRouteChildren = {
   SpotifyCallbackRoute: SpotifyCallbackRoute,
   EditSongIdRoute: EditSongIdRoute,
   PlaySongIdRoute: PlaySongIdRoute,
+  PracticeSongIdRoute: PracticeSongIdRoute,
+  ReplaySongIdRoute: ReplaySongIdRoute,
   ResultSongIdRoute: ResultSongIdRoute,
   SetupSongIdRoute: SetupSongIdRoute,
   SyncSongIdRoute: SyncSongIdRoute,

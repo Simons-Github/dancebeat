@@ -9,6 +9,7 @@ import { getLastResult, isAutoStartArmed, resetSessionForTests } from "@/lib/gam
 import type { PoseEstimator } from "@/lib/poseEstimator";
 import type { Song } from "@/lib/types";
 import { routeTree } from "@/routeTree.gen";
+import { saveSettings } from "@/lib/settings";
 import { makeChoreo, makeSong } from "./fixtures";
 
 const library = vi.hoisted(() => ({ songs: [] as Song[] }));
@@ -595,7 +596,7 @@ describe("Spielscreen mit YouTube-Quelle", () => {
     await renderAt(`/play/${SONG_ID}?sim=1`);
     const host = screen.getByLabelText("YouTube-Video");
     expect(host).toHaveClass("bottom-0", "right-0");
-    expect(screen.getByRole("img", { name: "Coach" })).toHaveClass("bottom-0", "left-0");
+    expect(screen.getByRole("img", { name: "Coach" })).toBeInTheDocument();
     expect(audio.opts?.container).toBe(host);
     await advance(5100);
     expect(phase()).toBe("playing");
@@ -720,6 +721,8 @@ describe("Spielscreen mit Tanzvideo (8h-2a)", () => {
   const original = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
 
   beforeEach(() => {
+    // The video shows when the 3D stage is off.
+    saveSettings({ stage: false });
     created = [];
     revoked = [];
     // jsdom has no object URLs.
@@ -853,7 +856,7 @@ describe("Spielscreen mit Tanzvideo (8h-2a)", () => {
 
   it("Einstellung Tanzvideo groß: großes Layout statt des kleinen (8h-2b-3)", async () => {
     repo.blob = new Blob(["x"], { type: "video/mp4" });
-    localStorage.setItem("dancebeat.settings", JSON.stringify({ danceVideoLarge: true }));
+    saveSettings({ danceVideoLarge: true });
     await renderAt(`/play/${SONG_ID}?sim=1`);
     await advance(10);
     const v = videoEl() as HTMLVideoElement;
@@ -896,7 +899,7 @@ describe("Spielscreen mit Tanzvideo (8h-2a)", () => {
 
   it("bei ausgeschaltetem Tanzvideo kein Schalter Tanzvideo groß", async () => {
     repo.blob = new Blob(["x"], { type: "video/mp4" });
-    localStorage.setItem("dancebeat.settings", JSON.stringify({ danceVideo: false }));
+    saveSettings({ danceVideo: false });
     await renderAt(`/play/${SONG_ID}?sim=1`);
     await advance(5100);
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));

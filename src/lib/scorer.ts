@@ -16,7 +16,15 @@ import {
   starsFor,
   type Difficulty,
 } from "./scoring";
+import { SEQUENCE_LIMITS, sequenceDeviation, sequenceMoves } from "./sequence";
 import type { Angles, Choreography, Move, Rating } from "./types";
+
+export interface ScorerOptions {
+  /** A move is X when the player stands still although the choreography moves (movement.ts). */
+  movementCheck?: boolean;
+  /** Moves of an imported video are judged by the whole second around them (sequence.ts). */
+  sequence?: boolean;
+}
 
 /** A move is judged by the best pose within ±MOVE_WINDOW_MS around its time. */
 export const MOVE_WINDOW_MS = 250;
@@ -61,14 +69,19 @@ const emptyCounts = (): Record<Rating, number> => ({ PERFECT: 0, SUPER: 0, GOOD:
  * - Non-finite times are ignored, so a broken clock never judges the whole song at once.
  * - With `movementCheck`, a move is X when the player stands still although the choreography
  *   moves (movement.ts).
+ * - With `sequence`, moves of an imported video are judged by the motion of the second around them
+ *   instead of the best single pose (sequence.ts).
  */
 export class Scorer {
   readonly moves: readonly Move[];
   private readonly targets: Angles[];
   private readonly difficulty: Difficulty;
   private readonly movementCheck: boolean;
-  /** Target angles on the grid of the movement check, per move. */
-  private readonly travelTargets: Angles[][];
+  private readonly usesHistory: boolean;
+  /** Per move: judged by sequence instead of by pose. */
+  private readonly bySequence: boolean[];
+  /** Target angles on the grid around each move, for the movement check and the sequence. */
+  private readonly gridTargets: Angles[][];
   /** The player's samples of about the last second, oldest first. */
   private history: AngleSample[] = [];
   private best: (number | null)[] = [];
@@ -87,20 +100,22 @@ export class Scorer {
     choreo: Pick<Choreography, "moves" | "frames">,
     difficulty: Difficulty = "normal",
     /**
-     * Off in the game: the check missed its target on the benchmark's fresh dancers
-     * (docs/benchmark/README.md).
+     * The game sets them (useScoring). Off by default, so the benchmark scripts can measure the
+     * pose rule on its own (docs/benchmark/README.md).
      */
-    { movementCheck = false }: { movementCheck?: boolean } = {},
+    { movementCheck = false, sequence = false }: ScorerOptions = {},
   ) {
     this.moves = choreo.moves;
     this.difficulty = difficulty;
     this.targets = choreo.moves.map((m) => frameAt(choreo.frames, m.timeMs)?.angles ?? {});
     this.movementCheck = movementCheck;
-    this.travelTargets = movementCheck
-      ? choreo.moves.map((m) =>
-          movementTimes(m.timeMs).map((t) => frameAt(choreo.frames, t)?.angles ?? {}),
-        )
-      : [];
+    this.bySequence = sequence ? sequenceMoves(choreo.moves) : choreo.moves.map(() => false);
+    this.usesHistory = movementCheck || this.bySequence.includes(true);
+    this.gridTargets = choreo.moves.map((m, i) =>
+      movementCheck || this.bySequence[i]
+        ? movementTimes(m.timeMs).map((t) => frameAt(choreo.frames, t)?.angles ?? {})
+        : [],
+    );
     this.reset();
   }
 
@@ -146,7 +161,7 @@ export class Scorer {
   sample(t: number, player: Angles | null, intensityRating?: IntensityRating): MoveResult[] {
     if (!Number.isFinite(t)) return [];
     const moves = this.moves;
-    if (this.movementCheck && !intensityRating) this.remember(t, player);
+    if (this.usesHistory && !intensityRating) this.remember(t, player);
     if (player) {
       for (let i = this.next; i < moves.length; i++) {
         const m = moves[i];
@@ -180,13 +195,20 @@ export class Scorer {
   }
 
   private ratePose(i: number, m: Move): Rating {
-    const rating = judge(this.best[i] ?? null, this.difficulty);
+    const target = this.gridTargets[i] ?? [];
+    const sequence = this.bySequence[i]
+      ? sequenceDeviation(target, this.history, m.timeMs)
+      : undefined;
+    const rating =
+      sequence === undefined
+        ? judge(this.best[i] ?? null, this.difficulty)
+        : judge(sequence, this.difficulty, SEQUENCE_LIMITS);
     if (rating === "X" || !this.movementCheck) return rating;
     const start = this.history[0]?.timeMs ?? Infinity;
     const times = movementTimes(m.timeMs);
     // Before the first sample nothing is known about the player: those grid points do not count.
     const known = times.map((t) => (t >= start - 50 ? anglesBetween(this.history, t) : {}));
-    const share = movementShare(this.travelTargets[i] ?? [], known);
+    const share = movementShare(target, known);
     return share != null && share < STILL_SHARE ? "X" : rating;
   }
 

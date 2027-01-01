@@ -4,6 +4,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useReducedMotion } from "framer-motion";
 import { ArrowLeft, Home, Pause, Settings } from "lucide-react";
 
+import { CoachView } from "@/components/coach/CoachView";
 import { Hud } from "@/components/play/Hud";
 import {
   BlockedOverlay,
@@ -27,13 +28,16 @@ import { useWakeLock } from "@/hooks/useWakeLock";
 import { PlayRefusedError } from "@/lib/audio/errors";
 import { effectivePlaybackRate } from "@/lib/audio/rate";
 import { claimSharedElement } from "@/lib/audio/unlock";
+import { frameGameTimeMs } from "@/lib/audio/clock";
+import { MatchGlow } from "@/lib/coach3d/match";
 import { scrimCss } from "@/lib/contrast";
 import { beatPulse } from "@/lib/game/beat";
 import { GameController, type GameState } from "@/lib/game/controller";
 import { drawCoach, drawPiktos, drawSkeleton } from "@/lib/game/draw";
 import { coachPose, coachView, flashSchedule, moveFigures, piktoLayout } from "@/lib/game/pikto";
 import { recordResultSafely } from "@/lib/game/results";
-import { disarmAutoStart, setLastResult } from "@/lib/game/session";
+import { RunRecorder } from "@/lib/game/recording";
+import { disarmAutoStart, setLastResult, setLastRun } from "@/lib/game/session";
 import { simulatedAngles, type SimOptions } from "@/lib/game/simulatedPlayer";
 import { createVideoFollower } from "@/lib/game/videoFollower";
 import { videoTargetMs } from "@/lib/game/videoSync";
@@ -48,12 +52,12 @@ import {
 import { vibrateFor } from "@/lib/haptics";
 import { useT } from "@/lib/i18n";
 import { MOVE_WINDOW_MS } from "@/lib/scorer";
-import { computeAngles } from "@/lib/pose";
+import { computeAngles, frameAt } from "@/lib/pose";
 import { getSettings, useSettings } from "@/lib/settings";
 import { setSfxVolume, sfx } from "@/lib/sfx";
 import type { Song } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { COACH, GAME, SCRIM } from "@/theme";
+import { COACH, COACH3D, GAME, SCRIM, STAGE_BACKGROUND } from "@/theme";
 
 /** After the last move, the game ends this long later at the latest (if the audio runs on). */
 export const END_TAIL_MS = 2000;
@@ -157,7 +161,9 @@ export function GameScreen({
   // Dance video (Etappe 8h-2a): shown, muted, in the coach slot. Its own element and object URL;
   // the music keeps playing through the shared audio element.
   const { url: videoUrl, onError: onVideoError } = useDanceVideo(song);
-  const showVideo = videoUrl !== null && settings.danceVideo;
+  /** The large 3D coach on a stage; the camera picture becomes a small card. */
+  const stage = settings.stage;
+  const showVideo = videoUrl !== null && settings.danceVideo && !stage;
   // Leaving the video (setting off, song change, unmount): stop decoding right away.
   useEffect(() => {
     if (!showVideo) return;
@@ -168,17 +174,30 @@ export function GameScreen({
   useEffect(() => setCameraId(getSettings().cameraId), []);
 
   // Detection loop callback: angles of the picture, filed under the time it was taken.
-  const onFrame = useCallback((f: FrameInfo) => {
-    const angles = f.landmarks ? computeAngles(f.landmarks, { aspect: f.aspect }) : null;
-    controllerRef.current?.pushFrame(angles, f.frameAgeMs);
-    const canvas = skeletonRef.current;
-    if (!canvas) return;
-    if (f.videoWidth && (canvas.width !== f.videoWidth || canvas.height !== f.videoHeight)) {
-      canvas.width = f.videoWidth;
-      canvas.height = f.videoHeight;
-    }
-    drawSkeleton(canvas, showSkeleton.current ? f.landmarks : null);
-  }, []);
+  // While playing it is also kept in memory for the replay, and lights up the coach's joints.
+  const [recorder] = useState(() => new RunRecorder());
+  const [match] = useState(() => new MatchGlow());
+  const coachGlow = useCallback(() => match.next(), [match]);
+  const onFrame = useCallback(
+    (f: FrameInfo) => {
+      const angles = f.landmarks ? computeAngles(f.landmarks, { aspect: f.aspect }) : null;
+      const ctl = controllerRef.current;
+      ctl?.pushFrame(angles, f.frameAgeMs);
+      if (ctl?.state.phase === "playing") {
+        const at = frameGameTimeMs(timeMs(), f.frameAgeMs, rate);
+        recorder.push(at, angles, f.world);
+        match.update(angles, frameAt(choreo.frames, at)?.angles);
+      } else match.update(null, null);
+      const canvas = skeletonRef.current;
+      if (!canvas) return;
+      if (f.videoWidth && (canvas.width !== f.videoWidth || canvas.height !== f.videoHeight)) {
+        canvas.width = f.videoWidth;
+        canvas.height = f.videoHeight;
+      }
+      drawSkeleton(canvas, showSkeleton.current ? f.landmarks : null);
+    },
+    [timeMs, rate, choreo, recorder, match],
+  );
 
   const camera = usePoseTracking({
     enabled: !noCamera && cameraId !== null,
@@ -225,6 +244,7 @@ export function GameScreen({
           maxCombo: snap.maxCombo,
           newHighscore,
         });
+        setLastRun(recorder.finish(song.id));
         toResult();
       },
     );
@@ -248,7 +268,10 @@ export function GameScreen({
       onState: (s) => {
         // Start and restart rewind the song and begin with the lead-in (count 0): measurements
         // from before belong to another song time. "Weiter" keeps them (no rewind, count 3).
-        if (s.phase === "countdown" && s.count === 0) meter.reset();
+        if (s.phase === "countdown" && s.count === 0) {
+          meter.reset();
+          recorder.reset();
+        }
         if (s.phase === "playing") playedRef.current = true;
         setGame(s);
       },
@@ -359,7 +382,10 @@ export function GameScreen({
         t - lastSim >= SIM_FRAME_MS
       ) {
         lastSim = t;
-        ctl.pushFrame(simulatedAngles(choreo, t, sim), 0);
+        const angles = simulatedAngles(choreo, t, sim);
+        ctl.pushFrame(angles, 0);
+        recorder.push(t, angles, null);
+        match.update(angles, frameAt(choreo.frames, t)?.angles);
         const canvas = skeletonRef.current;
         if (canvas) {
           if (canvas.width !== 720) canvas.width = canvas.height = 720;
@@ -392,7 +418,7 @@ export function GameScreen({
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [timeMs, choreo, figures, flashes, view, reducedMotion, sim, song.bpm, rate]);
+  }, [timeMs, choreo, figures, flashes, view, reducedMotion, sim, song.bpm, rate, recorder, match]);
 
   // The music broke (load or runtime error): stop timers and playback; the overlay explains.
   useEffect(() => {
@@ -495,9 +521,11 @@ export function GameScreen({
         cameraError={noCamera ? null : camera.error}
         skeleton={motion ? null : settings.skeleton}
         beatPulse={settings.beatPulse}
-        danceVideo={videoUrl ? settings.danceVideo : null}
+        stage={stage}
+        onStage={(v) => saveSettings({ stage: v })}
+        danceVideo={videoUrl && !stage ? settings.danceVideo : null}
         onDanceVideo={(v) => saveSettings({ danceVideo: v })}
-        danceVideoLarge={videoUrl && settings.danceVideo ? settings.danceVideoLarge : null}
+        danceVideoLarge={showVideo ? settings.danceVideoLarge : null}
         onDanceVideoLarge={(v) => saveSettings({ danceVideoLarge: v })}
         onResume={() => controllerRef.current?.resume()}
         onRestart={() => controllerRef.current?.restart()}
@@ -517,7 +545,18 @@ export function GameScreen({
       aria-label={t("shell.game.aria", { title: song.title })}
     >
       {/* Camera picture (mirrored like a mirror) with skeleton. */}
-      <div className={cn("absolute inset-0", settings.mirror && "-scale-x-100")}>
+      {stage && (
+        <div aria-hidden className="absolute inset-0" style={{ background: STAGE_BACKGROUND }} />
+      )}
+      <div
+        className={cn(
+          stage
+            ? "absolute bottom-[max(env(safe-area-inset-bottom),0.75rem)] left-[max(env(safe-area-inset-left),1rem)] z-10 aspect-[3/4] w-[clamp(5.5rem,24vw,11rem)] overflow-hidden rounded-2xl ring-2 ring-white/80 landscape:w-[clamp(4.5rem,min(13vw,30dvh),13rem)]"
+            : "absolute inset-0",
+          stage && motion && "hidden",
+          settings.mirror && "-scale-x-100",
+        )}
+      >
         {!noCamera && (
           <video
             ref={camera.videoRef}
@@ -535,16 +574,20 @@ export function GameScreen({
           />
         )}
       </div>
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0"
-        style={{ background: choreo.accentColor, opacity: GAME.tint }}
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0"
-        style={{ background: vignette }}
-      />
+      {!stage && (
+        <>
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0"
+            style={{ background: choreo.accentColor, opacity: GAME.tint }}
+          />
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0"
+            style={{ background: vignette }}
+          />
+        </>
+      )}
       <div
         ref={pulseRef}
         aria-hidden
@@ -596,6 +639,19 @@ export function GameScreen({
                   ? "h-[min(56vw,40dvh)] w-full landscape:h-full landscape:max-h-[min(34vw,75dvh)] landscape:w-[min(60vw,125dvh)]"
                   : "h-[min(36vw,28dvh)] w-[min(64vw,50dvh)] landscape:h-[min(23vw,42dvh)] landscape:w-[min(40vw,75dvh)]",
               )}
+            />
+          ) : stage ? (
+            <CoachView
+              choreo={choreo}
+              timeMs={timeMs}
+              label={t("shell.game.coach")}
+              floor
+              bpm={pulseOn.current ? song.bpm : 0}
+              rate={rate}
+              glow={coachGlow}
+              maxPixelRatio={COACH3D.gamePixelRatio}
+              // To the screen edges, so the stage has no visible cut.
+              className="absolute -top-2 -left-4 h-[calc(100%+2rem)] w-[calc(100%+2rem)]"
             />
           ) : (
             <canvas

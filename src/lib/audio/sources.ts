@@ -19,6 +19,11 @@ export interface AudioSource {
   seek(ms: number): void;
   getTimeMs(): number;
   setVolume(v: number): void;
+  /**
+   * Changes the speed while loaded (practice mode); the clock follows at once. Missing on sources
+   * that always play at normal speed (Spotify).
+   */
+  setRate?(rate: number): void;
   onEnded(cb: () => void): void;
   /** Called when playback breaks after a successful `load()` (connection lost, decode error). */
   onError(cb: (message: string) => void): void;
@@ -232,6 +237,15 @@ class ElementSource implements AudioSource {
   getTimeMs() {
     return this.clock.get();
   }
+  setRate(rate: number) {
+    if (rate === this.rate) return;
+    this.rate = rate;
+    // Take the position first: up to here the clock ran at the old rate.
+    this.clock.sync(this.el.currentTime * 1000, !this.el.paused && !this.waiting, true);
+    this.clock.setRate(rate);
+    this.el.defaultPlaybackRate = rate;
+    this.el.playbackRate = rate;
+  }
   setVolume(v: number) {
     this.el.volume = v;
     // iOS ignores `volume`; a routed element is controlled through its gain instead.
@@ -325,6 +339,7 @@ export const YT_PLAY_TIMEOUT_MS = 4000;
 export const YT_LOAD_TIMEOUT_MS = 15000;
 
 const YT_STATE_UNSTARTED = -1;
+const YT_STATE_PLAYING = 1;
 
 interface PendingPlay {
   promise: Promise<void>;
@@ -460,6 +475,20 @@ class YouTubeSource implements AudioSource {
     if (this.rate === 1 || !player) return;
     if (player.getPlaybackRate() !== this.rate) player.setPlaybackRate(this.rate);
   }
+  setRate(rate: number) {
+    if (rate === this.rate) return;
+    // Its confirmation is still on the way and will come after this request.
+    if (this.rate !== this.confirmedRate) this.supersededRates.push(this.rate);
+    this.rate = rate;
+    this.rateRetried = false;
+    this.clock.sync(this.currentMs(), this.ytState === YT_STATE_PLAYING, true);
+    this.clock.setRate(rate);
+    // Before onReady, load() applies the rate itself.
+    if (this.ready) this.player?.setPlaybackRate(rate);
+  }
+  /** Last speed the player reported, and speeds asked for before the current one. */
+  private confirmedRate = 1;
+  private supersededRates: number[] = [];
   private rateErrorText() {
     const shown = String(this.rate).replace(".", ",");
     return t("songs.audio.youtube.rate", { rate: shown });
@@ -470,6 +499,13 @@ class YouTubeSource implements AudioSource {
    * ~0.3 s without ever hard-resyncing, so playback stops with an error instead.
    */
   private rateChanged(actual: number) {
+    this.confirmedRate = actual;
+    if (actual === this.rate) this.supersededRates = [];
+    const late = this.supersededRates.indexOf(actual);
+    if (late >= 0) {
+      this.supersededRates.splice(0, late + 1);
+      return;
+    }
     if (this.destroyed || !this.ready || this.rateFailed || actual === this.rate) return;
     if (!this.rateRetried) {
       this.rateRetried = true;
