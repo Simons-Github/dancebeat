@@ -35,7 +35,9 @@ function fakeCamera() {
   const play = HTMLMediaElement.prototype.play;
   HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
     // The music element: has a blob source, and is neither the camera nor a camera preview.
-    if (this !== cam && !this.srcObject && this.src && this.loop === false) music = this;
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    if (this !== cam && !this.srcObject && this.src && !this.loop) music = this;
+    (window as unknown as { music: unknown }).music = music;
     return play.call(this);
   };
   // One camera for the whole visit: the app opens it per screen (twice under StrictMode).
@@ -124,7 +126,15 @@ try {
   log("practice pass:", await p.getByTestId("pass-result").innerText());
   await shot("practice");
   await p.getByRole("button", { name: /^0,5/ }).click();
-  log("rate:", await p.evaluate(() => document.querySelector("audio")?.playbackRate ?? "detached"));
+  log(
+    "rate:",
+    await p.evaluate(async () => {
+      const el = (window as unknown as { music: HTMLMediaElement }).music;
+      const [a, t] = [el.currentTime, performance.now()];
+      await new Promise((r) => setTimeout(r, 1000));
+      return `${el.playbackRate}, measured ${(((el.currentTime - a) * 1000) / (performance.now() - t)).toFixed(2)}`;
+    }),
+  );
   await p.getByRole("button", { name: "Von hinten" }).click();
   await p.waitForTimeout(2500);
   await shot("practice-behind");

@@ -9,9 +9,10 @@ import { useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/practice/$songId")({
   // `?section=3` opens a section directly (from the replay); anything unusable is the first one.
-  validateSearch: (search: Record<string, unknown>): { section?: number } => {
+  validateSearch: (search: Record<string, unknown>): { section?: number | undefined } => {
     const n = Number(search["section"]);
-    return Number.isInteger(n) && n >= 0 ? { section: n } : {};
+    // Named even when unusable: the router would otherwise pass the raw value through.
+    return { section: Number.isInteger(n) && n >= 0 ? n : undefined };
   },
   component: Practice,
 });

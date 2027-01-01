@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { MotionTrack, type CoachSide } from "@/lib/coach3d/motion";
 import type { CoachStage } from "@/lib/coach3d/stage";
 import type { GlowJoint } from "@/lib/coach3d/joints";
+import { PaceMeter } from "@/lib/coach3d/pace";
 import { beatPulse } from "@/lib/game/beat";
 import { drawCoach } from "@/lib/game/draw";
 import { coachPose, coachView } from "@/lib/game/pikto";
@@ -82,16 +83,18 @@ export function CoachView({
     let raf = 0;
     let stage: CoachStage | null = null;
     let onScreen = true;
+    const pace = new PaceMeter();
     const size = new ResizeObserver(() => stage?.resize(canvas.clientWidth, canvas.clientHeight));
     const seen = new IntersectionObserver(([e]) => (onScreen = e?.isIntersecting ?? true));
     const onLost = (e: Event) => {
       e.preventDefault();
       setFailed(true);
     };
-    const loop = () => {
+    const loop = (frameMs: number) => {
       raf = requestAnimationFrame(loop);
       const now = latest.current;
-      if (!stage || !onScreen || !now.track) return;
+      if (!stage || !onScreen || !now.track) return pace.reset();
+      if (pace.tooSlow(frameMs)) stage.simplify(canvas.clientWidth, canvas.clientHeight);
       const t = now.timeMs();
       const levels = now.glow?.();
       if (levels) stage.figure.setGlow(levels);
@@ -103,17 +106,20 @@ export function CoachView({
       stage.render(now.track.at(t), shown);
     };
     void import("@/lib/coach3d/stage").then(
-      (m) => {
+      async (m) => {
         if (gone) return;
         try {
-          stage = new m.CoachStage(canvas, {
+          const built = await m.createStage(canvas, {
             colors: { accent, secondary },
             floor,
             maxPixelRatio,
             partner: withPartner,
           });
+          // Left while the figure was being built.
+          if (gone) return built.dispose();
+          stage = built;
         } catch {
-          setFailed(true); // no WebGL
+          if (!gone) setFailed(true); // no WebGL
           return;
         }
         stageRef.current = stage;

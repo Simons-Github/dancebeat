@@ -22,16 +22,8 @@ import {
 } from "three";
 
 import { COACH3D } from "@/theme";
-import {
-  HEAD_SCALE,
-  HEAD_Y,
-  REST,
-  RIG,
-  buildBody,
-  type BodyPart,
-  type PartName,
-  type RigBone,
-} from "./body";
+import { HEAD_SCALE, HEAD_Y, REST, RIG, type PartName, type RigBone } from "./body";
+import { sharedBody } from "./sharedBody";
 import { GLOW_JOINTS, type GlowJoint } from "./joints";
 import type { Joints, MotionSample } from "./motion";
 import { createRigPose, poseRig } from "./rig";
@@ -40,8 +32,6 @@ export interface FigureColors {
   accent: string;
   secondary: string;
 }
-
-let sharedBody: BodyPart[] | null = null;
 
 let sharedGlow: CanvasTexture | null = null;
 
@@ -91,7 +81,6 @@ export class Figure {
   joints: Joints | null = null;
 
   constructor(colors: FigureColors) {
-    sharedBody ??= buildBody();
     this.bones = RIG.map((name) => {
       const b = new Bone();
       b.name = name;
@@ -102,7 +91,7 @@ export class Figure {
     const inverses = this.bones.map((b) => new Matrix4().copy(b.matrixWorld).invert());
     const skeleton = new Skeleton(this.bones, inverses);
     this.group.add(...this.bones);
-    for (const part of sharedBody) {
+    for (const part of sharedBody()) {
       const g = new BufferGeometry();
       g.setAttribute("position", new BufferAttribute(part.positions, 3));
       g.setAttribute("normal", new BufferAttribute(part.normals, 3));

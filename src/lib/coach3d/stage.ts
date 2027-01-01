@@ -23,6 +23,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { COACH3D } from "@/theme";
 import { Figure, type FigureColors } from "./figure";
 import type { MotionSample } from "./motion";
+import { prepareBody } from "./sharedBody";
 
 export interface StageOptions {
   colors: FigureColors;
@@ -32,6 +33,12 @@ export interface StageOptions {
   maxPixelRatio?: number;
   /** Second figure (the player) next to the coach, in the swapped colors. */
   partner?: boolean;
+}
+
+/** Like the constructor, but builds the figure off the main thread first. */
+export async function createStage(canvas: HTMLCanvasElement, opts: StageOptions) {
+  await prepareBody();
+  return new CoachStage(canvas, opts);
 }
 
 /** Scene, lights and camera around the figure. Draws only when `render` is called. */
@@ -50,7 +57,7 @@ export class CoachStage {
   private readonly center = new Vector3(0, 0.9, 0);
   private yaw = 0;
   private pitch = 0.07;
-  private readonly maxPixelRatio: number;
+  private maxPixelRatio: number;
 
   /** Throws if the browser offers no WebGL 2; the caller then keeps the 2D coach. */
   constructor(canvas: HTMLCanvasElement, opts: StageOptions) {
@@ -151,6 +158,16 @@ export class CoachStage {
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
+  }
+
+  /** Cheaper picture for slow devices: one pixel per CSS pixel and no shadows. */
+  simplify(width: number, height: number) {
+    this.maxPixelRatio = 1;
+    this.renderer.shadowMap.enabled = false;
+    this.scene.traverse((o) => {
+      if (o instanceof DirectionalLight) o.castShadow = false;
+    });
+    this.resize(width, height);
   }
 
   /** Orbit around the figure in radians; 0 is the front. */
