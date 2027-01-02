@@ -213,21 +213,31 @@ describe("validity grid", () => {
             expect(plan.beatPhaseMs, ctx).toBeCloseTo(phase, 6);
             expect(plan.beatPhaseMs >= 0 && plan.beatPhaseMs < beatMs, ctx).toBe(true);
 
+            // autoChoreo (B7): the phase is offsetMs, the generator runs on k · beat after it.
+            // Rounded to 0.1 ms.
+            expect(Math.abs(c.offsetMs - phase), `${ctx} offset`).toBeLessThanOrEqual(0.051);
+            const used = { ...inp, beatPhaseMs: 0, durationMs: durationMs - c.offsetMs };
+            const usedPlan = planStructure(used);
             const t = c.moves.map((m) => m.timeMs);
             expect(t.length, ctx).toBeGreaterThan(0);
             for (let i = 1; i < t.length; i++) {
               expect(t[i]! - t[i - 1]!, `${ctx} gap #${i}`).toBeGreaterThanOrEqual(MIN_MOVE_GAP_MS);
             }
             for (const x of t) {
-              const k = Math.round((x - phase) / beatMs);
-              expect(Math.abs(phase + k * beatMs - x), `${ctx} on beat`).toBeLessThanOrEqual(1);
+              const k = Math.round(x / beatMs);
+              expect(Math.abs(k * beatMs - x), `${ctx} on beat`).toBeLessThanOrEqual(1);
+              // In audio time on the given phase.
+              const audio = x + c.offsetMs;
+              const j = Math.round((audio - phase) / beatMs);
+              expect(Math.abs(phase + j * beatMs - audio), `${ctx} audio beat`).toBeLessThanOrEqual(
+                1,
+              );
             }
-            const introEnd = phase + plan.introBeats * beatMs;
-            expect(t[0]!, `${ctx} intro`).toBeGreaterThanOrEqual(introEnd - 1);
-            expect(t.at(-1)!, `${ctx} end margin`).toBeLessThanOrEqual(
+            expect(t[0]!, `${ctx} intro`).toBeGreaterThanOrEqual(usedPlan.introBeats * beatMs - 1);
+            expect(t.at(-1)! + c.offsetMs, `${ctx} end margin`).toBeLessThanOrEqual(
               durationMs - END_MARGIN_BEATS * beatMs + 1,
             );
-            // Intro rule wherever the nominal intro fits into the song.
+            // Intro rule wherever the nominal intro fits into the song (generator input).
             const nominal = phase + 4 * beatMs >= MIN_INTRO_MS ? 4 : 8;
             if (lastMoveBeatOf(inp) >= nominal) expect(plan.introBeats, ctx).toBe(nominal);
             checked++;
@@ -295,13 +305,14 @@ describe("planStructure", () => {
 
   it("chooses density from difficulty and structure energy", () => {
     // Without a curve: verse A 0.3 (< LOW_ENERGY → step doubles), the rest normal.
-    const plan = planStructure(input({ difficulty: 1, durationMs: 240_000 }));
+    const plan = planStructure(input({ difficulty: 3, durationMs: 240_000 }));
     const verseA = plan.phrases.find((p) => p.section === "verse")!;
     const chorusA = plan.phrases.find((p) => p.key === "chorus-A")!;
-    expect(verseA.slots[0]!.lengthBeats).toBe(BASE_STEP_BEATS[1] * 2);
-    expect(chorusA.slots[0]!.lengthBeats).toBe(BASE_STEP_BEATS[1]);
-    const hard = planStructure(input({ difficulty: 3, durationMs: 240_000 }));
-    expect(hard.phrases.find((p) => p.key === "chorus-A")!.slots[0]!.lengthBeats).toBe(1);
+    expect(verseA.slots[0]!.lengthBeats).toBe(BASE_STEP_BEATS[3] * 2);
+    expect(chorusA.slots[0]!.lengthBeats).toBe(BASE_STEP_BEATS[3]);
+    // Difficulty 1: already MAX_STEP_BEATS, the quiet verse cannot get sparser (B8: 4 / 4 / 2).
+    const easy = planStructure(input({ difficulty: 1, durationMs: 240_000 }));
+    for (const p of easy.phrases) expect(p.slots[0]!.lengthBeats).toBe(MAX_STEP_BEATS);
   });
 
   it("returns no phrases and no closing pose when the song is shorter than the margin", () => {
@@ -412,7 +423,8 @@ describe("selectMoves", () => {
     let toB = 0,
       toC = 0;
     for (let i = 0; i < 200; i++) {
-      const inp = input({ seed: `observed-${i}`, durationMs: 30_000 });
+      // Difficulty 3: four moves per phrase, so most pairs are chosen, not repeated phrases.
+      const inp = input({ seed: `observed-${i}`, durationMs: 30_000, difficulty: 3 });
       const refs = selectMoves(planStructure(inp), pack, inp, randomFromString(inp.seed));
       // The closing pose is weighted by energy only, so its predecessor pair is left out.
       for (let j = 0; j + 2 < refs.length; j++) {
@@ -578,7 +590,9 @@ describe("energy curve", () => {
       );
       expect(goldMove?.gold).toBe(true);
     }
-    expect(lMoves).toBeGreaterThan(qMoves * 2);
+    // Quiet verses at MAX_STEP_BEATS (4), loud ones at 2 beats: exactly twice as dense.
+    expect(lMoves).toBeGreaterThanOrEqual(qMoves * 2);
+    expect(lMoves).toBeGreaterThan(qMoves);
     expect(lEnergy).toBeGreaterThan(qEnergy);
   });
 
