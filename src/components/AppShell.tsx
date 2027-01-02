@@ -51,8 +51,8 @@ function Frame({ children }: { children: ReactNode }) {
   // The game screen covers everything: no header, no decorative background behind it.
   const path = useRouterState({ select: (s) => s.location.pathname });
   const immersive = path.startsWith("/play/");
-  // Menu and result are the player device itself and carry their own wordmark and settings knob.
-  const device = path === "/" || /^\/(result|practice|replay)\//.test(path);
+  // These fill the whole page and carry their own buttons.
+  const device = path === "/" || /^\/(setup|result|practice|replay)\//.test(path);
   const style = {
     "--page": page,
     "--song": theme.accent,

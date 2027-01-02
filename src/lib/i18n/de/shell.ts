@@ -54,7 +54,7 @@ export const deShell = {
   "shell.hud.comboLabel": "Combo",
   "shell.hud.mega": "Megastar",
   "shell.play.preparing": "Kamera und Musik werden vorbereitet …",
-  "shell.play.preparingMotion": "Musik wird vorbereitet …",
+  "shell.play.preparingMotion": "Musik wird vorbereitet … Halte das Handy fest in der Hand.",
   "shell.play.getReady": "Bereit machen!",
   "shell.play.tapVideo": "Tippe auf das Video, um zu starten.",
   "shell.play.tapToStart": "Zum Starten tippen",

@@ -67,7 +67,8 @@ export type FullPose = { yawDeg: number; bones: Record<BoneId, Vec3> };
 /** Standing relaxed; stands in for bones that were never seen. */
 export const REST_BONES: Record<BoneId, Vec3> = {
   torso: [0, 1, 0],
-  neck: [0, 0.94, 0.34],
+  // Ends at the nose: about 45° forward is a level head (see rig.ts).
+  neck: [0, 0.71, 0.71],
   shoulders: [1, 0, 0],
   hips: [1, 0, 0],
   leftUpperArm: [0.2, -0.98, 0],
@@ -125,6 +126,13 @@ export interface MotionSample {
   pose: FullPose;
   /** Pelvis position on the stage. */
   pelvis: Vec3;
+}
+
+/** Standing still in the middle of the stage, both feet on the floor. */
+export function standingSample(): MotionSample {
+  const pose = completePose(null, null);
+  const { leftAnkle, rightAnkle } = jointsOf(pose);
+  return { pose, pelvis: [0, ANKLE_HEIGHT_M - Math.min(leftAnkle[1], rightAnkle[1]), 0] };
 }
 
 /**

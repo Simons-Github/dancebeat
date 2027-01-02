@@ -37,6 +37,10 @@ Ergebnis steht der Tanz als Skulptur. Alles andere bleibt ruhig und flach.
 - Der Songtitel ist klein und zweimal im Kreis um die Mitte eingraviert. Die CD dreht sich mit der Musik
   (`SCULPTURE.disc.beatsPerTurn`) und steht, wenn sie pausiert.
 - Die Figur spiegelt sich darin; auf langsamen Geräten entfällt das.
+- **Ruhig, solange jemand mittanzt** (`quiet`, Spiel und Üben): Die CD nimmt die Seitenfarbe an und
+  behält nur einen Hauch Regenbogen, damit Füße und Piktogramme lesbar bleiben. Bei PERFECT leuchtet
+  sie mit dem Chrom halb auf, bei Gold Moves ganz (`SCULPTURE.disc.shine`). Menü, Intro und Replay
+  zeigen sie immer in vollen Farben.
 
 ## Kameraschnitte
 
@@ -67,6 +71,12 @@ Songliste (`SongTile`; Details dort für Screenreader). Unten: Künstler,
 Tempo, Stufe, Sterne, Highscore, „Üben“ und „Los geht's“. Oben: hinzufügen und Einstellungen.
 Lange Titel werden gekürzt; der volle Titel steht im Bearbeiten-Dialog und für Screenreader.
 Songs ohne 3D-Posen und Geräte ohne WebGL zeigen den einfachen Coach und den Titel als Text.
+
+## Aufstellhilfe
+
+Ein Bild statt einer Anleitung: Die Figur steht von Kopf bis Fuß zwischen den Ecken eines Suchers
+(`StandGuide`, ohne CD), darunter drei kurze Sätze, „Kamera starten“ und „Ohne Kamera spielen“.
+Externe Musikquellen werden im Datenschutzhinweis darunter weiterhin genannt.
 
 ## Gameplay-Screen
 

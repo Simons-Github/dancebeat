@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { MotionSample } from "@/lib/coach3d/motion";
-import { completePose, REST_BONES } from "@/lib/coach3d/motion";
+import { completePose, jointsOf, REST_BONES, standingSample } from "@/lib/coach3d/motion";
 import { contrast, hexToRgb } from "@/lib/contrast";
 import { cutAt, goldCut, introCuts, showCuts } from "@/lib/sculpture/cuts";
 import { titleLines } from "@/lib/sculpture/lines";
@@ -255,5 +255,15 @@ describe("Ribbon", () => {
       for (const name of ["position", "tint"])
         expect([...ribbon.mesh.geometry.attributes[name]!.array].every(Number.isFinite)).toBe(true);
     }
+  });
+});
+
+describe("standingSample", () => {
+  it("steht mit beiden Füßen auf dem Boden, Kopf oben", () => {
+    const { pose, pelvis } = standingSample();
+    const { leftAnkle, rightAnkle, head } = jointsOf(pose, pelvis);
+    expect(Math.min(leftAnkle[1], rightAnkle[1])).toBeCloseTo(0.085);
+    expect(Math.abs(leftAnkle[1] - rightAnkle[1])).toBeLessThan(0.01);
+    expect(head[1]).toBeGreaterThan(1.2);
   });
 });

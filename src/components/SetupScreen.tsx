@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Camera, Gauge, Loader2, Play, Smartphone } from "lucide-react";
+import { ArrowLeft, Gauge, Loader2, Play, Smartphone } from "lucide-react";
 
 import { BodyChecklist } from "@/components/setup/BodyChecklist";
 import { CameraErrorPanel } from "@/components/setup/CameraErrorPanel";
 import { DiagnosticsPanel } from "@/components/setup/DiagnosticsPanel";
 import { PrivacyNote } from "@/components/setup/PrivacyNote";
+import { StandGuide } from "@/components/setup/StandGuide";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -28,13 +29,15 @@ import { unlockAudio } from "@/lib/audio/unlock";
 import { isAutoStartArmed, rearmAutoStart } from "@/lib/game/session";
 import { probeMotionSensor, requestMotionPermission, type MotionPermission } from "@/lib/motion";
 import { clearOverlay, drawOverlay } from "@/lib/overlay";
-import type { SourceSpec } from "@/lib/types";
+import type { Song } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { getSettings, useSettings } from "@/lib/settings";
 
 const PANEL = "panel flex flex-col gap-4 rounded-3xl p-5 text-foreground";
 const BTN =
   "btn-pill h-14 gap-2 rounded-full px-8 text-lg focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-5";
+
+const STEPS = ["settings.setup.step1", "settings.setup.step2", "settings.setup.step3"] as const;
 
 const MOTION_REFUSED: Record<Exclude<MotionPermission, "granted">, MessageKey> = {
   denied: "settings.setup.motionDenied",
@@ -46,7 +49,7 @@ const STALL_MS = 500;
 const HEARTBEAT_MS = 250;
 
 /**
- * Setup screen: explains, then (after a tap) starts the camera, shows the mirrored picture with
+ * Setup screen: shows how to stand, then (after a tap) starts the camera, shows the mirrored picture with
  * stance guide and skeleton, and unlocks "Los geht's" once the whole body was seen for 1 s.
  * The unlock sticks until camera or status change: walking to the phone must not lock it again.
  *
@@ -57,15 +60,8 @@ const HEARTBEAT_MS = 250;
  * "Ohne Kamera spielen" (before the camera starts, and next to a camera error) asks for the motion
  * sensor and starts the movement mode (`?mode=motion`).
  */
-export function SetupScreen({
-  songId,
-  songTitle,
-  songSource,
-}: {
-  songId: string;
-  songTitle: string;
-  songSource: SourceSpec;
-}) {
+export function SetupScreen({ song }: { song: Song }) {
+  const songId = song.id;
   const t = useT();
   const navigate = useNavigate();
   const [settings, saveSettings] = useSettings();
@@ -213,6 +209,20 @@ export function SetupScreen({
       void navigate({ to: "/play/$songId", params: { songId }, search: { mode: "motion" } });
     });
   };
+  const motionNotes = (
+    <>
+      {motionChecking && (
+        <p role="status" className="text-base">
+          {t("settings.setup.motionChecking")}
+        </p>
+      )}
+      {motionError && (
+        <p role="alert" className="text-base font-bold">
+          {t(motionError)}
+        </p>
+      )}
+    </>
+  );
   const withoutCamera = (
     <div className="flex flex-col gap-2">
       <p className="text-base text-muted-foreground">{t("settings.setup.motionIntro")}</p>
@@ -226,16 +236,7 @@ export function SetupScreen({
         <Smartphone aria-hidden />
         {t("settings.setup.playWithoutCamera")}
       </Button>
-      {motionChecking && (
-        <p role="status" className="text-base">
-          {t("settings.setup.motionChecking")}
-        </p>
-      )}
-      {motionError && (
-        <p role="alert" className="text-base font-bold">
-          {t(motionError)}
-        </p>
-      )}
+      {motionNotes}
     </div>
   );
   // Auto-start: setting "autoStart" and not cancelled during the countdown of this song.
@@ -249,49 +250,59 @@ export function SetupScreen({
     <main
       className={cn(
         "safe-pad flex min-h-0 flex-1 gap-3",
-        // Pre-start: main scrolls; the card's auto margins center it only while it fits, so its
-        // top never slides under the header (unlike justify-center).
-        started ? "flex-col landscape:flex-row" : "flex-col items-center overflow-y-auto",
+        started
+          ? "flex-col landscape:flex-row"
+          : // The picture takes what the text leaves; very small screens scroll.
+            "stage-page flex-col overflow-x-hidden overflow-y-auto landscape:grid landscape:grid-cols-2 landscape:grid-rows-[auto_1fr_1fr] landscape:gap-x-8",
       )}
     >
       {!started ? (
-        <div className={cn(PANEL, "my-auto w-full max-w-xl shrink-0 landscape:gap-3")}>
-          <h1 className="font-title text-4xl leading-none landscape:text-3xl">
+        <>
+          <Button
+            asChild
+            size="icon"
+            variant="ghost"
+            className="-ml-2 size-12 shrink-0 self-start rounded-full hover:bg-ink/10 focus-visible:ring-4 focus-visible:ring-focus landscape:col-span-2 [&_svg]:size-6"
+          >
+            <Link to="/" aria-label={t("common.back")}>
+              <ArrowLeft aria-hidden />
+            </Link>
+          </Button>
+          <h1 className="font-title text-[min(2.75rem,11.5vw)] leading-none landscape:col-start-2 landscape:self-end landscape:text-4xl lg:landscape:text-6xl">
             {t("settings.setup.title")}
           </h1>
-          <p className="text-base text-muted-foreground">
-            {t("settings.setup.intro", { title: songTitle })}
-          </p>
-          <ol className="flex flex-col gap-2 text-base">
-            {(
-              ["settings.setup.step1", "settings.setup.step2", "settings.setup.step3"] as const
-            ).map((key, i) => (
-              <li key={key} className="flex items-center gap-3 py-1">
-                <span
-                  aria-hidden
-                  className="candy grid size-8 shrink-0 place-items-center rounded-full font-bold"
-                >
-                  {i + 1}
-                </span>
-                {t(key)}
-              </li>
-            ))}
-          </ol>
-          <PrivacyNote source={songSource} />
-          <div className="flex flex-wrap gap-3">
-            <Button size="lg" onClick={start} className={BTN}>
-              <Camera aria-hidden />
+          <StandGuide
+            song={song}
+            className="-mx-4 min-h-52 flex-1 landscape:col-start-1 landscape:row-span-2 landscape:row-start-2 landscape:mx-0 landscape:min-h-0"
+          />
+          <div className="flex w-full shrink-0 flex-col gap-4 landscape:col-start-2 landscape:max-w-md landscape:gap-3 landscape:self-start">
+            <ul className="text-lg leading-snug font-bold lg:landscape:text-2xl">
+              {STEPS.map((key) => (
+                <li key={key}>{t(key)}</li>
+              ))}
+            </ul>
+            <Button
+              size="lg"
+              variant="deep"
+              onClick={start}
+              className={cn(BTN, "font-title w-full text-xl")}
+            >
               {t("settings.setup.startCamera")}
             </Button>
-            <Button asChild size="lg" variant="secondary" className={BTN}>
-              <Link to="/">
-                <ArrowLeft aria-hidden />
-                {t("common.back")}
-              </Link>
-            </Button>
+            <div className="flex flex-col items-center gap-1 text-center">
+              <Button
+                variant="ghost"
+                onClick={playWithoutCamera}
+                disabled={motionChecking}
+                className="font-title h-12 rounded-full px-6 text-lg hover:bg-ink/10 focus-visible:ring-4 focus-visible:ring-focus"
+              >
+                {t("settings.setup.playWithoutCamera")}
+              </Button>
+              {motionNotes}
+              <PrivacyNote source={song.source} short />
+            </div>
           </div>
-          <div className="border-t border-border pt-4 landscape:pt-3">{withoutCamera}</div>
-        </div>
+        </>
       ) : (
         <>
           <div className="relative grid min-h-0 min-w-0 flex-1 place-items-center [container-type:size] portrait:min-h-[35dvh]">
@@ -372,7 +383,7 @@ export function SetupScreen({
             )}
 
             {showDiag && <DiagnosticsPanel statsRef={statsRef} />}
-            <PrivacyNote source={songSource} />
+            <PrivacyNote source={song.source} />
 
             <div className="flex flex-wrap items-center gap-3">
               <Button size="lg" disabled={!ready} onClick={playNow} className={BTN}>
