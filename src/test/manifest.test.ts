@@ -30,7 +30,7 @@ describe("Web-App-Manifest", () => {
   it("hat die Pflichtfelder", () => {
     expect(manifest.name).toBe("DanceBeat");
     expect(manifest.short_name).toBe("DanceBeat");
-    expect(manifest.lang).toBe("de");
+    expect(manifest.lang).toBe("en");
     expect(manifest.description.length).toBeGreaterThan(0);
     expect(manifest.start_url).toBe("/");
     expect(manifest.scope).toBe("/");

@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { CreditList, LicenseTexts } from "@/components/SettingsScreen";
-import { AIST_CREDITS, CREDITS } from "@/data/credits";
+import { AIST_CREDITS, CREDITS, creditText } from "@/data/credits";
 import { resetAudioUnlockForTests } from "@/lib/audio/unlock";
 import { routeTree } from "@/routeTree.gen";
 
@@ -37,7 +37,7 @@ describe("Einstellungen", () => {
   it("zeigt die Credits mit Musikquelle und Link-Hosts", async () => {
     await renderSettings();
     for (const c of CREDITS) {
-      expect(screen.getByRole("heading", { name: c.title })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: creditText(c.title, "de") })).toBeInTheDocument();
       for (const l of c.links) {
         const link = screen.getByRole("link", {
           name: `${l.label} (${new URL(l.href).hostname})`,

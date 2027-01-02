@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { z } from "zod";
 
 import { DIFFICULTIES, type Difficulty } from "./difficulty";
+import { DEFAULT_LANGUAGE } from "./i18n/defaultLanguage";
 
 /** Range and step of the global latency compensation (ms). */
 export const LATENCY_MIN = -500;
@@ -25,7 +26,7 @@ const D = {
   haptics: true,
   danceVideo: true,
   danceVideoLarge: false,
-  language: "de" as "de" | "en",
+  uiLanguage: DEFAULT_LANGUAGE,
 };
 
 /**
@@ -62,8 +63,12 @@ export const SettingsSchema = z.object({
   danceVideo: z.boolean().catch(D.danceVideo),
   /** In play, show the dance video large (covers more of the camera image). */
   danceVideoLarge: z.boolean().catch(D.danceVideoLarge),
-  /** UI language; never auto-detected, German unless the player switches (src/lib/i18n). */
-  language: z.enum(["de", "en"]).catch(D.language),
+  /**
+   * UI language; never auto-detected, English unless the player switches (src/lib/i18n). Was
+   * `language` while German was the default: every save stored that default too, so an old "de"
+   * says nothing about the player's choice and is dropped.
+   */
+  uiLanguage: z.enum(["de", "en"]).catch(D.uiLanguage),
 });
 
 export type Settings = z.output<typeof SettingsSchema>;

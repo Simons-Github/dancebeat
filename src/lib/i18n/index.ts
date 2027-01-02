@@ -2,10 +2,11 @@ import { useMemo, useSyncExternalStore } from "react";
 
 import { getSettings, subscribeSettings } from "../settings";
 import { de } from "./de";
+import { DEFAULT_LANGUAGE } from "./defaultLanguage";
 import { en } from "./en";
 
 export type Language = "de" | "en";
-export const LANGUAGES: readonly Language[] = ["de", "en"];
+export const LANGUAGES: readonly Language[] = ["en", "de"];
 export type MessageKey = keyof typeof de;
 export type Vars = Record<string, string | number>;
 
@@ -18,14 +19,14 @@ export type PluralKey = {
 
 const LOCALES: Record<Language, string> = { de: "de-DE", en: "en-US" };
 
-/** Anything but "en" is German (matches the settings fallback). */
+/** Anything unknown is the default language (matches the settings fallback). */
 export function normalizeLanguage(value: unknown): Language {
-  return value === "en" ? "en" : "de";
+  return value === "en" || value === "de" ? value : DEFAULT_LANGUAGE;
 }
 
 /** Current UI language (reads the saved settings at call time; call inside functions only). */
 export function getLanguage(): Language {
-  return normalizeLanguage(getSettings().language);
+  return normalizeLanguage(getSettings().uiLanguage);
 }
 
 /** BCP 47 locale for `toLocaleString` / `Intl` in the given (or current) language. */
@@ -44,7 +45,7 @@ function interpolate(text: string, vars?: Vars): string {
 /** Translates `key` into `lang`; `{name}` placeholders are filled from `vars`. */
 export function translate(lang: Language, key: MessageKey, vars?: Vars): string {
   const dict = DICTS[normalizeLanguage(lang)];
-  return interpolate(dict[key] ?? de[key], vars);
+  return interpolate(dict[key] ?? en[key], vars);
 }
 
 /** Plural by count: picks `<base>_one` for 1, else `<base>_other`; `{count}` is filled in. */
@@ -65,7 +66,7 @@ export function tn(base: PluralKey, count: number, vars?: Vars): string {
 
 /** Current language, re-renders when it changes. */
 export function useLanguage(): Language {
-  return useSyncExternalStore(subscribeSettings, getLanguage, () => "de" as const);
+  return useSyncExternalStore(subscribeSettings, getLanguage, () => DEFAULT_LANGUAGE);
 }
 
 export interface Translator {

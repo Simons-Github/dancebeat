@@ -1,8 +1,8 @@
 {
   "name": "DanceBeat",
   "short_name": "DanceBeat",
-  "lang": "de",
-  "description": "DanceBeat: ein Tanzspiel für eine Person, rein lokal auf dem Handy.",
+  "lang": "en",
+  "description": "DanceBeat: a dance game for one player that runs entirely on your phone.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

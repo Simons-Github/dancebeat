@@ -6,11 +6,21 @@ import { createServer, type Plugin, type ViteDevServer } from "vite";
 
 export const root = path.resolve(import.meta.dirname, "../..");
 
+/** The coach scripts click German labels, so their server makes German the default language. */
+const germanByDefault: Plugin = {
+  name: "german-by-default",
+  enforce: "pre",
+  load: (id) =>
+    id.split("?")[0]!.endsWith("/src/lib/i18n/defaultLanguage.ts")
+      ? 'export const DEFAULT_LANGUAGE = "de";'
+      : null,
+};
+
 export async function openApp(port: number, plugins: Plugin[] = []) {
   const server: ViteDevServer = await createServer({
     root,
     configFile: path.join(root, "vite.config.ts"),
-    plugins,
+    plugins: [germanByDefault, ...plugins],
     server: { port, strictPort: true, host: "localhost", hmr: false },
     logLevel: "warn",
   });
