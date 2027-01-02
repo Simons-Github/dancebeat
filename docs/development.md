@@ -121,6 +121,7 @@ These are stripped from the production build.
 | URL                                      | Effect                                       |
 | ---------------------------------------- | -------------------------------------------- |
 | `/play/<songId>?sim=1&noise=10&miss=0.2` | Play without camera using a simulated player |
+| `/play/<songId>?demo=1`                  | The demo round (in production builds too)    |
 | `/?devsong=youtube:<id>`                 | Temporary YouTube test song                  |
 | `/?devsong=url:<mp3-url>&bpm=<bpm>`      | Temporary audio URL test song                |
 

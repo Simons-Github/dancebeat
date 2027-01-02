@@ -76,7 +76,8 @@ export function useAudioClock(song: Song | null, opts: AudioClockOptions) {
 
   const songId = song?.id;
   useEffect(() => {
-    if (!song) return;
+    // Not "ready" from the song before, when the next one comes.
+    if (!song) return setState("idle");
     // A late load of a previous song must not touch this one's state.
     let cancelled = false;
     const { create, element, container } = latest.current;

@@ -24,6 +24,7 @@ const D = {
   lastSongId: "",
   autoStart: true,
   haptics: true,
+  menuMusic: true,
   danceVideo: true,
   danceVideoLarge: false,
   uiLanguage: DEFAULT_LANGUAGE,
@@ -59,6 +60,8 @@ export const SettingsSchema = z.object({
   autoStart: z.boolean().catch(D.autoStart),
   /** Vibrate on PERFECT and Gold Move hits (where `navigator.vibrate` exists; not on iOS). */
   haptics: z.boolean().catch(D.haptics),
+  /** Play the selected song in the menu (after the first tap). */
+  menuMusic: z.boolean().catch(D.menuMusic),
   /** In play, show the stored dance video instead of the stick-figure coach (songs with one). */
   danceVideo: z.boolean().catch(D.danceVideo),
   /** In play, show the dance video large (covers more of the camera image). */

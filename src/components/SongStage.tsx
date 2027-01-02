@@ -4,6 +4,7 @@ import { useReducedMotion } from "framer-motion";
 import { DancingCoach } from "@/components/coach/DancingCoach";
 import { SculptureView } from "@/components/sculpture/SculptureView";
 import { TitleWall } from "@/components/sculpture/TitleWall";
+import type { MenuMusic } from "@/hooks/useMenuMusic";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 import { paintCovers } from "@/lib/sculpture/covers";
@@ -22,7 +23,7 @@ function loopFor(song: Song): Dance | null {
 
 /**
  * The selected song in the menu: the coach dances its liveliest part in front of the big title.
- * Decoration without music, so the frame clock drives it. Songs without 3D poses, and devices
+ * The music of the menu drives it, or the frame clock while there is none. Songs without 3D poses, and devices
  * without WebGL, get the simple coach.
  */
 export function SongStage({
@@ -31,6 +32,7 @@ export function SongStage({
   covers,
   wall,
   free,
+  music,
 }: {
   song: Song;
   /** Songs one step away: prepared ahead. */
@@ -40,8 +42,11 @@ export function SongStage({
   /** Words behind the dancer instead of the song title. */
   wall?: string | undefined;
   free: () => Insets;
+  /** While it plays, the dancer follows the song instead of the frame clock. */
+  music: Pick<MenuMusic, "musicMs" | "dancerMs">;
 }) {
   const t = useT();
+  const { musicMs, dancerMs } = music;
   const still = useReducedMotion() ?? false;
   const [failed, setFailed] = useState(false);
   const dance = useMemo(() => loopFor(song), [song]);
@@ -60,9 +65,19 @@ export function SongStage({
   }, [dance]);
   const timeMs = useCallback(() => {
     if (!dance) return 0;
-    const at = dance.firstMs + (still ? 0 : performance.now() - start.current);
+    const now = performance.now();
+    const heard = still ? null : musicMs();
+    // Keeps the frame clock on the song, so she dances on from there when the music stops.
+    if (heard !== null) start.current = now - (heard - dance.firstMs);
+    const at = dance.firstMs + (still ? 0 : now - start.current);
     return dance.wrap?.(at) ?? at;
-  }, [dance, still]);
+  }, [dance, still, musicMs]);
+  useEffect(() => {
+    dancerMs.current = dance ? timeMs : null;
+    return () => {
+      dancerMs.current = null;
+    };
+  }, [dance, timeMs, dancerMs]);
   const [stage, setStage] = useState<SculptureStage | null>(null);
   useEffect(() => (stage ? paintCovers(stage, covers) : undefined), [stage, covers]);
   const onFailed = useCallback(() => setFailed(true), []);

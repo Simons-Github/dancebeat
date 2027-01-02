@@ -148,11 +148,14 @@ function demoEntry(manifest: unknown, load: () => Promise<{ default: unknown }>)
   return { id: demoSongId(m.id), manifest: m, loadChoreo: async () => (await load()).default };
 }
 
-/** The shipped demo songs (Etappe 14): manifest plus lazily loaded choreography each. */
+/**
+ * The shipped demo songs (Etappe 14): manifest plus lazily loaded choreography each, in the order
+ * of a fresh library (the easiest first).
+ */
 const DEMOS: readonly DemoEntry[] = [
+  demoEntry(lemonadeSkies, () => import("./demos/lemonade-skies.choreo.json")),
   demoEntry(goldInMyPocket, () => import("./demos/gold-in-my-pocket.choreo.json")),
   demoEntry(goldOnTheGlass, () => import("./demos/gold-on-the-glass.choreo.json")),
-  demoEntry(lemonadeSkies, () => import("./demos/lemonade-skies.choreo.json")),
   demoEntry(riseUntilTheMorning, () => import("./demos/rise-until-the-morning.choreo.json")),
 ];
 
@@ -272,10 +275,7 @@ function setVersion(key: string, version: number) {
 /** Loads the audio file of a demo (file name from the manifest). */
 export type LoadDemoAudio = (file: string) => Promise<Blob>;
 
-/**
- * Upper limit for one demo download. Generous for about 4 MB on a slow mobile connection; without
- * it a stalled request would hang the library, which waits for the seed.
- */
+/** Upper limit for one demo download. Generous for about 4 MB on a slow mobile connection. */
 export const DEMO_AUDIO_TIMEOUT_MS = 60_000;
 
 /**
@@ -357,9 +357,8 @@ async function upgradeDemoAudio(repo: SongRepository, loadAudio: LoadDemoAudio, 
 }
 
 /** The demo as a fresh library entry: shipped metadata and choreography, no score. */
-function freshDemoSong(d: DemoEntry, rawChoreo: unknown): Song {
+function freshDemoSong(d: DemoEntry, rawChoreo: unknown, now = Date.now()): Song {
   const choreo = ChoreographySchema.parse(rawChoreo);
-  const now = Date.now();
   const m = d.manifest;
   return {
     id: d.id,
@@ -379,14 +378,16 @@ function freshDemoSong(d: DemoEntry, rawChoreo: unknown): Song {
   };
 }
 
-/** Adds one missing demo. Failures are logged, not thrown; the next seed tries again. */
-async function addDemo(repo: SongRepository, loadAudio: LoadDemoAudio, d: DemoEntry) {
+/**
+ * Adds one missing demo, without its music: `songAudio` fetches that when it is first played, so
+ * the menu does not wait for it. Failures are logged, not thrown; the next seed tries again.
+ */
+async function addDemo(repo: SongRepository, d: DemoEntry, createdAt: number) {
   try {
-    const [rawChoreo, blob] = await Promise.all([d.loadChoreo(), loadAudio(d.manifest.audio)]);
-    const song = freshDemoSong(d, rawChoreo);
-    // The download is slow: the demo may have been deleted or saved meanwhile (e.g. other tab).
+    const song = freshDemoSong(d, await d.loadChoreo(), createdAt);
+    // The demo may have been deleted or saved meanwhile (e.g. other tab).
     if (getDeletedDemos().includes(d.id) || (await repo.get(d.id))) return;
-    await repo.save(song, blob);
+    await repo.save(song);
     markChoreoCurrent(d.id);
   } catch (e) {
     console.warn(`Demo „${d.manifest.title}“ konnte nicht angelegt werden:`, e);
@@ -395,10 +396,10 @@ async function addDemo(repo: SongRepository, loadAudio: LoadDemoAudio, d: DemoEn
 
 /**
  * Replaces a demo already in the library with the shipped one (new DEMO_CHOREO_VERSION). The
- * stored audio stays while it is the current demo audio; otherwise (older audio, or the player
- * chose another source) the MP3 is downloaded. An attached dance video is removed first, then
- * `save` overwrites the song (and the audio, if downloaded) in one transaction, so the demo is
- * never missing in between. The song keeps its `createdAt`: the library sorts by it, and a new
+ * stored audio stays while it is the current demo audio; older audio is downloaded again, and
+ * without stored audio nothing is. An attached dance video is removed first, then `save`
+ * overwrites the song (and the audio, if downloaded) in one transaction, so the demo is never
+ * missing in between. The song keeps its `createdAt`: the library sorts by it, and a new
  * one would move every replaced demo behind the player's own songs. Returns false if the
  * replacement failed (logged).
  */
@@ -410,11 +411,12 @@ async function replaceDemo(
   audioOutdated: boolean,
 ) {
   try {
-    const keepAudio =
-      !audioOutdated && usesDemoAudio(existing) && (await repo.getAudio(d.id)) !== undefined;
+    // Without stored audio nothing is downloaded: `songAudio` does it when the song is played.
+    const renewAudio =
+      (audioOutdated || !usesDemoAudio(existing)) && (await repo.getAudio(d.id)) !== undefined;
     const [rawChoreo, blob] = await Promise.all([
       d.loadChoreo(),
-      keepAudio ? undefined : loadAudio(d.manifest.audio),
+      renewAudio ? loadAudio(d.manifest.audio) : undefined,
     ]);
     const song = freshDemoSong(d, rawChoreo);
     // The download may be slow: re-read, a demo deleted meanwhile stays deleted.
@@ -441,6 +443,7 @@ async function seedDemo(
   loadAudio: LoadDemoAudio,
   d: DemoEntry,
   audioOutdated: boolean,
+  createdAt: number,
 ): Promise<boolean> {
   if (getDeletedDemos().includes(d.id)) return true;
   let existing: Song | undefined;
@@ -451,7 +454,7 @@ async function seedDemo(
     return !audioOutdated;
   }
   if (!existing) {
-    await addDemo(repo, loadAudio, d);
+    await addDemo(repo, d, createdAt);
     return true;
   }
   // New choreographies replace the whole demo, once per DEMO_CHOREO_VERSION.
@@ -461,7 +464,8 @@ async function seedDemo(
   }
   // Otherwise an existing demo is never overwritten (highscore, stars); only its audio is
   // replaced, once, when the demo audio changed.
-  if (audioOutdated && usesDemoAudio(existing)) return upgradeDemoAudio(repo, loadAudio, d);
+  if (audioOutdated && usesDemoAudio(existing) && (await repo.getAudio(d.id)) !== undefined)
+    return upgradeDemoAudio(repo, loadAudio, d);
   return true;
 }
 
@@ -473,10 +477,46 @@ async function seedMissingDemos(repo: SongRepository, loadAudio: LoadDemoAudio) 
   }
   await removeLegacyDemos(repo);
   const audioOutdated = getVersion(AUDIO_VERSION_KEY) < DEMO_AUDIO_VERSION;
-  // In parallel: the first start downloads every demo (about 15 MB).
-  const results = await Promise.all(DEMOS.map((d) => seedDemo(repo, loadAudio, d, audioOutdated)));
+  // The library sorts by creation: one ms apart, so the demos keep their order.
+  const now = Date.now();
+  const results = await Promise.all(
+    DEMOS.map((d, i) => seedDemo(repo, loadAudio, d, audioOutdated, now + i)),
+  );
   // Only after every upgrade succeeded; otherwise the next seed tries again.
   if (audioOutdated && results.every(Boolean)) setVersion(AUDIO_VERSION_KEY, DEMO_AUDIO_VERSION);
+}
+
+const downloads = new Map<string, Promise<Blob>>();
+
+/**
+ * The music behind a local song (`blobId`). Demos come without it: the first call downloads the
+ * MP3 (about 4 MB) and keeps it in the library, later ones also work offline. Concurrent calls
+ * share one download. Undefined if there is no such file; rejects if the download fails.
+ */
+export async function songAudio(
+  repo: SongRepository,
+  blobId: string,
+  loadAudio: LoadDemoAudio = fetchDemoAudio,
+): Promise<Blob | undefined> {
+  const stored = await repo.getAudio(blobId);
+  const d = DEMOS.find((x) => x.id === blobId);
+  if (stored || !d) return stored;
+  const running = downloads.get(blobId);
+  if (running) return running;
+  const download = (async () => {
+    const blob = await loadAudio(d.manifest.audio);
+    try {
+      // Read again after the slow download, so that changes made meanwhile are kept.
+      const song = await repo.get(d.id);
+      if (song && usesDemoAudio(song)) await repo.save(song, blob);
+    } catch (e) {
+      // No space left: the song still plays, only not offline.
+      console.warn(`Audio der Demo „${d.manifest.title}“ konnte nicht gespeichert werden:`, e);
+    }
+    return blob;
+  })().finally(() => downloads.delete(blobId));
+  downloads.set(blobId, download);
+  return download;
 }
 
 // One run for all callers; there is only one repository in the app, so no per-repo keying.

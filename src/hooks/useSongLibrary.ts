@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { clearPractice } from "@/lib/lesson/progress";
 import { songRepository } from "@/lib/library/repository";
-import { markDemoDeleted, seedDemos } from "@/data/demo";
+import { markDemoDeleted, seedDemos, songAudio } from "@/data/demo";
 import { audioTiming, regenerateSong } from "@/lib/library/regenerate";
 import { loadMotionPack } from "@/lib/motionPack";
 import type { Song } from "@/lib/types";
@@ -119,7 +119,7 @@ export function useSongLibrary() {
     async (s: Song, difficulty: 1 | 2 | 3): Promise<Song> => {
       const pack = await loadMotionPack();
       const audio =
-        s.source.type === "local" ? await songRepository.getAudio(s.source.blobId) : undefined;
+        s.source.type === "local" ? await songAudio(songRepository, s.source.blobId) : undefined;
       const next = regenerateSong(s, pack, {
         difficulty,
         seed: crypto.randomUUID(),

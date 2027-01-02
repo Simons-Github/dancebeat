@@ -104,8 +104,8 @@ export const RATING_COLORS: Record<string, string> = {
 
 /** Colors and tempo used before a song is selected (and on screens without a song). */
 export const DEFAULT_SONG_THEME = {
-  accent: SONG_PALETTES[0].accent,
-  secondary: SONG_PALETTES[0].secondary,
+  accent: SONG_PALETTES[1].accent,
+  secondary: SONG_PALETTES[1].secondary,
   bpm: 110,
 } as const;
 

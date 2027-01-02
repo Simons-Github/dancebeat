@@ -88,6 +88,7 @@ export const deSettings = {
   "settings.setup.motionIntro":
     "Ohne Kamera: Halte das Handy fest in der Hand und beweg dich im Takt. Bewertet wird, wie kräftig du dich bewegst.",
   "settings.setup.playWithoutCamera": "Ohne Kamera spielen",
+  "settings.setup.watchDemo": "Erst mal eine Demo ansehen",
   "settings.setup.motionChecking": "Bewegungssensor wird geprüft …",
   "settings.setup.motionDenied":
     "Bewegungssensor nicht erlaubt. Erlaube den Zugriff in den Browser-Einstellungen und versuche es noch einmal.",

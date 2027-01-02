@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { Link } from "@tanstack/react-router";
+import { Play } from "lucide-react";
 
 import { ChromeStar } from "@/components/Y2KIcons";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,8 @@ interface SongBannerProps {
   song: Song | undefined;
   /** While the library loads, the title stays empty instead of "Kein Song gewählt". */
   loading?: boolean;
+  /** Nobody has danced here yet: say what this is and offer the demo round. */
+  intro?: boolean;
   /** The edit button; it gets a callback that moves the focus on after a delete. */
   edit: (onDeleted: () => void) => ReactNode;
   /** The song list, below the buttons (right of them in landscape). */
@@ -26,7 +29,14 @@ interface SongBannerProps {
 }
 
 /** Facts about the selected song and what to do with it: dance or practise. */
-export function SongBanner({ song, loading = false, edit, children, ref }: SongBannerProps) {
+export function SongBanner({
+  song,
+  loading = false,
+  intro = false,
+  edit,
+  children,
+  ref,
+}: SongBannerProps) {
   const t = useT();
   const buttonsRef = useRef<HTMLDivElement>(null);
   const [refocus, setRefocus] = useState(0);
@@ -52,8 +62,31 @@ export function SongBanner({ song, loading = false, edit, children, ref }: SongB
   return (
     <div
       ref={ref}
-      className="relative z-10 flex w-full max-w-[28rem] shrink-0 flex-col gap-3 self-center landscape:max-w-[72rem] landscape:flex-row landscape:items-center landscape:gap-4"
+      className="relative z-10 flex w-full max-w-[28rem] shrink-0 flex-col gap-3 self-center landscape:max-w-[72rem] landscape:flex-row landscape:flex-wrap landscape:items-center landscape:gap-x-4 landscape:gap-y-2"
     >
+      {intro && song && song.choreo.moves.length > 0 && (
+        <div className="flex items-center gap-3 landscape:w-full">
+          <p className="font-title min-w-0 flex-1 text-xl leading-[1.1] text-balance landscape:flex-none landscape:text-lg lg:landscape:text-2xl">
+            {t("shell.banner.intro")}
+          </p>
+          <Button
+            asChild
+            variant="light"
+            className="font-title h-12 shrink-0 gap-2 px-4 text-lg focus-visible:ring-4 focus-visible:ring-focus landscape:h-10 landscape:text-base lg:landscape:h-12 lg:landscape:text-lg [&_svg]:size-4"
+          >
+            {/* Inside the tap: iOS starts the music on the next screen only then. */}
+            <Link
+              to="/play/$songId"
+              params={{ songId: song.id }}
+              search={{ demo: 1 }}
+              onClick={unlockAudio}
+            >
+              <Play aria-hidden fill="currentColor" />
+              {t("shell.demo.watch")}
+            </Link>
+          </Button>
+        </div>
+      )}
       <section
         aria-label={t("shell.banner.aria")}
         className="flex min-w-0 flex-col gap-3 landscape:flex-1 landscape:flex-row landscape:items-center landscape:gap-4"

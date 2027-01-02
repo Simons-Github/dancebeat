@@ -2,7 +2,7 @@ import type { dePractice } from "../de/practice";
 
 /** English UI strings; must have exactly the keys of the German file. */
 export const enPractice = {
-  "practice.open": "Practise",
+  "practice.open": "Practice",
   "practice.aria": "Practice mode: {title}",
   "practice.coach": "The coach shows the dance. Drag to turn the figure.",
   "practice.coachPreview": "The coach dances {title}",
@@ -61,7 +61,7 @@ export const enPractice = {
   "replay.back": "Back to the result",
   "replay.weakest": "Here the gap was largest",
   "replay.biggest": "Largest deviation: {joint}",
-  "replay.practise": "Practise this part",
+  "replay.practise": "Practice this part",
   "replay.clean": "Great! You stayed close to the coach everywhere.",
   "replay.nothing": "The camera saw too little of you to compare any parts.",
   "replay.gone.title": "No replay available",
