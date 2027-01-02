@@ -6,7 +6,7 @@ A dance game for one player that runs entirely in the browser. You put your phon
 
 The look is a Y2K jelly MP3 player: the whole device takes the color of the selected song, with a pixel display, a holographic disc and rhinestones.
 
-**Live demo:** [dancebeat.berger-labs.com](https://dancebeat.berger-labs.com). No account needed. The interface is in German or English; switch the language in the settings.
+**Live demo:** [dancebeat.berger-labs.com](https://dancebeat.berger-labs.com). No account needed. The interface is in English; you can switch it to German in the settings.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/hero-dark.png">
@@ -23,7 +23,7 @@ The look is a Y2K jelly MP3 player: the whole device takes the color of the sele
 - Setup check for framing, light and full body before each song
 - Motion mode without the camera: hold the phone and the motion sensor measures your movement on the beat
 - Choreography editor, latency calibration, installable and playable offline
-- Interface in German or English
+- Interface in English, with German as a setting
 - Animated pixel display, a disc that changes with the song, portrait and landscape layouts
 
 <p>

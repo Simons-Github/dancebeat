@@ -17,7 +17,7 @@ import {
   type RedirectCheck,
   type SpotifyStatus,
 } from "@/lib/audio/spotifyAuth";
-import { CREDITS, type Credit } from "@/data/credits";
+import { CREDITS, creditText, type Credit } from "@/data/credits";
 import { LANGUAGES, useT, type MessageKey } from "@/lib/i18n";
 import { mediaVolumeIgnored } from "@/lib/audio/unlock";
 import { getStorageUsage, type StorageUsage } from "@/lib/library/storage";
@@ -205,11 +205,11 @@ export function CreditList({ credits }: { credits: readonly Credit[] }) {
   return (
     <>
       {credits.map((c) => (
-        <div key={c.title} className="flex flex-col gap-1">
-          <h3 className="text-base font-medium">{c.title}</h3>
+        <div key={creditText(c.title, "en")} className="flex flex-col gap-1">
+          <h3 className="text-base font-medium">{creditText(c.title, t.lang)}</h3>
           {c.lines.map((line) => (
-            <p key={line} className={HINT}>
-              {line}
+            <p key={creditText(line, "en")} className={HINT}>
+              {creditText(line, t.lang)}
             </p>
           ))}
           {c.links.length > 0 && (
@@ -342,9 +342,9 @@ export function SettingsScreen() {
                 key={l}
                 type="button"
                 lang={l}
-                aria-pressed={settings.language === l}
-                variant={settings.language === l ? "default" : "secondary"}
-                onClick={() => save({ language: l })}
+                aria-pressed={settings.uiLanguage === l}
+                variant={settings.uiLanguage === l ? "default" : "secondary"}
+                onClick={() => save({ uiLanguage: l })}
                 className={cn(BTN, "flex-1 px-2")}
               >
                 {t(`common.language.${l}`)}

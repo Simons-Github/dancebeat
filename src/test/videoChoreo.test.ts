@@ -519,7 +519,7 @@ describe("choreoFromPoseTrack", () => {
   it("wirft bei ungültigen Optionen statt zu hängen", () => {
     const track = makeTrack({ durationMs: 2000 });
     for (const bad of [{ frameIntervalMs: 0 }, { bpm: 0 }, { beatsPerMove: -1 }]) {
-      expect(() => choreoFromPoseTrack(track, { ...opts, ...bad })).toThrow(/Ungültige/);
+      expect(() => choreoFromPoseTrack(track, { ...opts, ...bad })).toThrow(/kein Tanz/);
     }
   });
 

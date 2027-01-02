@@ -1,7 +1,10 @@
 import "@testing-library/jest-dom/vitest";
-import { afterEach } from "vitest";
+import { afterEach, vi } from "vitest";
 
 import { resetSettingsCacheForTests } from "@/lib/settings";
+
+// The screen tests look up German labels; i18n.test.tsx covers the real default (English).
+vi.mock("@/lib/i18n/defaultLanguage", () => ({ DEFAULT_LANGUAGE: "de" }));
 
 afterEach(resetSettingsCacheForTests);
 

@@ -651,7 +651,7 @@ export function choreoFromPoseTrack(track: PoseTrack, opts: VideoChoreoOptions):
   const end = opts.range?.endMs ?? Infinity;
   const [accent, secondary] = opts.colors ?? [SONG_PALETTES[0].accent, SONG_PALETTES[0].secondary];
   if (!(interval > 0 && opts.bpm > 0 && beatsPerMove > 0) || !Number.isFinite(offset)) {
-    throw new Error("Ungültige Einstellungen für den Video-Import.");
+    throw new Error(t("songs.video.build.failed"));
   }
 
   // 1. Trim and shift.
