@@ -38,6 +38,12 @@ const PLANT_MIN_STEPS = 4;
 const PLANT_BLEND_STEPS = 3;
 /** Largest correction of a planted foot; beyond it the stance ends and a new one starts. */
 const PLANT_REACH_M = 0.09;
+/**
+ * Smoothing of a dance from a video (standard deviation of a centred Gaussian, so no delay).
+ * Pose detection trembles, and the floor track adds that up into a jerking pelvis. At 40 ms the
+ * coach moves about as calmly as Meshy's clip of the same video; 60 ms cuts off fast arm hits.
+ */
+const SMOOTH_MS = 40;
 /** Largest distance from the centre of the stage. */
 const STAGE_M = 0.6;
 
@@ -166,6 +172,43 @@ function movingMean(values: readonly number[], r: number): number[] {
   });
 }
 
+/** Centred Gaussian over equally spaced points; the window shrinks at both ends. */
+function smoothPoints(points: readonly Vec3[], sigma: number): Vec3[] {
+  const r = Math.ceil(3 * sigma);
+  const weights = Array.from({ length: r + 1 }, (_, k) => Math.exp(-((k / sigma) ** 2) / 2));
+  return points.map((_, i) => {
+    const sum: [number, number, number] = [0, 0, 0];
+    let total = 0;
+    for (let k = -r; k <= r; k++) {
+      const p = points[i + k];
+      if (!p) continue;
+      const w = weights[Math.abs(k)]!;
+      total += w;
+      for (let c = 0; c < 3; c++) sum[c]! += w * p[c]!;
+    }
+    return scale(sum, 1 / total);
+  });
+}
+
+/** Smooths every bone in world space, so that a trembling turn does not reach the limbs. */
+function smoothPoses(poses: readonly FullPose[], sigma: number): FullPose[] {
+  let yaw = poses[0]?.yawDeg ?? 0;
+  const turns = poses.map((p): Vec3 => {
+    yaw += ((((p.yawDeg - yaw + 180) % 360) + 360) % 360) - 180;
+    return [yaw, 0, 0];
+  });
+  const yaws = smoothPoints(turns, sigma).map((v) => v[0]);
+  const out = poses.map((p, i): FullPose => ({ yawDeg: yaws[i]!, bones: { ...p.bones } }));
+  for (const id of BONE_IDS) {
+    const world = poses.map((p) => rotateYaw(p.bones[id], p.yawDeg));
+    smoothPoints(world, sigma).forEach((v, i) => {
+      const dir = normalize(v);
+      if (dir) out[i]!.bones[id] = rotateYaw(dir, -yaws[i]!);
+    });
+  }
+  return out;
+}
+
 /**
  * Motion of a choreography on a floor. Stored poses have no reliable root position (the source
  * is centred on the hips), so it follows from the feet: the lower foot stands on the floor and
@@ -175,18 +218,22 @@ export class MotionTrack {
   readonly startMs: number;
   readonly endMs: number;
   /** Floor position of the pelvis per step. */
-  private readonly root: Vec3[] = [];
-  private readonly poses: FullPose[] = [];
+  private readonly root: Vec3[];
+  private readonly poses: FullPose[];
 
   constructor(
     frames: readonly Frame[],
     readonly side: CoachSide = "front",
+    /** For poses detected in a video (see SMOOTH_MS). Use `MotionTrack.of` for a choreography. */
+    smooth = false,
   ) {
     const list = frames as Frame[];
     this.startMs = list[0]?.timeMs ?? 0;
     this.endMs = list.at(-1)?.timeMs ?? 0;
     const n = Math.floor((this.endMs - this.startMs) / TRACK_STEP_MS) + 1;
+    const sigma = SMOOTH_MS / TRACK_STEP_MS;
     let last: FullPose | null = null;
+    const raw: FullPose[] = [];
     let x = 0;
     let z = 0;
     let prev: Joints | null = null;
@@ -200,6 +247,10 @@ export class MotionTrack {
       const pose = completePose(shown, last);
       if (side === "back" && shown) pose.yawDeg += 180;
       last = pose;
+      raw.push(pose);
+    }
+    this.poses = smooth ? smoothPoses(raw, sigma) : raw;
+    for (const pose of this.poses) {
       const j = jointsOf(pose);
       const l = j.leftAnkle;
       const r = j.rightAnkle;
@@ -213,17 +264,16 @@ export class MotionTrack {
       prev = j;
       xs.push(x);
       zs.push(z);
-      this.poses.push(pose);
     }
     const r = Math.round(CENTER_MS / TRACK_STEP_MS / 2);
     const mx = movingMean(movingMean(xs, r), r);
     const mz = movingMean(movingMean(zs, r), r);
-    for (let i = 0; i < n; i++)
-      this.root.push([
-        clamp(xs[i]! - mx[i]!, -STAGE_M, STAGE_M),
-        ys[i]!,
-        clamp(zs[i]! - mz[i]!, -STAGE_M, STAGE_M),
-      ]);
+    const root = xs.map((_, i): Vec3 => [
+      clamp(xs[i]! - mx[i]!, -STAGE_M, STAGE_M),
+      ys[i]!,
+      clamp(zs[i]! - mz[i]!, -STAGE_M, STAGE_M),
+    ]);
+    this.root = smooth ? smoothPoints(root, sigma) : root;
     this.plantFeet("left");
     this.plantFeet("right");
   }
@@ -290,6 +340,15 @@ export class MotionTrack {
         [`${side}Shin`]: rotateYaw(shin, -pose.yawDeg),
       };
     }
+  }
+
+  /** The coach of a choreography; the dance of an imported video is smoothed. */
+  static of(choreo: Pick<Choreography, "frames" | "moves">, side?: CoachSide): MotionTrack {
+    return new MotionTrack(
+      choreo.frames,
+      side,
+      choreo.moves.some((m) => m.iconId === "video"),
+    );
   }
 
   /** Whether the choreography has 3D poses at all; if not, the 2D coach stays. */

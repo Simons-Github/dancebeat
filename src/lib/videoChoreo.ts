@@ -116,17 +116,24 @@ const MOVE_FRAME_TOLERANCE_MS = 100;
 /** Difficulty stored with a song (`song.difficulty`). */
 export type SongDifficulty = 1 | 2 | 3;
 
-/** Beats between two moves per song difficulty: easy has few clear poses, hard many. */
-const VIDEO_STEP_BEATS: Record<SongDifficulty, number> = { 1: 4, 2: 2, 3: 1 };
-/** Shortest spacing the difficulty may ask for: one move per beat up to 133 BPM. */
-export const VIDEO_MIN_STEP_MS = 450;
-
-/** `beatsPerMove` for a song difficulty; doubled while the moves would come too fast. */
-export function videoBeatsPerMove(difficulty: SongDifficulty, bpm: number): number {
-  let beats = VIDEO_STEP_BEATS[difficulty];
-  while (bpm > 0 && Number.isFinite(bpm) && (beats * 60000) / bpm < VIDEO_MIN_STEP_MS) beats *= 2;
-  return beats;
+/** How close the moves of an imported video are (options of `choreoFromPoseTrack`). */
+export interface VideoMoveSpacing {
+  beatsPerMove: number;
+  minMoveGapMs: number;
 }
+
+/**
+ * Per song difficulty: easy has few clear poses, hard many. The shortest gap keeps fast songs
+ * playable, and medium stays at one move a second or fewer.
+ */
+const VIDEO_MOVE_SPACING: Record<SongDifficulty, VideoMoveSpacing> = {
+  1: { beatsPerMove: 4, minMoveGapMs: 1500 },
+  2: { beatsPerMove: 2, minMoveGapMs: 1000 },
+  3: { beatsPerMove: 1, minMoveGapMs: 450 },
+};
+
+export const videoMoveSpacing = (difficulty: SongDifficulty): VideoMoveSpacing =>
+  VIDEO_MOVE_SPACING[difficulty];
 
 /** Below this change of every limb angle the dancer counts as standing still (degrees). */
 const STILL_MAX_DEG = 10;
@@ -146,10 +153,15 @@ export interface VideoChoreoOptions {
   /** Beats between two scored moves. Default 2. */
   beatsPerMove?: number;
   /**
+   * Shortest time between two moves, in either placement. Default MIN_MOVE_GAP_MS for
+   * "holds", none for "grid".
+   */
+  minMoveGapMs?: number;
+  /**
    * Default DEFAULT_MOVE_PLACEMENT ("holds"). "grid": a move every `beatsPerMove` beats. "holds": windows of k beats, k =
    * `beatsPerMove` rounded to a whole number (at least 1); each window starts on a grid point
    * offset + n · k beats inside [0, duration], so there are as many windows as grid points with
-   * step k beats. Per window the beat with the least pose motion, at least max(MIN_MOVE_GAP_MS,
+   * step k beats. Per window the beat with the least pose motion, at least max(`minMoveGapMs`,
    * one beat, half a window) after the previous move; without a measurable beat the window's grid point if
    * usable. At most one move per window, about as many as the grid.
    */
@@ -484,6 +496,13 @@ function beatSlots(offset: number, step: number, durationMs: number): number[] {
   return out;
 }
 
+/** Drops times closer than `gapMs` to the previous kept one. */
+function spaced(times: number[], gapMs: number): number[] {
+  const out: number[] = [];
+  for (const t of times) if (!out.length || t - out.at(-1)! >= gapMs - 1e-6) out.push(t);
+  return out;
+}
+
 /**
  * Pose motion around `t` in degrees per second: mean |angle change| of the arm and leg angles
  * between `frameAt(t - w)` and `frameAt(t + w)`, divided by 2w. Only angles present on both sides
@@ -514,7 +533,7 @@ export function poseMotionAt(frames: Frame[], t: number, w: number): number | nu
  * `beatsPerWindow` beats; window n starts at grid point offset + n · beatsPerWindow beats, and
  * only windows starting inside [0, durationMs] count (the same points as beatSlots with that
  * step). Per window the usable beat with the least motion wins (ties: the earlier one), skipping
- * beats closer than max(MIN_MOVE_GAP_MS, one beat, half a window) to the previous move. If no beat of a window is
+ * beats closer than max(`minMoveGapMs`, one beat, half a window) to the previous move. If no beat of a window is
  * measurable (e.g. at the track edges), its grid point is taken when usable and spaced.
  */
 function holdTimes(
@@ -524,9 +543,10 @@ function holdTimes(
   beatsPerWindow: number,
   durationMs: number,
   usable: (t: number) => boolean,
+  minMoveGapMs: number,
 ): number[] {
   const w = beatMs / 4;
-  const minGap = Math.max(MIN_MOVE_GAP_MS, beatMs, (beatMs * beatsPerWindow) / 2);
+  const minGap = Math.max(minMoveGapMs, beatMs, (beatMs * beatsPerWindow) / 2);
   const out: number[] = [];
   let window: number | null = null;
   let best: { t: number; motion: number } | null = null;
@@ -710,8 +730,16 @@ export function choreoFromPoseTrack(track: PoseTrack, opts: VideoChoreoOptions):
   const beatMs = 60000 / opts.bpm;
   const times =
     (opts.movePlacement ?? DEFAULT_MOVE_PLACEMENT) === "holds"
-      ? holdTimes(frames, offset, beatMs, Math.max(1, Math.round(beatsPerMove)), durationMs, usable)
-      : beatSlots(offset, step, durationMs).filter(usable);
+      ? holdTimes(
+          frames,
+          offset,
+          beatMs,
+          Math.max(1, Math.round(beatsPerMove)),
+          durationMs,
+          usable,
+          opts.minMoveGapMs ?? MIN_MOVE_GAP_MS,
+        )
+      : spaced(beatSlots(offset, step, durationMs).filter(usable), opts.minMoveGapMs ?? 0);
   const moves: Move[] = dropStillMoves(times, frames).map((t) => ({
     timeMs: t,
     label: "Move",

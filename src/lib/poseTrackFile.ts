@@ -34,6 +34,8 @@ export const PoseTrackFileSchema = z
     movePlacement: z.enum(MOVE_PLACEMENTS).optional(),
     /** Beats per move from the song difficulty. Missing in older exports (2). */
     beatsPerMove: z.number().int().min(1).max(16).optional(),
+    /** Shortest time between two moves from the song difficulty. Missing in older exports. */
+    minMoveGapMs: z.number().nonnegative().optional(),
     track: z.object({
       aspect: z.number().positive(),
       samples: z.array(
@@ -102,6 +104,7 @@ export function importOptions(file: PoseTrackFile): { track: PoseTrack; opts: Vi
       // Older exports predate the placement choice and were built on the fixed grid.
       movePlacement: file.movePlacement ?? "grid",
       beatsPerMove: file.beatsPerMove ?? 2,
+      ...(file.minMoveGapMs !== undefined && { minMoveGapMs: file.minMoveGapMs }),
       now: file.exportedAt,
     },
   };

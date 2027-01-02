@@ -9,7 +9,7 @@ import {
 } from "@/lib/poseTrackFile";
 import { figure } from "@/lib/pose";
 import type { Landmark, Landmark3d } from "@/lib/types";
-import { choreoFromPoseTrack, videoBeatsPerMove, type PoseTrack } from "@/lib/videoChoreo";
+import { choreoFromPoseTrack, videoMoveSpacing, type PoseTrack } from "@/lib/videoChoreo";
 
 const track: PoseTrack = {
   aspect: 16 / 9,
@@ -66,7 +66,9 @@ describe("poseTrackFile", () => {
 
   it("speichert die Move-Platzierung und gibt sie an die Import-Optionen weiter", () => {
     const withHolds = parsePoseTrackFile(
-      JSON.stringify(buildPoseTrackFile({ ...input, movePlacement: "holds" })),
+      JSON.stringify(
+        buildPoseTrackFile({ ...input, movePlacement: "holds", ...videoMoveSpacing(2) }),
+      ),
     );
     expect(withHolds.movePlacement).toBe("holds");
     expect(importOptions(withHolds).opts.movePlacement).toBe("holds");
@@ -144,7 +146,7 @@ describe("poseTrackFile", () => {
       buildPoseTrackFile({
         ...input,
         movePlacement: "holds",
-        beatsPerMove: videoBeatsPerMove(3, input.bpm),
+        ...videoMoveSpacing(3),
       }),
     );
     const dialog = buildVideoChoreo({

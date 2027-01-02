@@ -42,7 +42,7 @@ import { DEFAULT_INTERVAL_MS } from "@/lib/videoAnalysis";
 import {
   DEFAULT_MOVE_PLACEMENT,
   MOVE_PLACEMENTS,
-  videoBeatsPerMove,
+  videoMoveSpacing,
   type MovePlacement,
   type SongDifficulty,
 } from "@/lib/videoChoreo";
@@ -282,7 +282,7 @@ export function VideoChoreoPanel({
             mirror: !selfie,
             ...(analyzedModel && { model: analyzedModel }),
             movePlacement: placement,
-            beatsPerMove: videoBeatsPerMove(difficulty, bpm),
+            ...videoMoveSpacing(difficulty),
             track: target,
           })
         : null,
