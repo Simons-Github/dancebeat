@@ -179,6 +179,20 @@ describe("Song library", () => {
   });
 });
 
+describe("Menu: demo and music", () => {
+  it("explains the game and offers the demo until there is a first score", async () => {
+    library.songs = [demoSong("Lemonade Skies", 100, 1, "#00aaff", "#ffee00")];
+    await renderAt("/");
+    expect(await screen.findByText("Tanz los, deine Kamera wertet jeden Move.")).toBeVisible();
+    expect(screen.getByRole("link", { name: /Demo ansehen/ })).toHaveAttribute(
+      "href",
+      `/play/${library.songs[0]!.id}?demo=1`,
+    );
+    library.setSongs(library.songs.map((s) => ({ ...s, highscore: 500 })));
+    await waitFor(() => expect(screen.queryByRole("link", { name: /Demo ansehen/ })).toBeNull());
+  });
+});
+
 describe("Edit song dialog", () => {
   async function openEditor() {
     const song = demoSong("Pink Pulse", 112, 1, "#FF2E93", "#00E5FF");

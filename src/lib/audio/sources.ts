@@ -1,3 +1,4 @@
+import { songAudio } from "../../data/demo";
 import { songRepository } from "../library/repository";
 import { PlayRefusedError } from "./errors";
 import { getSpotifyToken, SpotifyAuthError } from "./spotifyAuth";
@@ -1233,7 +1234,7 @@ export function createSource(song: Song, opts: SourceOptions = {}): AudioSource 
       return new ElementSource(
         "local",
         async () => {
-          const b = await songRepository.getAudio(s.blobId);
+          const b = await songAudio(songRepository, s.blobId);
           if (!b) throw new Error(t("songs.audio.fileMissing"));
           return URL.createObjectURL(b);
         },

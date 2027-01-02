@@ -51,4 +51,6 @@ export interface GameResult {
   counts: Record<Rating, number>;
   maxCombo: number;
   newHighscore: boolean;
+  /** The round that plays by itself; not the player's result and never stored. */
+  demo?: boolean;
 }

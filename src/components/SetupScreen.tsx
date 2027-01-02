@@ -37,6 +37,9 @@ const PANEL = "panel flex flex-col gap-4 rounded-3xl p-5 text-foreground";
 const BTN =
   "btn-pill h-14 gap-2 rounded-full px-8 text-lg focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-5";
 
+const QUIET =
+  "font-title h-12 rounded-full px-6 text-lg hover:bg-ink/10 focus-visible:ring-4 focus-visible:ring-focus";
+
 const STEPS = ["settings.setup.step1", "settings.setup.step2", "settings.setup.step3"] as const;
 
 const MOTION_REFUSED: Record<Exclude<MotionPermission, "granted">, MessageKey> = {
@@ -58,7 +61,8 @@ const HEARTBEAT_MS = 250;
  * "Kamera starten" also unlocks audio playback for iOS (src/lib/audio/unlock.ts).
  *
  * "Ohne Kamera spielen" (before the camera starts, and next to a camera error) asks for the motion
- * sensor and starts the movement mode (`?mode=motion`).
+ * sensor and starts the movement mode (`?mode=motion`). Computers have no such sensor and offer
+ * the demo round there instead.
  */
 export function SetupScreen({ song }: { song: Song }) {
   const songId = song.id;
@@ -223,7 +227,18 @@ export function SetupScreen({ song }: { song: Song }) {
       )}
     </>
   );
-  const withoutCamera = (
+  // A computer has no motion sensor: show the game instead.
+  const [computer] = useState(() => matchMedia("(hover: hover) and (pointer: fine)").matches);
+  const demo = (
+    <Link to="/play/$songId" params={{ songId }} search={{ demo: 1 }} onClick={unlockAudio}>
+      {t("settings.setup.watchDemo")}
+    </Link>
+  );
+  const withoutCamera = computer ? (
+    <Button asChild size="lg" variant="secondary" className={cn(BTN, "self-start")}>
+      {demo}
+    </Button>
+  ) : (
     <div className="flex flex-col gap-2">
       <p className="text-base text-muted-foreground">{t("settings.setup.motionIntro")}</p>
       <Button
@@ -290,14 +305,20 @@ export function SetupScreen({ song }: { song: Song }) {
               {t("settings.setup.startCamera")}
             </Button>
             <div className="flex flex-col items-center gap-1 text-center">
-              <Button
-                variant="ghost"
-                onClick={playWithoutCamera}
-                disabled={motionChecking}
-                className="font-title h-12 rounded-full px-6 text-lg hover:bg-ink/10 focus-visible:ring-4 focus-visible:ring-focus"
-              >
-                {t("settings.setup.playWithoutCamera")}
-              </Button>
+              {computer ? (
+                <Button asChild variant="ghost" className={QUIET}>
+                  {demo}
+                </Button>
+              ) : (
+                <Button
+                  variant="ghost"
+                  onClick={playWithoutCamera}
+                  disabled={motionChecking}
+                  className={QUIET}
+                >
+                  {t("settings.setup.playWithoutCamera")}
+                </Button>
+              )}
               {motionNotes}
               <PrivacyNote source={song.source} short />
             </div>

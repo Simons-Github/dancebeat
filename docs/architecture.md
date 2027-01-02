@@ -281,10 +281,17 @@ Abbrechen im Countdown ──▶ /setup/$songId
   Starten tippen“ die Sensor-Berechtigung erneut an (iOS nach Neuladen). Bewertung:
   [scoring.md](scoring.md#bewegungsmodus). `?mode=motion` hat Vorrang vor `?sim=1`; die Route
   keyt `GameScreen` auf Song und Modus.
-- **Simulationsmodus** (nur Dev-Server): `/play/<id>?sim=1&noise=<Grad>&miss=<0..1>` ersetzt die
-  Kamera durch `simulatedAngles` (Winkel der Choreografie plus Rauschen). Alle Stellen stehen
-  hinter `import.meta.env.DEV`; im Produktions-Build ist der Code nicht enthalten (geprüft per
-  Suche im Build, Positiv-Kontrolle mit `NODE_ENV=development`).
+- **Demo-Runde** (`/play/<id>?demo=1`, „Demo ansehen“): das Spiel spielt sich selbst, ohne Kamera.
+  `demoRound` (`src/lib/game/demoRound.ts`) schneidet den Song auf rund eine halbe Minute um
+  seinen lebhaftesten Teil mit einem Gold Move, `simulatedAngles` tanzt ihn mit `DEMO_PLAYER`.
+  Highscore und Replay bleiben unberührt (`GameResult.demo`); Abbrechen führt ins Menü.
+- **Simulationsmodus** (nur Dev-Server): `/play/<id>?sim=1&noise=<Grad>&miss=<0..1>` nutzt dieselben
+  `simulatedAngles` (Winkel der Choreografie plus Rauschen) für den ganzen Song mit frei gewählten
+  Werten. Die Route liest die Parameter nur hinter `import.meta.env.DEV`.
+- **Menümusik** (`useMenuMusic`): spielt den Ausschnitt, den die Figur im Menü tanzt, ab dem ersten
+  Tippen (vorher erlauben Browser keinen Ton und es wird nichts geladen), mit 60 % der
+  Musiklautstärke. Solange Musik läuft, folgt die Figur der Songzeit. Der Lautsprecher-Knopf
+  speichert `menuMusic` in den Einstellungen.
 - **Dev-Testsongs** (nur Dev-Server): Auf der Bibliotheksseite legt `/?devsong=youtube:<ID|Link>`
   bzw. `/?devsong=url:<Adresse>` einen Testsong mit automatischer Choreografie an, damit URL- und
   YouTube-Quelle ohne „Song hinzufügen“ (Etappe 5) testbar sind. Optional `bpm` (30–300, Standard 120) und `len` (Sekunden, 10–600, Standard 180). Es gibt feste Slots (einer je Quelle), ein
@@ -343,15 +350,18 @@ erneut. Für einen Server ist die Abfragefunktion `loadSongs` die einzige Stelle
   Umbenennung) werden nur bei einer neuen `DEMO_CHOREO_VERSION` überschrieben (unten). Die Liste liegt bewusst in `localStorage` statt in
   einem eigenen IndexedDB-Store (keine neue DB-Version); geht sie verloren, kehren gelöschte
   Demos zurück. Die vier Demos (Etappe 14) bestehen aus Manifest, vorgebauter Choreografie
-  (eigener Chunk, per `import()` geladen) und MP3, das `seedDemos` per `fetch` von der eigenen
-  Origin holt (`demo-audio/<Datei>`, kein externer Abruf) und in den Store `blobs` kopiert. Die
-  Demos laden parallel; scheitert eine (HTTP-Fehler, Antwort ohne `audio/*`-Typ wie der
-  SPA-Fallback auf `index.html`, Zeitlimit 60 s, ungültige Choreografie), wird sie mit Warnung
-  übersprungen und beim nächsten Start erneut versucht. Ändert sich das Demo-Audio hörbar, wird `DEMO_AUDIO_VERSION` erhöht (aktuell
+  (eigener Chunk, per `import()` geladen) und MP3. `seedDemos` legt die Songs ohne Musik an, damit
+  das Menü nicht auf rund 15 MB wartet; eine ungültige Choreografie wird mit Warnung übersprungen
+  und beim nächsten Start erneut versucht. Die MP3 holt erst `songAudio`, wenn der Song zum ersten
+  Mal klingt (Menümusik, Spiel, Üben): per `fetch` von der eigenen Origin (`demo-audio/<Datei>`,
+  kein externer Abruf), danach liegt sie im Store `blobs` und spielt auch offline. Gleichzeitige
+  Aufrufe teilen sich einen Download. HTTP-Fehler, eine Antwort ohne `audio/*`-Typ (SPA-Fallback
+  auf `index.html`) und das Zeitlimit von 60 s sind Ladefehler des Songs; schlägt nur das
+  Speichern fehl, spielt er trotzdem. Seed und Erneuerung laden nie Audio, das noch nicht da war. Ändert sich das Demo-Audio hörbar, wird `DEMO_AUDIO_VERSION` erhöht (aktuell
   5, MP3 statt Synthese): der nächste Seed ersetzt bei vorhandenen Demos einmalig nur das Audio
   (`save` mit dem unveränderten gespeicherten Song), danach steht die Version in `localStorage`
   `dancebeat.demoAudioVersion`. Ändert sich eine vorgebaute Choreografie, wird
-  `DEMO_CHOREO_VERSION` erhöht (aktuell 3; ein Fingerprint-Test in `demoSeed.test.ts` erzwingt
+  `DEMO_CHOREO_VERSION` erhöht (aktuell 5; ein Fingerprint-Test in `demoSeed.test.ts` erzwingt
   das): Der nächste Seed ersetzt dann jede vorhandene, nicht gelöschte Demo einmalig komplett mit
   einem frischen Song. Highscore, Sterne, Umbenennung, Offsets, eigene Choreografie und ein
   angehängtes Tanzvideo gehen verloren. Erst entfernt `setVideo` das Video, dann überschreibt
@@ -1313,7 +1323,7 @@ Adresse ab, deshalb gibt es keinen neuen Eintrag unter [Externe Abrufe](#externe
 - **Caches:**
   - `dancebeat-precache-<version>`: `index.html`, alle gehashten JS/CSS-Dateien (auch die
     Routen-Chunks und Demo-Choreografien), Schriften, Manifest, Favicon, Icons; nicht die
-    Demo-MP3s unter `demo-audio/` (liegen nach dem Seed in IndexedDB). Version = SHA-256 über Namen und
+    Demo-MP3s unter `demo-audio/` (liegen nach dem ersten Abspielen in IndexedDB) und nicht das Vorschaubild `og.jpg`. Version = SHA-256 über Namen und
     Inhalte. Wird bei `install` vollständig geladen (`cache: "reload"`), danach cache-first.
   - `dancebeat-mediapipe-<hash>`: WASM und Modell, cache-first, beim ersten erfolgreichen Abruf
     gefüllt. So liegt nur die wirklich geladene WASM-Variante im Cache (ca. 13 MB plus 5,8 MB

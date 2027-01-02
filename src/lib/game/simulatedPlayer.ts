@@ -5,10 +5,9 @@ import type { AngleKey, Angles, Choreography } from "../types";
 export { seededRandom } from "../random";
 
 /**
- * Simulated player for tests and the dev-only simulation mode: the choreography's own angles at
+ * Simulated player for tests, the dev-only simulation mode and the demo round (demoRound.ts): the choreography's own angles at
  * time `t`, with Gaussian noise (`noiseDeg` = standard deviation) and a share of frames without any
- * pose (`missRate`, 1 = nobody in the picture). Never part of a production build: the play screen
- * only references it behind `import.meta.env.DEV`.
+ * pose (`missRate`, 1 = nobody in the picture).
  */
 export interface SimOptions {
   noiseDeg: number;

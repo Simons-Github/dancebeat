@@ -16,13 +16,14 @@ The look is a Y2K jelly MP3 player: the whole device takes the color of the sele
 ## Features
 
 - Four demo songs, or your own music from a file, a URL, YouTube or Spotify
+- Demo round that plays itself, so the game can be seen without a camera
 - Choreographies generated from motion-capture clips (AIST++), imported from JSON or extracted from a dance video on the device
 - 3D coach built from the dance itself: practise section by section at reduced speed, from the front or from behind
 - Replay of your own dance as a live video with camera cuts, or next to the coach, with the sections that differ most
 - Pictogram bar, combos, Gold Moves and a star rating with highscores
 - Setup check for framing, light and full body before each song
 - Motion mode without the camera: hold the phone and the motion sensor measures your movement on the beat
-- Choreography editor, latency calibration, installable and playable offline
+- Choreography editor, latency calibration, installable and playable offline (a demo song once it has been played)
 - Interface in English, with German as a setting
 - Animated pixel display, a disc that changes with the song, portrait and landscape layouts
 

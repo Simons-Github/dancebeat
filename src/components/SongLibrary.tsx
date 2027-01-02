@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link } from "@tanstack/react-router";
-import { Settings } from "lucide-react";
+import { Settings, Volume2, VolumeX } from "lucide-react";
 
 import { getSettings, saveSettings } from "@/lib/settings";
 
@@ -10,6 +10,7 @@ import { SongBanner } from "@/components/SongBanner";
 import { SongStage } from "@/components/SongStage";
 import { SongTile } from "@/components/SongTile";
 import { useFreeArea } from "@/hooks/useFreeArea";
+import { useMenuMusic } from "@/hooks/useMenuMusic";
 import { useSongTheme } from "@/hooks/useSongTheme";
 import type { SongDetailsPatch } from "@/hooks/useSongLibrary";
 import { sceneOf } from "@/lib/sculpture/palette";
@@ -143,6 +144,7 @@ export function SongLibrary({
   const panelRef = useRef<HTMLElement | null>(null);
   panelRef.current = sourcePanel;
   const freeAdding = useFreeArea(rootRef, panelRef, aboveSources, sourcePanel);
+  const music = useMenuMusic(selected, adding);
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const { theme } = useSongTheme();
   const scene = sceneOf(
@@ -176,6 +178,7 @@ export function SongLibrary({
             covers={songs}
             wall={adding ? t("songs.add.wall") : undefined}
             free={adding ? freeAdding : free}
+            music={music}
           />
         </div>
       )}
@@ -190,6 +193,16 @@ export function SongLibrary({
           <p aria-hidden className="font-title mr-auto text-2xl leading-none">
             DanceBeat
           </p>
+          {music.available && (
+            <button
+              type="button"
+              onClick={music.toggle}
+              aria-label={t(music.playing ? "shell.header.mute" : "shell.header.unmute")}
+              className={`${ROUND} grid place-items-center outline-none`}
+            >
+              {music.playing ? <Volume2 aria-hidden /> : <VolumeX aria-hidden />}
+            </button>
+          )}
           <AddSongDialog
             onAdd={onAdd}
             onAdded={select}
@@ -216,6 +229,7 @@ export function SongLibrary({
           ref={bannerRef}
           song={selected}
           loading={loading}
+          intro={!loading && songs.every((s) => s.highscore === 0)}
           edit={(onDeleted) => (
             <EditSongDialog
               song={selected}

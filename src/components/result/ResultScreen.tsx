@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link } from "@tanstack/react-router";
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "framer-motion";
-import { Clapperboard, Home, ImageDown, RotateCcw, Trophy } from "lucide-react";
+import { Clapperboard, Home, ImageDown, Play, RotateCcw, Trophy } from "lucide-react";
 import { toast } from "sonner";
 
 import { SculptureView } from "@/components/sculpture/SculptureView";
@@ -144,6 +144,13 @@ export function ResultScreen({ result: r }: { result: GameResult }) {
             className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1 landscape:flex-col landscape:items-start landscape:justify-end"
             aria-label={t("shell.result.score")}
           >
+            {r.demo && (
+              <p className="basis-full landscape:basis-auto">
+                <span className="inline-block rounded-full bg-(--deep-ink) px-4 py-1 text-base font-bold text-white">
+                  {t("shell.demo.badge")}
+                </span>
+              </p>
+            )}
             {r.newHighscore && (
               <motion.p
                 data-testid="new-highscore"
@@ -228,9 +235,11 @@ export function ResultScreen({ result: r }: { result: GameResult }) {
                 {sculpture && (
                   <span className="block font-semibold [@media(max-height:500px)]:hidden">
                     {t(
-                      sculpture.section.toMs - sculpture.section.fromMs < SECTION_MS
-                        ? "shell.result.sculptureAll"
-                        : "shell.result.sculptureBest",
+                      r.demo
+                        ? "shell.demo.sculpture"
+                        : sculpture.section.toMs - sculpture.section.fromMs < SECTION_MS
+                          ? "shell.result.sculptureAll"
+                          : "shell.result.sculptureBest",
                       { seconds: SECTION_MS / 1000 },
                     )}
                   </span>
@@ -238,14 +247,18 @@ export function ResultScreen({ result: r }: { result: GameResult }) {
               </p>
             </section>
             <div className="flex gap-3">
-              <Button asChild variant="light" className={pill}>
+              <Button asChild variant={r.demo ? "deep" : "light"} className={pill}>
                 <Link to="/setup/$songId" params={{ songId: r.songId }}>
-                  <RotateCcw aria-hidden />
-                  {t("shell.result.again")}
+                  {r.demo ? <Play aria-hidden /> : <RotateCcw aria-hidden />}
+                  {t(r.demo ? "shell.demo.tryIt" : "shell.result.again")}
                 </Link>
               </Button>
               {sculpture && (
-                <Button variant="deep" onClick={() => void poster()} className={pill}>
+                <Button
+                  variant={r.demo ? "light" : "deep"}
+                  onClick={() => void poster()}
+                  className={pill}
+                >
                   <ImageDown aria-hidden />
                   {t("shell.result.poster")}
                 </Button>

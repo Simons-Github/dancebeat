@@ -279,6 +279,24 @@ describe("Spielscreen (Simulationsmodus)", () => {
     expect(release).toHaveBeenCalled();
   });
 
+  it("Demo: spielt von selbst, speichert nichts und lädt zum Selbertanzen ein", async () => {
+    library.songs = library.songs.map((s) => ({ ...s, highscore: 0, stars: 0 }));
+    await renderAt(`/play/${SONG_ID}?demo=1`);
+    expect(screen.queryByText(/SIMULATION/)).toBeNull();
+    expect(screen.getByRole("link", { name: "Demo · Jetzt du" })).toHaveAttribute(
+      "href",
+      `/setup/${SONG_ID}`,
+    );
+    for (let i = 0; i < 90; i++) await advance(100);
+    expect(path()).toBe(`/result/${SONG_ID}`);
+    const r = getLastResult(SONG_ID)!;
+    expect(r).toMatchObject({ demo: true, newHighscore: false });
+    expect(r.score).toBeGreaterThan(0);
+    expect(library.songs[0]).toMatchObject({ highscore: 0, stars: 0 });
+    expect(screen.getByText("Demorunde")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Jetzt du" })).toBeInTheDocument();
+  });
+
   it("gibt die Bildschirmsperre in der Pause frei", async () => {
     const release = vi.fn(async () => {});
     const request = vi.fn(async () => ({ release, addEventListener: () => {} }));

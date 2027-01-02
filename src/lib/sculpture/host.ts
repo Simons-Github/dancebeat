@@ -24,6 +24,9 @@ function drop() {
   stage = null;
 }
 
+/** Loads the figure ahead of the first `claimStage`. */
+export const prepareStage = (): Promise<unknown> => prepareBody();
+
 /** Throws without WebGL. The newest claim wins; an older screen just stops drawing. */
 export async function claimStage(parent: HTMLElement): Promise<Claim> {
   clearTimeout(timer);

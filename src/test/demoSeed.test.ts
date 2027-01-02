@@ -17,6 +17,9 @@ import { SongSchema } from "@/lib/schema";
 import type { Song } from "@/lib/types";
 import { makeChoreo, makeSong } from "./fixtures";
 
+// Every test validates and stores the real choreographies, several MB each.
+vi.setConfig({ testTimeout: 30_000 });
+
 type DemoModule = typeof import("@/data/demo");
 
 const DEMOS = [goldInMyPocket, goldOnTheGlass, lemonadeSkies, riseUntilTheMorning].map((raw) => {
@@ -63,6 +66,20 @@ afterEach(() => localStorage.clear());
 const ids = async () => (await repo.list()).map((s) => s.id).sort();
 const calledFiles = () => loadAudio.mock.calls.map(([f]) => f).sort();
 
+/** A library whose demos have all been played once, so their music is stored. */
+async function seedPlayed() {
+  await demo.seedDemos(repo, loadAudio);
+  // Straight into the store: saving every song again would double the time of these tests.
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const open = indexedDB.open("dancebeat");
+    open.onsuccess = () => resolve(open.result);
+    open.onerror = () => reject(open.error);
+  });
+  const tx = db.transaction("blobs", "readwrite");
+  for (const d of DEMOS) tx.objectStore("blobs").put(await loadAudio(d.file), d.id);
+  db.close();
+}
+
 /** Former synthesized demo as the old seed stored it: demo audio, unedited choreo. */
 const legacySong = (id: string): Song => ({
   ...makeSong(),
@@ -73,13 +90,13 @@ const legacySong = (id: string): Song => ({
 });
 
 describe("seedDemos", () => {
-  it("seeds all four demos into a fresh library", async () => {
+  it("seeds all four demos into a fresh library without their music", async () => {
     await demo.seedDemos(repo, loadAudio);
     expect(await ids()).toEqual(ALL);
     expect([...demo.DEMO_IDS].sort()).toEqual(ALL);
-    expect(calledFiles()).toEqual(FILES);
+    expect(loadAudio).not.toHaveBeenCalled();
     for (const d of DEMOS) {
-      expect(await repo.getAudio(d.id)).toBe(`mp3:${d.file}`);
+      expect(await repo.getAudio(d.id)).toBeUndefined();
       const song = await repo.get(d.id);
       expect(SongSchema.safeParse(song).success, d.title).toBe(true);
       expect(song).toMatchObject({ title: d.title, source: { type: "local", blobId: d.id } });
@@ -87,6 +104,10 @@ describe("seedDemos", () => {
       expect(song?.choreo.createdAt).toBeGreaterThan(0);
       expect(song?.choreo.updatedAt).toBe(song?.choreo.createdAt);
     }
+    // Always in the same order, the easiest first.
+    const songs = await repo.list();
+    expect(songs.map((x) => x.id)).toEqual(demo.DEMO_IDS);
+    expect(songs[0]?.title).toBe("Lemonade Skies");
   });
 
   it("does not overwrite an existing demo while both versions are current", async () => {
@@ -100,7 +121,7 @@ describe("seedDemos", () => {
 
     await demo.seedDemos(repo, loadAudio);
     expect(await repo.get(FIRST)).toMatchObject({ highscore: 9000, stars: 4 });
-    expect(loadAudio).toHaveBeenCalledTimes(4); // nothing downloaded the second time
+    expect(loadAudio).not.toHaveBeenCalled();
   });
 
   it("does not re-seed a demo the player deleted", async () => {
@@ -132,47 +153,10 @@ describe("seedDemos", () => {
     const b = demo.seedDemos(repo, loadAudio);
     expect(b).toBe(a);
     await Promise.all([a, b]);
-    expect(calledFiles()).toEqual(FILES); // once per demo
-    expect(save).toHaveBeenCalledTimes(4);
+    expect(save).toHaveBeenCalledTimes(4); // once per demo
     // A later call starts a new run (and finds nothing to do).
     await demo.seedDemos(repo, loadAudio);
-    expect(loadAudio).toHaveBeenCalledTimes(4);
-  });
-
-  it("does not save a demo deleted while its audio was downloading", async () => {
-    let release = () => {};
-    loadAudio.mockImplementation((file: string) =>
-      file === DEMOS[0]!.file
-        ? new Promise<Blob>((resolve) => {
-            release = () => resolve(audio("late"));
-          })
-        : Promise.resolve(audio(`mp3:${file}`)),
-    );
-    const run = demo.seedDemos(repo, loadAudio);
-    await vi.waitFor(() => expect(loadAudio).toHaveBeenCalledTimes(4));
-    demo.markDemoDeleted(FIRST);
-    release();
-    await run;
-    expect(await ids()).toEqual(without(FIRST));
-  });
-
-  it("skips only a failing demo, warns and adds it on the next seed", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    loadAudio.mockImplementation((file: string) =>
-      file === DEMOS[0]!.file
-        ? Promise.reject(new Error("offline"))
-        : Promise.resolve(audio(`mp3:${file}`)),
-    );
-    await expect(demo.seedDemos(repo, loadAudio)).resolves.toBeUndefined();
-    expect(await ids()).toEqual(without(FIRST));
-    expect(warn).toHaveBeenCalledOnce();
-    warn.mockRestore();
-
-    restoreLoadAudio();
-    loadAudio.mockClear();
-    await demo.seedDemos(repo, loadAudio);
-    expect(await ids()).toEqual(ALL);
-    expect(calledFiles()).toEqual([DEMOS[0]!.file]);
+    expect(save).toHaveBeenCalledTimes(4);
   });
 
   it.each(["{kaputt", '{"a":1}', "[1,2]", '"text"', "null"])(
@@ -199,6 +183,45 @@ describe("seedDemos", () => {
   });
 });
 
+describe("songAudio", () => {
+  it("downloads the music of a demo once and keeps it", async () => {
+    await demo.seedDemos(repo, loadAudio);
+    const both = [1, 2].map(() => demo.songAudio(repo, FIRST, loadAudio));
+    expect(await Promise.all(both)).toEqual(Array(2).fill(`mp3:${DEMOS[0]!.file}`));
+    await demo.songAudio(repo, FIRST, loadAudio);
+    expect(calledFiles()).toEqual([DEMOS[0]!.file]);
+    expect(await repo.getAudio(FIRST)).toBe(`mp3:${DEMOS[0]!.file}`);
+  });
+
+  it("does not bring back a demo deleted meanwhile, and keeps a new high score", async () => {
+    await demo.seedDemos(repo, loadAudio);
+    const [deleted, played] = [FIRST, OTHERS[0]!];
+    loadAudio.mockImplementation(async (file: string) => {
+      if (file === DEMOS[0]!.file) await repo.delete(deleted);
+      else await repo.save({ ...(await repo.get(played))!, highscore: 1234 });
+      return audio(file);
+    });
+    await demo.songAudio(repo, deleted, loadAudio);
+    await demo.songAudio(repo, played, loadAudio);
+    expect(await ids()).toEqual(without(deleted));
+    expect(await repo.get(played)).toMatchObject({ highscore: 1234 });
+  });
+
+  it("tries again after a failed download", async () => {
+    await demo.seedDemos(repo, loadAudio);
+    loadAudio.mockRejectedValueOnce(new Error("offline"));
+    await expect(demo.songAudio(repo, FIRST, loadAudio)).rejects.toThrow("offline");
+    expect(await demo.songAudio(repo, FIRST, loadAudio)).toBe(`mp3:${DEMOS[0]!.file}`);
+  });
+
+  it("returns only what is stored for the player's own songs", async () => {
+    await repo.save({ ...makeSong(), source: { type: "local", blobId: "b" } }, audio("x"));
+    expect(await demo.songAudio(repo, "b", loadAudio)).toBe("x");
+    expect(await demo.songAudio(repo, "c", loadAudio)).toBeUndefined();
+    expect(loadAudio).not.toHaveBeenCalled();
+  });
+});
+
 describe("default audio loader", () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -210,38 +233,24 @@ describe("default audio loader", () => {
     blob: () => Promise.resolve(audio(url)),
   });
 
-  it("fetches the MP3s from the app's own origin", async () => {
+  it("fetches an MP3 from the app's own origin and keeps it", async () => {
     const fetchMock = vi.fn((url: string) => Promise.resolve(response(url)));
     vi.stubGlobal("fetch", fetchMock);
     await demo.seedDemos(repo);
-    const urls = fetchMock.mock.calls.map(([u]) => u).sort();
-    expect(urls).toEqual(FILES.map((f) => `${import.meta.env.BASE_URL}demo-audio/${f}`));
-    expect(await ids()).toEqual(ALL);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await demo.songAudio(repo, FIRST);
+    const url = `${import.meta.env.BASE_URL}demo-audio/${DEMOS[0]!.file}`;
+    expect(fetchMock.mock.calls.map(([u]) => u)).toEqual([url]);
+    expect(await repo.getAudio(FIRST)).toBe(url);
   });
 
-  it("treats an HTTP error as a failed demo", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("rejects an HTTP error and the SPA fallback (200 with index.html)", async () => {
+    await demo.seedDemos(repo);
     vi.stubGlobal("fetch", (url: string) => Promise.resolve(response(url, "audio/mpeg", false)));
-    await demo.seedDemos(repo);
-    expect(await ids()).toEqual([]);
-    expect(warn).toHaveBeenCalledTimes(4);
-    warn.mockRestore();
-  });
-
-  it("treats the SPA fallback (200 with index.html) as a failed demo and retries", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const missing = DEMOS[0]!.file;
-    vi.stubGlobal("fetch", (url: string) =>
-      Promise.resolve(url.endsWith(missing) ? response(url, "text/html") : response(url)),
-    );
-    await demo.seedDemos(repo);
-    expect(await ids()).toEqual(without(FIRST));
-    expect(warn).toHaveBeenCalledOnce();
-    warn.mockRestore();
-
-    vi.stubGlobal("fetch", (url: string) => Promise.resolve(response(url)));
-    await demo.seedDemos(repo);
-    expect(await ids()).toEqual(ALL);
+    await expect(demo.songAudio(repo, FIRST)).rejects.toThrow("HTTP 404");
+    vi.stubGlobal("fetch", (url: string) => Promise.resolve(response(url, "text/html")));
+    await expect(demo.songAudio(repo, FIRST)).rejects.toThrow("expected audio");
+    expect(await repo.getAudio(FIRST)).toBeUndefined();
   });
 
   it("rejects a response without content type", async () => {
@@ -325,7 +334,7 @@ describe("demo audio upgrade", () => {
   /** Library seeded with older audio: demos present, no version marker. */
   async function seedOldLibrary() {
     loadAudio.mockImplementation(() => Promise.resolve(audio("old")));
-    await demo.seedDemos(repo, loadAudio);
+    await seedPlayed();
     localStorage.removeItem(AUDIO_KEY);
     restoreLoadAudio();
     loadAudio.mockClear();
@@ -333,7 +342,7 @@ describe("demo audio upgrade", () => {
 
   it("sets the marker on a fresh install without extra downloads", async () => {
     await demo.seedDemos(repo, loadAudio);
-    expect(loadAudio).toHaveBeenCalledTimes(4);
+    expect(loadAudio).not.toHaveBeenCalled();
     expect(localStorage.getItem(AUDIO_KEY)).toBe(String(demo.DEMO_AUDIO_VERSION));
   });
 
@@ -430,7 +439,8 @@ describe("demo audio upgrade", () => {
     restoreLoadAudio();
     loadAudio.mockClear();
     await demo.seedDemos(repo, loadAudio);
-    expect(loadAudio).toHaveBeenCalledTimes(4); // the marker is global: all are fetched again
+    // The marker is global: all are fetched again, except the one that came back without music.
+    expect(loadAudio).toHaveBeenCalledTimes(3);
     expect(await repo.getAudio(FIRST)).toBe(`mp3:${DEMOS[0]!.file}`);
     expect(localStorage.getItem(AUDIO_KEY)).toBe(String(demo.DEMO_AUDIO_VERSION));
   });
@@ -439,7 +449,7 @@ describe("demo audio upgrade", () => {
 describe("demo choreography upgrade", () => {
   /** Library seeded before the current choreo version: demos present, no choreo marker. */
   async function seedOldChoreos() {
-    await demo.seedDemos(repo, loadAudio);
+    await seedPlayed();
     localStorage.removeItem(CHOREO_KEY);
     loadAudio.mockClear();
   }
@@ -474,7 +484,7 @@ describe("demo choreography upgrade", () => {
 
   it("sets the marker on a fresh install without extra downloads", async () => {
     await demo.seedDemos(repo, loadAudio);
-    expect(loadAudio).toHaveBeenCalledTimes(4);
+    expect(loadAudio).not.toHaveBeenCalled();
     expect(storedChoreoMarker()).toEqual(choreoMarker(ALL));
   });
 
@@ -517,7 +527,7 @@ describe("demo choreography upgrade", () => {
 
   it("downloads the audio once when audio and choreography are both outdated", async () => {
     loadAudio.mockImplementation(() => Promise.resolve(audio("old")));
-    await demo.seedDemos(repo, loadAudio);
+    await seedPlayed();
     localStorage.clear();
     restoreLoadAudio();
     loadAudio.mockClear();

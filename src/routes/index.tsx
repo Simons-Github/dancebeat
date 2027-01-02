@@ -26,6 +26,11 @@ function Index() {
   const navigate = useNavigate();
   const handled = useRef(false);
 
+  // Fetch the dancer alongside the songs, not after them: she is the first thing to see.
+  useEffect(() => {
+    void import("@/lib/sculpture/host").then((m) => m.prepareStage()).catch(() => {});
+  }, []);
+
   // Dev builds only: `?devsong=youtube:<id>` / `url:<address>` / `clear` (see devSongs.ts).
   useEffect(() => {
     if (import.meta.env.DEV) {

@@ -89,6 +89,7 @@ export const enSettings = {
   "settings.setup.motionIntro":
     "No camera: hold your phone firmly in your hand and move to the beat. You are scored on how strongly you move.",
   "settings.setup.playWithoutCamera": "Play without camera",
+  "settings.setup.watchDemo": "Just watch a demo",
   "settings.setup.motionChecking": "Checking motion sensor …",
   "settings.setup.motionDenied":
     "Motion sensor not allowed. Allow access in your browser settings and try again.",

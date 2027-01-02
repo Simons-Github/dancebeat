@@ -81,6 +81,10 @@ Tempo, Stufe, Sterne, Highscore, „Üben“ und „Los geht's“. Oben: hinzuf�
 Lange Titel werden gekürzt; der volle Titel steht im Bearbeiten-Dialog und für Screenreader.
 Songs ohne 3D-Posen und Geräte ohne WebGL zeigen den einfachen Coach und den Titel als Text.
 
+Bis zum ersten Highscore steht unten ein Satz zum Spiel und daneben „Demo ansehen“: eine halbe Minute
+Spiel mit Wertungen, Chromband und Skulptur, ohne Kamera. Die Figur erscheint, bevor Musik geladen
+ist; ab dem ersten Tippen läuft der Song, zu dem sie tanzt. Oben schaltet der Lautsprecher ihn stumm.
+
 ## Song hinzufügen
 
 Zwei Schritte. Der erste ist eine einzige Frage auf der Bühne („Woher kommt die Musik?“): vier große

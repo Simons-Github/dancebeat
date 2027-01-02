@@ -107,7 +107,8 @@ const INITIAL: GameState = {
  * work (scoring tick, pictograms, coach, skeleton, beat pulse) runs in one rAF loop and the
  * detection callback and draws to canvases; React renders only on phase changes and judgements.
  *
- * `sim` (dev builds only) replaces the camera with the choreography's own angles plus noise.
+ * `sim` replaces the camera with the choreography's own angles plus noise: in dev builds
+ * (`?sim=1`) and for the `demo` round, which shows the game without a player and is not stored.
  * `mode="motion"` plays without camera: the phone's motion sensor rates each move by intensity
  * (src/lib/motion.ts); no video, no skeleton, no camera pause. It wins over `sim`.
  */
@@ -115,10 +116,12 @@ export function GameScreen({
   song,
   sim: simOption,
   mode = "camera",
+  demo = false,
 }: {
   song: Song;
   sim: SimOptions | null;
   mode?: PlayMode;
+  demo?: boolean;
 }) {
   const t = useT();
   const motion = mode === "motion";
@@ -266,38 +269,40 @@ export function GameScreen({
       toResult();
       return;
     }
-    void recordResultSafely(songRepository, song.id, snap.score, snap.stars).then(
-      ({ newHighscore }) => {
-        // The result was written past useSongLibrary: mark the cached list stale so the next
-        // screen reloads it. No refetch now, it would hand this still-mounted screen new objects.
-        void queryClient.invalidateQueries({ queryKey: SONGS_QUERY_KEY, refetchType: "none" });
-        // Left the game while saving (e.g. back button): stay where the player went.
-        if (!mountedRef.current) return;
-        setLastResult({
-          songId: song.id,
-          songTitle: song.title,
-          score: snap.score,
-          stars: snap.stars,
-          mega: snap.mega,
-          counts: snap.counts,
-          maxCombo: snap.maxCombo,
-          newHighscore,
-        });
-        setLastRun(recorder.finish(song.id));
-        quality?.settle();
-        setLastDance(
-          dance && quality && snap.judged > 0
-            ? {
-                songId: song.id,
-                dance,
-                quality,
-                section: bestSection(dance.path, quality, dance.firstMs, dance.lastMs),
-              }
-            : null,
-        );
-        toResult();
-      },
-    );
+    const saved = demo
+      ? Promise.resolve({ newHighscore: false })
+      : recordResultSafely(songRepository, song.id, snap.score, snap.stars);
+    void saved.then(({ newHighscore }) => {
+      // The result was written past useSongLibrary: mark the cached list stale so the next
+      // screen reloads it. No refetch now, it would hand this still-mounted screen new objects.
+      void queryClient.invalidateQueries({ queryKey: SONGS_QUERY_KEY, refetchType: "none" });
+      // Left the game while saving (e.g. back button): stay where the player went.
+      if (!mountedRef.current) return;
+      setLastResult({
+        songId: song.id,
+        songTitle: song.title,
+        score: snap.score,
+        stars: snap.stars,
+        mega: snap.mega,
+        counts: snap.counts,
+        maxCombo: snap.maxCombo,
+        newHighscore,
+        ...(demo ? { demo } : {}),
+      });
+      setLastRun(demo ? null : recorder.finish(song.id));
+      quality?.settle();
+      setLastDance(
+        dance && quality && snap.judged > 0
+          ? {
+              songId: song.id,
+              dance,
+              quality,
+              section: bestSection(dance.path, quality, dance.firstMs, dance.lastMs),
+            }
+          : null,
+      );
+      toResult();
+    });
   };
 
   const endMs = (choreo.moves.at(-1)?.timeMs ?? 0) + MOVE_WINDOW_MS + END_TAIL_MS;
@@ -315,6 +320,8 @@ export function GameScreen({
       startOffsetMs: song.startOffsetMs,
       endMs,
       rate,
+      // Nobody has to get into position.
+      ...(demo ? { timing: { leadMs: 400 } } : {}),
       onState: (s) => {
         // Start and restart rewind the song and begin with the lead-in (count 0): measurements
         // from before belong to another song time. "Weiter" keeps them (no rewind, count 3).
@@ -489,12 +496,7 @@ export function GameScreen({
           playing: ctl?.state.phase === "playing",
           rate,
         });
-      if (
-        import.meta.env.DEV &&
-        sim &&
-        ctl?.state.phase === "playing" &&
-        t - lastSim >= SIM_FRAME_MS
-      ) {
+      if (sim && ctl?.state.phase === "playing" && t - lastSim >= SIM_FRAME_MS) {
         lastSim = t;
         const angles = simulatedAngles(choreo, t, sim);
         ctl.pushFrame(angles, 0);
@@ -561,12 +563,13 @@ export function GameScreen({
     if (audio.state === "error") controllerRef.current?.cancel();
   }, [audio.state]);
 
+  const quit = () => void navigate({ to: "/" });
   const cancel = () => {
     controllerRef.current?.cancel();
+    if (demo) return quit();
     disarmAutoStart(song.id);
     void navigate({ to: "/setup/$songId", params: { songId: song.id } });
   };
-  const quit = () => void navigate({ to: "/" });
 
   const style = {
     "--page": sceneOf(choreo).page,
@@ -634,7 +637,11 @@ export function GameScreen({
     overlay = (
       <PreparingOverlay
         onCancel={cancel}
-        {...(motion ? { label: t("shell.play.preparingMotion") } : {})}
+        {...(motion
+          ? { label: t("shell.play.preparingMotion") }
+          : demo
+            ? { label: t("shell.demo.preparing") }
+            : {})}
       />
     );
   } else if (phase === "countdown" && game.count !== null) {
@@ -733,6 +740,7 @@ export function GameScreen({
             !isYouTube &&
             "landscape:right-[max(env(safe-area-inset-right),1rem)] landscape:left-auto",
           stage && motion && "hidden",
+          stage && demo && "bg-(--deep-ink)",
           settings.mirror && "-scale-x-100",
         )}
       >
@@ -871,7 +879,18 @@ export function GameScreen({
           )}
         </div>
       </div>
-      {import.meta.env.DEV && sim && (
+      {demo && (
+        <Button
+          asChild
+          variant="deep"
+          className="absolute bottom-[max(env(safe-area-inset-bottom),1rem)] left-1/2 z-20 h-11 -translate-x-1/2 px-5 text-base font-bold focus-visible:ring-4 focus-visible:ring-focus"
+        >
+          <Link to="/setup/$songId" params={{ songId: song.id }}>
+            {t("shell.demo.inGame")}
+          </Link>
+        </Button>
+      )}
+      {import.meta.env.DEV && sim && !demo && (
         <p className="absolute bottom-2 right-3 z-20 rounded-full bg-black/70 px-3 py-1 text-xs font-bold">
           SIMULATION · Rauschen {sim.noiseDeg}° · Ausfall {Math.round(sim.missRate * 100)} %
         </p>
