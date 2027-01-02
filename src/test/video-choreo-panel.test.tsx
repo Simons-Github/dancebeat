@@ -102,6 +102,18 @@ describe("VideoChoreoPanel im Dialog „Song hinzufügen“", () => {
     expect(revokeUrl).toHaveBeenCalledWith(BLOB_URL);
   });
 
+  it("die Schwierigkeit im Dialog bestimmt, wie viele Moves das Video ergibt", async () => {
+    setup([figureEstimator()]);
+    await prepare();
+    fireEvent.click(analyzeButton());
+    await screen.findByText(/Moves, davon/, {}, { timeout: 4000 });
+    const moves = () => Number(/(\d+) Moves, davon/.exec(document.body.textContent ?? "")![1]);
+    const medium = moves();
+    fireEvent.change(screen.getByLabelText("Schwierigkeit"), { target: { value: "3" } });
+    expect(screen.getByText(/Leicht nimmt wenige, klare Posen/)).toBeInTheDocument();
+    await waitFor(() => expect(moves()).toBeGreaterThan(medium));
+  });
+
   it("zeigt im Dev-Modus die Diagnose und exportiert die Rohdaten", async () => {
     setup([figureEstimator()]);
     await prepare();
@@ -366,7 +378,9 @@ describe("VideoChoreoPanel: Moves", () => {
   it("startet mit „Haltepunkte“, „Fester Takt“ rechnet ohne neue Analyse neu", async () => {
     const est = figureEstimator();
     const onChange = vi.fn<(r: VideoImportResult | null) => void>();
-    render(<VideoChoreoPanel bpm={120} onChange={onChange} createEstimator={() => est} />);
+    const { rerender } = render(
+      <VideoChoreoPanel bpm={120} onChange={onChange} createEstimator={() => est} />,
+    );
     fireEvent.change(screen.getByLabelText("Tanzvideo"), {
       target: { files: [new File(["v"], "tanz.mp4", { type: "video/mp4" })] },
     });
@@ -402,12 +416,21 @@ describe("VideoChoreoPanel: Moves", () => {
     expect(now).toHaveTextContent("Moves: Fester Takt.");
     expect(now).toHaveTextContent(`${after.stats.moves} Moves`);
 
+    // Harder song: more moves from the same analysis.
+    rerender(
+      <VideoChoreoPanel bpm={120} difficulty={3} onChange={onChange} createEstimator={() => est} />,
+    );
+    await waitFor(() => expect(latest()!.stats.moves).toBeGreaterThan(after.stats.moves));
+    expect(vi.mocked(est.detect).mock.calls.length).toBe(detects);
+
     createUrl.mockClear();
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     fireEvent.click(screen.getByRole("button", { name: "Rohdaten exportieren" }));
     click.mockRestore();
     const blob = (createUrl.mock.calls[0] as unknown as [Blob])[0];
-    expect(parsePoseTrackFile(await blob.text()).movePlacement).toBe("grid");
+    const exported = parsePoseTrackFile(await blob.text());
+    expect(exported.movePlacement).toBe("grid");
+    expect(exported.beatsPerMove).toBe(1);
   });
 });
 

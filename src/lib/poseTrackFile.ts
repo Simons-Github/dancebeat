@@ -32,6 +32,8 @@ export const PoseTrackFileSchema = z
     model: z.enum(SHIPPED_MODELS).optional(),
     /** Move placement chosen in the dialog (Etappe 8g-4c). Missing in older exports ("grid"). */
     movePlacement: z.enum(MOVE_PLACEMENTS).optional(),
+    /** Beats per move from the song difficulty. Missing in older exports (2). */
+    beatsPerMove: z.number().int().min(1).max(16).optional(),
     track: z.object({
       aspect: z.number().positive(),
       samples: z.array(
@@ -99,6 +101,7 @@ export function importOptions(file: PoseTrackFile): { track: PoseTrack; opts: Vi
       mirror: file.mirror,
       // Older exports predate the placement choice and were built on the fixed grid.
       movePlacement: file.movePlacement ?? "grid",
+      beatsPerMove: file.beatsPerMove ?? 2,
       now: file.exportedAt,
     },
   };

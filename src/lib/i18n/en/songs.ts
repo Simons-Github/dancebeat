@@ -78,6 +78,7 @@ export const enSongs = {
   "songs.add.difficulty.1": "1 – Easy",
   "songs.add.difficulty.2": "2 – Medium",
   "songs.add.difficulty.3": "3 – Hard",
+  "songs.add.difficulty.videoHint": "Easy takes a few clear poses from the video, Hard takes many.",
   "songs.add.submit": "Add",
   "songs.add.saveFailed": "Couldn't save the song.",
 

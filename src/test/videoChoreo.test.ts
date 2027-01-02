@@ -17,6 +17,7 @@ import {
   toSquareSpace,
   trackMetrics,
   type OneEuroParams,
+  videoBeatsPerMove,
   type PoseTrack,
 } from "@/lib/videoChoreo";
 
@@ -529,7 +530,7 @@ describe("choreoFromPoseTrack", () => {
     expect(gold).toBeLessThanOrEqual(4);
   });
 
-  it("besteht das Schema und bleibt bei 3 Minuten unter 2 MB", () => {
+  it("besteht das Schema und bleibt bei 3 Minuten unter 2,5 MB", () => {
     const rand = rng(3);
     const track = makeTrack({
       durationMs: 180_000,
@@ -540,11 +541,11 @@ describe("choreoFromPoseTrack", () => {
     });
     const c = choreoFromPoseTrack(track, opts);
     expect(ChoreographySchema.safeParse(c).success).toBe(true);
-    expect(c.frames.length).toBeGreaterThan(1700);
-    expect(JSON.stringify(c).length).toBeLessThan(2_000_000);
+    expect(c.frames.length).toBeGreaterThan(2600);
+    expect(JSON.stringify(c).length).toBeLessThan(2_500_000);
   });
 
-  it("speichert sichere Punkte ohne Visibility und bleibt dann unter 1,5 MB", () => {
+  it("speichert sichere Punkte ohne Visibility und bleibt dann unter 2 MB", () => {
     const track = makeTrack({
       durationMs: 180_000,
       stepMs: 50,
@@ -553,7 +554,7 @@ describe("choreoFromPoseTrack", () => {
     });
     const c = choreoFromPoseTrack(track, opts);
     expect(c.frames[0]?.landmarks.every((p) => p.length === 2)).toBe(true);
-    expect(JSON.stringify(c).length).toBeLessThan(1_500_000);
+    expect(JSON.stringify(c).length).toBeLessThan(2_000_000);
   });
 
   it("rundet Visibility knapp unter 0.5 nicht auf sichtbar", () => {
@@ -768,7 +769,8 @@ describe("Haltepunkt-Moves (movePlacement)", () => {
     const steady = (t: number): FigureParams => ({
       la: 30 + (15 * t) / 1000,
       ra: 150 - (15 * t) / 1000,
-      le: 30,
+      // Fast enough that no move counts as standing still.
+      le: (22 * t) / 1000,
       re: 20,
       ll: 10,
       rl: 10,
@@ -784,6 +786,43 @@ describe("Haltepunkt-Moves (movePlacement)", () => {
     expect(poseMotionAt(frames, 0, 125)).toBeNull();
     expect(poseMotionAt(frames, 7500, 125)).toBeNull();
     expect(poseMotionAt(frames, 7000, 125)).not.toBeNull();
+  });
+
+  it("lässt Moves weg, solange der Tänzer stillsteht, nicht aber wiederkehrende Posen", () => {
+    // Standing still from 2 s to 6 s, then swinging again.
+    const pause = (t: number) => oddHolds(t < 2500 ? t : t < 6500 ? 2500 : t - 4000);
+    const holds = choreoFromPoseTrack(makeTrack({ pose: pause, durationMs: 10_000 }), {
+      ...base,
+      movePlacement: "holds",
+    });
+    const t = holds.moves.map((m) => m.timeMs);
+    expect(t.filter((x) => x >= 2500 && x <= 6500)).toHaveLength(1);
+    expect(t.filter((x) => x > 6500).length).toBeGreaterThanOrEqual(3);
+    // Same pose every 2 s with a full swing in between: every move stays.
+    const swing = choreoFromPoseTrack(makeTrack({ pose: oddHolds }), { ...base, beatsPerMove: 4 });
+    expect(swing.moves.map((m) => m.timeMs)).toEqual([0, 2000, 4000, 6000]);
+    // Nobody moves at all: the moves stay, a choreography needs two.
+    const still = choreoFromPoseTrack(makeTrack({ pose: () => oddHolds(0) }), base);
+    expect(still.moves).toHaveLength(8);
+  });
+
+  it("Schwierigkeit: Leicht weniger Moves mit mehr Abstand, Schwer mehr", () => {
+    expect([1, 2, 3].map((d) => videoBeatsPerMove(d as 1 | 2 | 3, 120))).toEqual([4, 2, 1]);
+    // Over 133 BPM one move per beat would be too fast.
+    expect(videoBeatsPerMove(3, 133)).toBe(1);
+    expect(videoBeatsPerMove(3, 134)).toBe(2);
+    expect(videoBeatsPerMove(1, 180)).toBe(4);
+    const track = makeTrack({ pose: wave, durationMs: 24_000 });
+    const build = (d: 1 | 2 | 3) =>
+      choreoFromPoseTrack(track, {
+        ...base,
+        movePlacement: "holds",
+        beatsPerMove: videoBeatsPerMove(d, 120),
+      }).moves.map((m) => m.timeMs);
+    const [easy, medium, hard] = [build(1), build(2), build(3)];
+    expect(easy.length).toBeLessThan(medium.length);
+    expect(medium.length).toBeLessThan(hard.length);
+    expect(easy.every((x, i) => i === 0 || x - easy[i - 1]! >= 1000)).toBe(true);
   });
 
   it("poseMotionAt misst Grad pro Sekunde und braucht genug Winkel", () => {

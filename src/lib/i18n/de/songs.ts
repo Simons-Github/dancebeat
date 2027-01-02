@@ -76,6 +76,7 @@ export const deSongs = {
   "songs.add.difficulty.1": "1 – Leicht",
   "songs.add.difficulty.2": "2 – Mittel",
   "songs.add.difficulty.3": "3 – Schwer",
+  "songs.add.difficulty.videoHint": "Leicht nimmt wenige, klare Posen aus dem Video, Schwer viele.",
   "songs.add.submit": "Hinzufügen",
   "songs.add.saveFailed": "Der Song konnte nicht gespeichert werden.",
 

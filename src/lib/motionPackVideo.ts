@@ -54,11 +54,12 @@ export interface VideoSourceResult {
  * VIDEO_KEYFRAME_STEP_BEATS from the frames' `pose3d`. Rejects gaps outside 1–4 beats and clips
  * without a 3D pose at the start or the anchor. The sequence lists all clip ids in order,
  * rejected ones included, so `countTransitions` never bridges a dropped clip. Errors of the
- * import (`choreoFromPoseTrack`) propagate.
+ * import (`choreoFromPoseTrack`) propagate. Always two beats per window, whatever difficulty the
+ * track was exported with.
  */
 export function videoMotionSource(file: PoseTrackFile, style = "party"): VideoSourceResult {
   const { track, opts } = importOptions(file);
-  const choreo = choreoFromPoseTrack(track, { ...opts, movePlacement: "holds" });
+  const choreo = choreoFromPoseTrack(track, { ...opts, movePlacement: "holds", beatsPerMove: 2 });
   const beatMs = 60000 / file.bpm;
   const beatIndex = choreo.moves.map((m) => Math.round(m.timeMs / beatMs));
   const steps = Math.round(1 / VIDEO_KEYFRAME_STEP_BEATS);

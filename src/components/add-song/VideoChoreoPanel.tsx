@@ -39,7 +39,13 @@ import { drawPersonPicker } from "@/lib/overlay";
 import type { PoseEstimator } from "@/lib/poseEstimator";
 import { formatStartOffsetSeconds } from "@/lib/sync";
 import { DEFAULT_INTERVAL_MS } from "@/lib/videoAnalysis";
-import { DEFAULT_MOVE_PLACEMENT, MOVE_PLACEMENTS, type MovePlacement } from "@/lib/videoChoreo";
+import {
+  DEFAULT_MOVE_PLACEMENT,
+  MOVE_PLACEMENTS,
+  videoBeatsPerMove,
+  type MovePlacement,
+  type SongDifficulty,
+} from "@/lib/videoChoreo";
 import {
   defaultTarget,
   hasMultiplePersons,
@@ -97,6 +103,8 @@ const phaseInRange = (env: OnsetEnvelope, bpm: number, range: VideoRange) =>
   );
 
 interface VideoChoreoPanelProps {
+  /** Song difficulty from the form: spacing of the moves. Like `bpm`, no new analysis. Default 2. */
+  difficulty?: SongDifficulty;
   /** BPM from the form (NaN while invalid). Changing it only recomputes, no new analysis. */
   bpm: number;
   /** Ready-to-save result, or null while there is none (no video, stale, error, …). */
@@ -136,6 +144,7 @@ interface PersonPick {
  * analysis (video-frame callbacks).
  */
 export function VideoChoreoPanel({
+  difficulty = 2,
   bpm,
   onChange,
   musicBeat = null,
@@ -248,6 +257,7 @@ export function VideoChoreoPanel({
         beatPhaseMs: phaseMs,
         mirror: !selfie,
         movePlacement: placement,
+        difficulty,
         durationMs,
         now: 0, // buildNewSong sets the timestamps
       });
@@ -256,7 +266,7 @@ export function VideoChoreoPanel({
       const message = e instanceof Error ? e.message : translate("songs.video.build.failed");
       return { ok: false as const, message };
     }
-  }, [target, analyzed, stale, bpmValid, phaseMs, bpm, selfie, placement, durationMs]);
+  }, [target, analyzed, stale, bpmValid, phaseMs, bpm, selfie, placement, difficulty, durationMs]);
   const result = built?.ok ? built.result : null;
 
   // Dev diagnostics: the exact input of buildVideoChoreo, as a raw-data file for tuning.
@@ -272,10 +282,22 @@ export function VideoChoreoPanel({
             mirror: !selfie,
             ...(analyzedModel && { model: analyzedModel }),
             movePlacement: placement,
+            beatsPerMove: videoBeatsPerMove(difficulty, bpm),
             track: target,
           })
         : null,
-    [result, target, analyzed, phaseMs, videoFile, bpm, selfie, analyzedModel, placement],
+    [
+      result,
+      target,
+      analyzed,
+      phaseMs,
+      videoFile,
+      bpm,
+      selfie,
+      analyzedModel,
+      placement,
+      difficulty,
+    ],
   );
 
   useEffect(() => {

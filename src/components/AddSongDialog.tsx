@@ -819,6 +819,7 @@ export function AddSongDialog({
           {useVideo && (
             <VideoChoreoPanel
               bpm={bpmNum}
+              difficulty={difficulty}
               onChange={setVideoResult}
               musicBeat={kind === "file" ? musicBeat : null}
               onBpmDetected={takeVideoBpm}
@@ -946,6 +947,7 @@ export function AddSongDialog({
                 <select
                   id={`${id}-difficulty`}
                   value={difficulty}
+                  aria-describedby={useVideo ? `${id}-difficulty-hint` : undefined}
                   onChange={(e) => {
                     edited.current.difficulty = true;
                     setDifficulty(Number(e.target.value) as Difficulty);
@@ -956,6 +958,11 @@ export function AddSongDialog({
                   <option value={2}>{t("songs.add.difficulty.2")}</option>
                   <option value={3}>{t("songs.add.difficulty.3")}</option>
                 </select>
+                {useVideo && (
+                  <p id={`${id}-difficulty-hint`} className={HINT}>
+                    {t("songs.add.difficulty.videoHint")}
+                  </p>
+                )}
               </div>
               <fieldset className="flex flex-col gap-2">
                 <legend className="mb-1 text-base font-medium">

@@ -31,7 +31,7 @@ beschreibt Bedeutung und Konventionen.
 | `pose3d`        | optional, Objekt | 3D-Pose als [`Skeleton3D`](#skeleton3d) (seit v2, Video-Import)      |
 
 Zwischen zwei Frames interpoliert `frameAt` Landmarks, Winkel und `pose3d`: bei höchstens
-`DENSE_FRAME_GAP_MS` (150 ms) Abstand linear (Video-Import alle 50 ms, Generator alle 100 ms),
+`DENSE_FRAME_GAP_MS` (150 ms) Abstand linear (Video-Import etwa alle 67 ms, Generator alle 100 ms),
 bei größerem Abstand mit Smoothstep (Schlüsselposen der Demo-Songs). Vor 13f-1 galt Smoothstep
 immer; bei dichten Frames bremste das die Bewegung an jedem Frame ab (10–20 Hz Ruckeln).
 
@@ -51,7 +51,7 @@ Die Soll-Winkel eines Moves werden aus den Frames zum Zeitpunkt `timeMs` interpo
 nutzen weiter `landmarks` und `angles`. `frameAt` interpoliert `pose3d` mit derselben
 Glättungskurve wie die Landmarks über `interpolate`, und zwar zwischen den nächsten Frames mit
 `pose3d`. Dabei darf höchstens ein Frame ohne `pose3d` dazwischen liegen (der Video-Import
-schreibt es nur an etwa jeden zweiten Frame); sonst fehlt `pose3d` im Ergebnis. Genau auf einem
+schrieb es vor 2027 nur an etwa jeden zweiten Frame); sonst fehlt `pose3d` im Ergebnis. Genau auf einem
 Frame mit `pose3d` kommt dessen Pose unverändert zurück. Am Anfang und Ende gilt der erste bzw.
 letzte Frame unverändert.
 
@@ -447,9 +447,13 @@ beiden Stufen (feste Clip-Folgen für die Demo-Songs aus Etappe 14).
 - Phrasen zu 8 Beats, je 4 Phrasen eine Gruppe mit dem Muster A A B A. Gruppen wechseln zwischen
   Strophe (eigene Phrasen je Strophe) und Refrain (jeder Refrain dieselben Phrasen,
   `chorus-A`/`chorus-B`). Gleicher Schlüssel = exakt dieselbe Clip-Folge.
-- Dichte (Beats pro Move, 1, 2 oder 4): Grundwert nach Schwierigkeit (1: 2, 2: 2, 3: 1);
-  Phrasenenergie unter ⅓ verdoppelt, ab ⅔ halbiert (nur Schwierigkeit 2 und 3); danach wird
-  verdoppelt, bis Moves mindestens `MIN_STEP_MS` (400 ms) auseinanderliegen.
+- Dichte (Beats pro Move, 1, 2 oder 4): Grundwert nach Schwierigkeit (1: 4, 2: 4, 3: 2);
+  Phrasenenergie unter ⅓ verdoppelt (höchstens 4), ab ⅔ halbiert (nur Schwierigkeit 2 und 3);
+  danach wird verdoppelt, bis Moves mindestens `MIN_STEP_MS` (700 ms) auseinanderliegen.
+  Bis zum Gerätetest 2026-10-27 waren es 2 / 2 / 1 und 400 ms (B8: auf jeder Stufe zu viele Moves
+  zu schnell). `eval-demos` auf der ausgelieferten Stufe, Moves pro Minute vorher → nachher: Gold
+  in My Pocket 54 → 30, Gold on the Glass 50 → 30, Lemonade Skies 45 → 28, Rise Until The Morning
+  121 → 61; Quote bei 30° Rauschen unverändert (0,83–0,87 → 0,85–0,88).
 - Phrasenenergie: mit Kurve der Rang (0–1) des Mittelwerts je Phrase unter allen Phrasen (vom
   Pegel unabhängig); reicht die Kurve nicht über alle Phrasen, gilt die Struktur: Strophe A 0,3,
   B 0,5, Refrain A 0,55, B 0,65 (bleibt unter ⅔, nur eine gemessene Kurve verdichtet
@@ -508,7 +512,12 @@ Ankern, mit `label` und `iconId` (sonst `id`) des Clips.
 `loadMotionPack()` (eigener Chunk, vom Service Worker vorab gecacht) und übergibt
 `buildNewSong` die Schwierigkeit des Formulars. Bei einer analysierten Audiodatei kommen
 Onset-Hüllkurve (Energie) und Beat-Phase (`estimateBeatPhaseMs` über die ersten 10 s) dazu, die
-Moves liegen dann auf den Beats der Musik; bei URL, YouTube und Spotify ist die Phase 0. Dev-Songs
+Moves liegen dann auf den Beats der Musik; bei URL, YouTube und Spotify ist die Phase 0.
+`autoChoreo` legt die Phase (auf einen Beat gefaltet, `phaseWithinBeat`) in `offsetMs` und
+erzeugt ab dort auf k · Beat, Energie verschoben (`shiftEnergy`); „Choreografie neu erzeugen“
+addiert sie zum behaltenen `offsetMs` (Gerätetest 2026-10-27, B7, wie beim Video-Import).
+Schon gespeicherte eigene Songs aus der Zeit davor behalten Phase 0 im Offset, bis man ihre
+Choreografie neu erzeugt. Dev-Songs
 (`?devsong=…`) nutzen Schwierigkeit 1. Die eingebauten Demo-Songs sind unverändert (Etappe 14).
 
 ### Messplatz
@@ -633,8 +642,13 @@ buildDemoChoreo(manifest, pack) → Choreography    // realizeFrames, ohne Moves
   App. Die Ausschlüsse an Phrasengrenzen kennen die festen Folgen nicht: An der Grenze
   zwischen fester Folge und `"auto"` kann ein Clip direkt auf sich selbst folgen.
 - **Choreo-Felder:** `id` ist eine aus der Song-ID abgeleitete UUID (v4-Form), die Farben kommen
-  aus `SONG_PALETTES[palette]`, `offsetMs` ist 0 und `createdAt`/`updatedAt` sind 0 (setzt erst
-  der Seed).
+  aus `SONG_PALETTES[palette]`, `offsetMs` ist die Beat-Phase des Manifests (`beatPhaseMs`,
+  seit `DEMO_CHOREO_VERSION` 4, Gerätetest 2026-10-27 B7) und `createdAt`/`updatedAt` sind 0
+  (setzt erst der Seed). Gebaut wird ab dem ersten Beat: Choreo-Zeit 0 = Audiozeit
+  `beatPhaseMs`, Moves auf k · Beat. Vorher war `offsetMs` 0 und die Moves lagen auf
+  `beatPhaseMs + k · Beat`; Beat-Licht, Beat-Puls und Sync-Vorschlag rechnen aber mit k · Beat in
+  Choreo-Zeit, das Licht blinkte daher bis zu einem halben Beat neben der Musik (bei „Gold in My
+  Pocket“ 310 ms bei 492 ms Beat).
 - **Seed (14a-2):** `seedDemos` (`src/data/demo.ts`) lädt die Choreografie per `import()`, prüft
   sie mit `ChoreographySchema` und setzt `createdAt` = `updatedAt` = jetzt. Titel, Interpret, BPM,
   Schwierigkeit und Audiodatei kommen aus dem Manifest; die Song-ID ist `demoSongId(<id>)`, eine
@@ -679,7 +693,8 @@ Ergebnis (20 Seeds; Moves/min und p95 sind je Stufe fest):
   gemessen (10 Seeds, 10 % Ausfall, Sterne der Manifest-Stufe). Sie trennen jetzt das Können des
   simulierten Spielers, aber nicht die Songs: Sein Rauschen hängt nicht von der Bewegung ab, jeder
   Song und jede Stufe ergibt bei gleichem Rauschen dieselben Sterne.
-- **Regel stattdessen:** Messbar trennt nur Stufe 3 (doppelte Dichte). Stufe 1 und 2 sind bei
+- **Regel stattdessen:** Messbar trennt nur Stufe 3 (doppelte Dichte; Zahlen unten von vor B8,
+  seitdem jeweils etwa die Hälfte). Stufe 1 und 2 sind bei
   gleicher Energie gleich dicht (`BASE_STEP_BEATS`, die höchste `MANIFEST_ENERGY` 0,6 liegt unter
   `HIGH_ENERGY`); sie unterscheiden sich nur in der Clip-Auswahl. Die Zuordnung 1 oder 2 folgt
   deshalb dem Song selbst: Lemonade Skies ist am langsamsten (111 BPM, 45 Moves/min) und bleibt
@@ -719,28 +734,35 @@ Choreografie im Format v2:
    (`looksMirrored`: „mirror“/„mirrored“, „gespiegelt“, „spiegelverkehrt“ als ganze Wörter,
    „거울“; nicht „ungespiegelt“ oder „nicht gespiegelt“). yt-dlp übernimmt den Videotitel in den
    Dateinamen (Etappe 8g-4d).
-5. Frames etwa alle 100 ms. Koordinaten auf 4 Stellen gerundet, Winkel auf 1 Stelle. Die
+5. Frames etwa alle 67 ms (`VIDEO_FRAME_INTERVAL_MS`, im 50-ms-Analyseraster bei 30 fps
+   höchstens 100 ms auseinander). Koordinaten auf 4 Stellen gerundet, Winkel auf 1 Stelle. Die
    Visibility wird auf 2 Stellen **abgerundet**, damit kein unsicherer Punkt über die Schwelle
    rutscht. Ab 0.99 entfällt sie (`[x, y]` = voll sichtbar). `lowVisibility` steht, wenn nicht
-   beide Schultern und beide Hüften sichtbar sind. Drei Minuten ergeben etwa 1,3 MB JSON.
-   Mit Weltpunkten (Pose-Spur v2) bekommt etwa **jeder zweite** Frame `pose3d` =
+   beide Schultern und beide Hüften sichtbar sind.
+   Mit Weltpunkten (Pose-Spur v2) bekommt **jeder** Frame `pose3d` =
    `fromLandmarks3d(world)` aus derselben geglätteten Probe (MediaPipe-Weltpunkte ohne weitere
    Umrechnung), gerundet auf 3 Stellen (Wurzelposition in m, Knochenrichtungen) und die Gier auf
-   0,1°; ohne Knochen (keine Körperachse sichtbar) entfällt es. Ausgedünnt wird nach dem
-   Verschieben um die Beat-Phase: Ein Frame behält seinen `pose3d`, wenn er der erste oder
-   letzte ist, der vorige keinen hat oder der nächste keinen Kandidaten hat. Zwei Frames in
-   Folge ohne `pose3d` gibt es also nur, wo das Video an mindestens einem davon keine
-   brauchbaren Weltpunkte (oder keine Körperachse) lieferte; nur dort fehlt die 3D-Pose auch in
-   `frameAt`. `landmarks` und `angles` kommen
-   weiter aus den 2D-Punkten. Gemessen an einer synthetischen 3-Minuten-Choreo (1800 Frames, 33
-   Landmarks, Test in `src/test/choreoV2.test.ts`): `pose3d` an jedem Frame +57,8 % (mit 2
-   Stellen +51,3 %), ausgedünnt +29,0 % (1,37 → 1,77 MB). Ziel war unter +50 %.
+   0,1°; ohne Knochen (keine Körperachse sichtbar) entfällt es. `landmarks` und `angles` kommen
+   weiter aus den 2D-Punkten.
+   Früher lagen die 3D-Posen etwa 200 ms auseinander. Das ist mehr als `DENSE_FRAME_GAP_MS`,
+   also bremste der 3D-Coach an jeder Pose ab und schnitt schnelle Hits ab. Messung mit einem
+   synthetischen Tänzer (Arme, 120 BPM, Probenzeiten wie bei 30 fps), Abweichung vom Original:
+
+   | Armbewegung       | vorher Median / p90 | jetzt Median / p90 |
+   | ----------------- | ------------------- | ------------------ |
+   | ein Hit je Beat   | 1,8° / 29,6°        | 0,4° / 6,1°        |
+   | zwei Hits je Beat | 16,3° / 41,8°       | 2,6° / 12,5°       |
+
+   Der Preis ist Speicher: etwa 0,9 statt 0,5 MB JSON je Minute. Ein Frame je Probe (50 ms)
+   wäre noch genauer (p90 3,1° / 7,5°), kostet aber 1,2 MB je Minute. Bereits importierte Videos
+   behalten ihre alten Posen; erst ein neuer Import macht sie flüssiger.
    5b. **Lange Lücken** ohne Person (über 150 ms, Etappe 8i-4): Der Coach gleitet nicht mehr
    über die Lücke. Standard „Halten“ (`longGap: "hold"`): eine Kopie des letzten Frames vor der
-   Lücke, ein Frame-Abstand (100 ms) vor der ersten Pose danach, mit `lowVisibility`. Der Coach
+   Lücke, 100 ms (`GAP_RETURN_MS`) vor der ersten Pose danach, mit `lowVisibility`. Der Coach
    steht still und geht in diesen 100 ms in die neue Pose. Alternative `"hide"`: ein Frame in
    der Mitte der Lücke mit Sichtbarkeit 0 an allen Punkten, der Coach verschwindet. Kein
    Formatwechsel, nur zusätzliche Frames.
+
 6. Moves nach `movePlacement` (Etappe 8g-4c). Ein Kandidat entfällt, wenn der Frame dort
    fehlt, `lowVisibility` hat oder weniger als 4 Arm- und Beinwinkel trägt, und (seit 8i-4)
    wenn die Pose, die der Scorer dort per `frameAt` liest, nicht verlässlich ist
@@ -755,10 +777,20 @@ Choreografie im Format v2:
      Fenster gewinnt der Beat mit der geringsten Bewegung (`poseMotionAt`: mittlere
      Winkeländerung der Arm- und Beinwinkel in °/s zwischen ±¼ Beat, mindestens 4 Winkel auf
      beiden Seiten, beide Zeitpunkte innerhalb der Frames; bei Gleichstand der frühere). Beats
-     näher als max(300 ms, 1 Beat) am vorigen Move entfallen. Ist kein Beat eines Fensters
+     näher als max(300 ms, 1 Beat, halbes Fenster) am vorigen Move entfallen. Ist kein Beat eines Fensters
      messbar (etwa am Rand), gilt sein Rasterpunkt, wenn er brauchbar ist und den Abstand hält.
      Höchstens ein Move je Fenster, etwa so viele wie beim festen Takt (weniger, wenn
      Rasterpunkte unbrauchbar sind oder über 200 BPM der Mindestabstand greift).
+
+   **Schwierigkeit:** Im Dialog bestimmt die Schwierigkeit des Songs `beatsPerMove`
+   (`videoBeatsPerMove`): Leicht 4, Mittel 2, Schwer 1 Beat. Liegen Moves damit unter 450 ms
+   (`VIDEO_MIN_STEP_MS`) auseinander, verdoppelt sich der Wert; ein Move je Beat gibt es also bis
+   133 BPM. Bei Leicht wählt „Haltepunkte“ die ruhigste Pose aus vier Beats. Ein Wechsel rechnet
+   ohne neue Analyse neu.
+
+   **Stillstand** (`dropStillMoves`): Ein Move entfällt, wenn sich seit dem vorigen kein Arm- oder
+   Beinwinkel in irgendeinem Frame um mehr als 10° geändert hat. Kehrt dieselbe Pose nach einer
+   echten Bewegung wieder, bleibt der Move. Blieben weniger als 2 Moves übrig, bleiben alle.
 
    `label` ist „Move“, `iconId` ist „video“. Die Beat-Phase (`beatOffsetMs` modulo Beatlänge)
    landet in `offsetMs`; Frames und Moves rücken um sie nach vorn (Frames vor 0 entfallen). So
