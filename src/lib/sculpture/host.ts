@@ -31,7 +31,7 @@ export async function claimStage(parent: HTMLElement): Promise<Claim> {
   // The lettering is drawn on a canvas, which does not wait for fonts by itself.
   await Promise.all([
     prepareBody(),
-    document.fonts?.load(`800 100px ${FONTS.title}`).catch(() => []),
+    document.fonts?.load(`800 100px ${FONTS.chrome}`).catch(() => []),
   ]);
   clearTimeout(timer);
   if (stage?.canvas.dataset["lost"]) drop();

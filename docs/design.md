@@ -21,7 +21,9 @@ her, und im Ergebnis steht der Tanz als Skulptur. Alles andere bleibt ruhig und 
   `deep` und `light`), `candy` (aktiv, Hauptaktion), `panel` und `lcd` (weiße Karte), `pixel-key`
   (weiße Taste), `plastic-shell` (aufgehellte Fläche über der Seite), `text-outline` (helle Schrift
   mit dunkler Kontur). Ein Teil der Namen stammt noch aus dem früheren Player-Design.
-- **Schrift:** Bricolage Grotesque, als `font-title` schmal und fett. Selbst gehostet.
+- **Schrift:** Bricolage Grotesque, als `font-title` schmal und fett. Die Chrom-Titel im Menü stehen
+  in Modak (`FONTS.chrome`), dessen runde, volle Buchstaben das Chrom tragen; sonst kommt Modak
+  nirgends vor. Beide selbst gehostet.
 - **Bewegung:** Auslöser ist immer der Tanz oder eine Eingabe. Bei `prefers-reduced-motion` stehen
   Figur (bis auf das Blinzeln), Band und Titel still.
 - Kurze, synthetisch erzeugte Soundeffekte (`src/lib/sfx.ts`): Menü-Klick, PERFECT, Gold Move,

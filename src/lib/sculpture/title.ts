@@ -23,6 +23,8 @@ const SOFTEN = 4;
 /** Letters this large if the line is short enough (pixels), and the line they stand on. */
 const SIZE = 250;
 const BASE_LINE = 188;
+/** Free space above dots and umlauts (pixels): the chrome swells and sways a little. */
+const TOP = 16;
 
 const noise = (n: number) => {
   const v = Math.sin(n * 127.1) * 43758.5453;
@@ -78,9 +80,10 @@ export function letterField(text: string, seed: number) {
   canvas.height = H;
   const c = canvas.getContext("2d", { willReadFrequently: true })!;
   let size = SIZE;
-  c.font = `800 ${size}px ${FONTS.title}`;
-  size *= Math.min(1, (W - 70) / c.measureText(text).width);
-  c.font = `800 ${size}px ${FONTS.title}`;
+  c.font = `800 ${size}px ${FONTS.chrome}`;
+  const box = c.measureText(text);
+  size *= Math.min(1, (W - 70) / box.width, (BASE_LINE - TOP) / box.actualBoundingBoxAscent);
+  c.font = `800 ${size}px ${FONTS.chrome}`;
   c.textAlign = "center";
   const base = BASE_LINE;
   c.fillText(text, W / 2, base);

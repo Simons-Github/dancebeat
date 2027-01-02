@@ -66,9 +66,11 @@ export const GOLD_DEEP = "#E89B00";
 export const GOLD_LIGHT = "#FFF6CF";
 
 export const FONTS = {
-  /** Headlines, score, big buttons, lettering on canvases. */
+  /** Headlines, score, big buttons, poster. */
   title: "'Bricolage Grotesque Variable', system-ui, sans-serif",
   display: "'Bricolage Grotesque Variable', system-ui, sans-serif",
+  /** The liquid chrome lettering only. Signs it lacks come from the title font. */
+  chrome: "'Modak', 'Bricolage Grotesque Variable', system-ui, sans-serif",
   /** Pixel type for the player display and the game HUD only; long texts stay in `display`. */
   pixel: "'Pixelify Sans Variable', ui-monospace, monospace",
 };

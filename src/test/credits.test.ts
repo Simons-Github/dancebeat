@@ -41,6 +41,7 @@ describe("Credits", () => {
     expect(text).toContain("Copyright 2022 The Bricolage Grotesque Project Authors");
     expect(text).toContain("SIL Open Font License 1.1");
     expect(text).toContain("Copyright 2021 The Pixelify Sans Project Authors");
+    expect(text).toContain("Copyright (c) 2015 Ek Type");
     expect(text).toContain("„Lizenztexte“");
   });
 

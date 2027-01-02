@@ -91,7 +91,7 @@ const TILT = { rest: 0.03, result: 0.1, min: 0.02, max: 1.1 };
 const SPLASH_S = 1.1;
 /** Place of the two lines of the title: x, y, z, size, slant. */
 const LINES = [
-  { tall: [0, 2.36, -0.5, 2.05, 0.05], wide: [0, 2.06, -0.6, 3.95, 0.04] },
+  { tall: [0, 2.36, -0.5, 2.05, 0.05], wide: [0, 1.97, -0.6, 3.95, 0.04] },
   { tall: [0, 0.42, 0.6, 1.72, -0.05], wide: [0, 0.44, 0.6, 2.9, -0.04] },
 ] as const;
 /** Lettering kept ready for the way back to a song. */
