@@ -3,8 +3,12 @@ import type { Choreography, Landmark, Move } from "../types";
 
 /** Pictogram bar timing and geometry (fractions of the bar width). */
 export const PIKTO = {
-  /** How far ahead a move appears at the right edge. */
+  /** How far ahead a move appears at the right edge, at most. */
   previewMs: 4000,
+  /** In a narrow bar the figures would overlap: they come later, but never later than this. */
+  minPreviewMs: 2500,
+  /** Preview time per bar height of bar width. */
+  previewMsPerHeight: 700,
   /** Position of the target marker. */
   markerX: 0.14,
   /** Fade-in at the right edge. */
@@ -12,7 +16,7 @@ export const PIKTO = {
   /** White flash at the marker. */
   flashMs: 150,
   /** Fade-out after the move time. */
-  fadeOutMs: 500,
+  fadeOutMs: 300,
   /** Flashes closer than this are skipped: never more than 3 flashes per second. */
   minFlashGapMs: 334,
   /** Inset of the body inside the figure's unit box: room for capsule widths, head disc and rim. */
@@ -43,6 +47,13 @@ export interface PiktoItem {
   past: boolean;
 }
 
+/** Preview time for a bar of this size: big figures in a narrow bar need room between them. */
+export function previewFor(width: number, height: number): number {
+  if (width <= 0 || height <= 0) return PIKTO.previewMs;
+  const ms = (width / height) * PIKTO.previewMsPerHeight;
+  return Math.min(PIKTO.previewMs, Math.max(PIKTO.minPreviewMs, ms));
+}
+
 /** Which moves may flash: greedy, at least `minGap` after the last flash. */
 export function flashSchedule(moves: readonly Move[], minGap: number = PIKTO.minFlashGapMs) {
   let last = -Infinity;
@@ -60,9 +71,10 @@ export function flashSchedule(moves: readonly Move[], minGap: number = PIKTO.min
 export function piktoLayout(
   moves: readonly Move[],
   t: number,
-  opts: { flashes?: readonly boolean[]; reducedMotion?: boolean } = {},
+  opts: { flashes?: readonly boolean[]; reducedMotion?: boolean; previewMs?: number } = {},
 ): PiktoItem[] {
-  const { previewMs, markerX, fadeInMs, flashMs, fadeOutMs } = PIKTO;
+  const { previewMs = PIKTO.previewMs } = opts;
+  const { markerX, fadeInMs, flashMs, fadeOutMs } = PIKTO;
   const out: PiktoItem[] = [];
   for (let i = 0; i < moves.length; i++) {
     const m = moves[i];

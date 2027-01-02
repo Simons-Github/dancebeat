@@ -106,7 +106,7 @@ export function SongBanner({ song, loading = false, edit, children, ref }: SongB
         </div>
         <div
           ref={buttonsRef}
-          className="flex items-center gap-2 landscape:w-[20rem] landscape:shrink-0"
+          className="flex items-center gap-2 landscape:w-[clamp(13.5rem,22vw,18rem)] landscape:shrink-0"
         >
           {song ? (
             <Button asChild variant="deep" className={cn(MAIN, "flex-1")}>

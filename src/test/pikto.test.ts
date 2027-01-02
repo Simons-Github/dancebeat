@@ -10,6 +10,7 @@ import {
   moveFigure,
   moveFigures,
   piktoLayout,
+  previewFor,
 } from "@/lib/game/pikto";
 import { popupContent } from "@/lib/game/popup";
 import { figure } from "@/lib/pose";
@@ -281,5 +282,20 @@ describe("Wertungs-Popups", () => {
     expect(popupContent({ rating: "SUPER", gold: false }).text).toBe("SUPER");
     expect(popupContent({ rating: "GOOD", gold: true }).text).toBe("YEAH!");
     expect(popupContent({ rating: "X", gold: true }).text).toBe("X");
+  });
+});
+
+describe("previewFor", () => {
+  it("shows narrow bars less time, within limits", () => {
+    expect(previewFor(1000, 120)).toBe(PIKTO.previewMs);
+    expect(previewFor(480, 112)).toBeCloseTo((480 / 112) * PIKTO.previewMsPerHeight);
+    expect(previewFor(200, 112)).toBe(PIKTO.minPreviewMs);
+    expect(previewFor(0, 0)).toBe(PIKTO.previewMs);
+  });
+
+  it("is used by the layout", () => {
+    const moves = [{ timeMs: 5000, label: "a", iconId: "a", gold: false }];
+    expect(piktoLayout(moves, 2000, { previewMs: 2500 })).toEqual([]);
+    expect(piktoLayout(moves, 2500, { previewMs: 2500 })[0]?.x).toBeCloseTo(1);
   });
 });

@@ -7,6 +7,7 @@ import { ArrowLeft, Home, Pause, Settings } from "lucide-react";
 import { CoachView } from "@/components/coach/CoachView";
 import { SculptureView } from "@/components/sculpture/SculptureView";
 import { TitleWall } from "@/components/sculpture/TitleWall";
+import { ComboCount } from "@/components/play/ComboCount";
 import { Hud } from "@/components/play/Hud";
 import {
   BlockedOverlay,
@@ -18,6 +19,7 @@ import {
 } from "@/components/play/Overlays";
 import { PiktoBar } from "@/components/play/PiktoBar";
 import { RatingPopup } from "@/components/play/RatingPopup";
+import { RatingWall } from "@/components/play/RatingWall";
 import { CameraErrorPanel } from "@/components/setup/CameraErrorPanel";
 import { Button } from "@/components/ui/button";
 import { useAudioClock } from "@/hooks/useAudioClock";
@@ -36,7 +38,14 @@ import { scrimCss } from "@/lib/contrast";
 import { beatPulse } from "@/lib/game/beat";
 import { GameController, type GameState } from "@/lib/game/controller";
 import { drawCoach, drawPiktos, drawSkeleton } from "@/lib/game/draw";
-import { coachPose, coachView, flashSchedule, moveFigures, piktoLayout } from "@/lib/game/pikto";
+import {
+  coachPose,
+  coachView,
+  flashSchedule,
+  moveFigures,
+  piktoLayout,
+  previewFor,
+} from "@/lib/game/pikto";
 import { recordResultSafely } from "@/lib/game/results";
 import { RunRecorder } from "@/lib/game/recording";
 import { disarmAutoStart, setLastDance, setLastResult, setLastRun } from "@/lib/game/session";
@@ -76,6 +85,9 @@ const COACH_SIZE_VARS = {
   "--coach-size": COACH.size.portrait,
   "--coach-size-landscape": COACH.size.landscape,
 } as CSSProperties;
+/** Title and rating behind the dancer: under the top row, above the floor. */
+const BEHIND =
+  "inset-x-4 top-[calc(env(safe-area-inset-top)+13.5rem)] bottom-[28%] landscape:inset-x-6 landscape:top-[calc(17dvh+2.5rem)] landscape:bottom-[14%]";
 /** Kept free under the dancer on the 3D stage. */
 const STAGE_BOTTOM_PX = 24;
 /** The same where the YouTube player sits in the corner: its side and margin. */
@@ -498,7 +510,11 @@ export function GameScreen({
       if (piktoRef.current)
         drawPiktos(
           piktoRef.current,
-          piktoLayout(choreo.moves, t, { flashes, reducedMotion }),
+          piktoLayout(choreo.moves, t, {
+            flashes,
+            reducedMotion,
+            previewMs: previewFor(piktoRef.current.clientWidth, piktoRef.current.clientHeight),
+          }),
           figures,
           colors,
         );
@@ -659,6 +675,8 @@ export function GameScreen({
   }
 
   const snap = scoring.snapshot;
+  const on3d = stage && dance !== null && !stageFailed;
+  const bigCombo = on3d && !isYouTube;
   return (
     <main
       className={cn(
@@ -669,7 +687,7 @@ export function GameScreen({
       style={style}
       aria-label={t("shell.game.aria", { title: song.title })}
     >
-      {stage && dance && !stageFailed && (
+      {on3d && (
         // Behind the dancer: in the intro, and as chrome after a gold move. Otherwise away, so that
         // nothing stands between the player and the steps.
         <TitleWall
@@ -677,11 +695,19 @@ export function GameScreen({
           shown={introOn && phase !== "preparing"}
           gold={hit?.gold ? hit.id : null}
           band={dance.scene.band}
-          className="inset-x-4 top-[calc(env(safe-area-inset-top)+11.5rem)] bottom-[28%] landscape:inset-x-6 landscape:top-28 landscape:bottom-[18%]"
+          className={BEHIND}
+        />
+      )}
+      {on3d && <RatingWall judgement={scoring.last} className={BEHIND} />}
+      {/* YouTube's player takes the corner: the combo stays in the top row. */}
+      {bigCombo && (
+        <ComboCount
+          combo={snap?.combo ?? 0}
+          className="right-[max(env(safe-area-inset-right),1.25rem)] bottom-[max(env(safe-area-inset-bottom),1rem)] items-end landscape:right-auto landscape:left-[max(env(safe-area-inset-left),1.5rem)] landscape:items-start"
         />
       )}
       {/* Camera picture (mirrored like a mirror) with skeleton. */}
-      {stage && dance && !stageFailed && (
+      {on3d && (
         <SculptureView
           mode="dance"
           dance={dance}
@@ -755,7 +781,7 @@ export function GameScreen({
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 landscape:grid-cols-[auto_minmax(0,1fr)_auto] landscape:gap-x-5">
           <Hud
             score={snap?.score ?? 0}
-            combo={snap?.combo ?? 0}
+            combo={bigCombo ? null : (snap?.combo ?? 0)}
             stars={snap?.stars ?? 0}
             mega={snap?.mega ?? false}
             ratio={snap?.ratio ?? 0}
@@ -827,7 +853,7 @@ export function GameScreen({
               {motion ? t("shell.game.bodyMissingMotion") : t("shell.game.bodyMissingCamera")}
             </p>
           )}
-          <RatingPopup judgement={scoring.last} />
+          {!on3d && <RatingPopup judgement={scoring.last} />}
           {isYouTube && (
             <div
               ref={ytHostRef}

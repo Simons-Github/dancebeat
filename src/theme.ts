@@ -242,7 +242,7 @@ export const GAME = {
   /** Ink behind HUD texts (opacity of SCRIM.ink); checked in contrast.test.ts. */
   hudScrim: 0.72,
   /** Pictogram bar fill. */
-  piktoBar: "rgb(255 255 255 / 22%)",
+  piktoBar: "rgb(255 255 255 / 35%)",
   /** Dark outline around pictograms and coach so they read on any picture. */
   outline: SCRIM.ink,
   flash: "#FFFFFF",
@@ -287,8 +287,8 @@ export const PIKTO_FIGURE = {
   arrow: { width: 0.045, outline: 0.015, headLength: 0.13, headHalfWidth: 0.075 },
 } as const;
 
-/** Rating popups: rise distance (vh) and duration (s). */
-export const POPUP = { riseVh: 6, seconds: 0.9 } as const;
+/** Rating popups: rise distance (vh) and duration (s); `wallSeconds`: the word behind the dancer. */
+export const POPUP = { riseVh: 6, seconds: 0.9, wallSeconds: 0.8 } as const;
 
 /** Result screen: score count-up (s, ease), star pop-in delay and stagger (s). */
 export const RESULT = {
@@ -298,6 +298,14 @@ export const RESULT = {
   countUpEase: "easeOut",
   starDelaySeconds: 0.4,
   starStaggerSeconds: 0.22,
+  /** Share of each rating in the bar, from strong to pale. */
+  shades: {
+    PERFECT: "#4D12B0",
+    SUPER: "#8A4FE0",
+    GOOD: "#C3A2F2",
+    OK: "#E4D6FA",
+    X: "#FFFFFF",
+  },
 } as const;
 
 /**

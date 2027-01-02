@@ -15,6 +15,7 @@ import type { SongDetailsPatch } from "@/hooks/useSongLibrary";
 import { sceneOf } from "@/lib/sculpture/palette";
 import type { Insets } from "@/lib/sculpture/stage";
 import type { Song } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 
 const ROUND =
@@ -31,6 +32,14 @@ const aboveBanner = (root: DOMRect, banner: DOMRect): Insets => ({
   bottom: root.bottom - banner.top + 8,
 });
 
+const aboveSources = (root: DOMRect, panel: DOMRect): Insets => ({
+  left: 0,
+  right: 0,
+  // Upright the dancer stands lower, so that the words above stay readable.
+  top: root.width > root.height ? 8 : HEADER_PX + 0.1 * root.height,
+  bottom: root.bottom - panel.top + 8,
+});
+
 interface SongLibraryProps {
   songs: Song[];
   loading: boolean;
@@ -45,7 +54,7 @@ interface SongLibraryProps {
 
 /**
  * The menu: the coach of the selected song fills the screen, dancing in front of the giant
- * song title. A swipe or the names in the list choose another song.
+ * song title. A swipe or the covers in the list choose another song.
  */
 export function SongLibrary({
   songs,
@@ -128,6 +137,12 @@ export function SongLibrary({
   const rootRef = useRef<HTMLElement>(null);
   const bannerRef = useRef<HTMLDivElement>(null);
   const free = useFreeArea(rootRef, bannerRef, aboveBanner);
+  // While a song is added its first step lies over the stage, and the dancer stands above it.
+  const [sourcePanel, setSourcePanel] = useState<HTMLElement | null>(null);
+  const adding = sourcePanel !== null;
+  const panelRef = useRef<HTMLElement | null>(null);
+  panelRef.current = sourcePanel;
+  const freeAdding = useFreeArea(rootRef, panelRef, aboveSources, sourcePanel);
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const { theme } = useSongTheme();
   const scene = sceneOf(
@@ -155,15 +170,32 @@ export function SongLibrary({
           }}
           onPointerCancel={() => (swipe.current = null)}
         >
-          <SongStage song={selected} neighbours={neighbours} free={free} />
+          <SongStage
+            song={selected}
+            neighbours={neighbours}
+            covers={songs}
+            wall={adding ? t("songs.add.wall") : undefined}
+            free={adding ? freeAdding : free}
+          />
         </div>
       )}
-      <div className="safe-pad pointer-events-none relative flex min-h-0 flex-1 flex-col *:pointer-events-auto">
+      <div
+        className={cn(
+          "safe-pad pointer-events-none relative flex min-h-0 flex-1 flex-col *:pointer-events-auto",
+          // The add-song step uses the whole stage.
+          adding && "opacity-0",
+        )}
+      >
         <header className="pointer-events-none! flex items-center gap-2 *:pointer-events-auto">
           <p aria-hidden className="font-title mr-auto text-2xl leading-none">
             DanceBeat
           </p>
-          <AddSongDialog onAdd={onAdd} onAdded={select} keyClassName={ROUND} />
+          <AddSongDialog
+            onAdd={onAdd}
+            onAdded={select}
+            onSourcePanel={setSourcePanel}
+            keyClassName={ROUND}
+          />
           <Link
             to="/settings"
             aria-label={t("shell.header.settings")}
@@ -202,12 +234,12 @@ export function SongLibrary({
             <div
               role="status"
               aria-label={t("shell.library.loading")}
-              className="flex h-11 items-center justify-center gap-5"
+              className="flex h-32 items-center justify-center gap-3 landscape:h-24"
             >
               {[0, 1, 2].map((n) => (
                 <div
                   key={n}
-                  className="h-5 w-24 rounded-full bg-white/60 motion-safe:animate-pulse"
+                  className="h-full w-26 rounded-2xl bg-white/60 motion-safe:animate-pulse"
                 />
               ))}
             </div>
@@ -215,7 +247,7 @@ export function SongLibrary({
             <ul
               ref={listRef}
               aria-label={t("shell.library.list")}
-              className="flex h-11 min-w-0 snap-x items-center gap-5 overflow-x-auto overflow-y-hidden px-1 [scrollbar-width:none] landscape:max-w-[30%] landscape:shrink-0"
+              className="-mx-1 flex min-w-0 snap-x items-center gap-3 overflow-x-auto overflow-y-hidden p-1 [scrollbar-width:none] landscape:max-w-[42%] xl:landscape:max-w-[50%] landscape:shrink-0"
             >
               {songs.map((song) => (
                 <li key={song.id} className="relative flex shrink-0">

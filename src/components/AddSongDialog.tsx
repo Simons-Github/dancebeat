@@ -1,5 +1,14 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { Plus } from "lucide-react";
+import {
+  ArrowLeft,
+  AudioLines,
+  ChevronDown,
+  Music,
+  Plus,
+  SquarePlay,
+  Video,
+  type LucideIcon,
+} from "lucide-react";
 
 import { VIDEO_BEAT_MAX_BYTES, VideoChoreoPanel } from "@/components/add-song/VideoChoreoPanel";
 import { Button } from "@/components/ui/button";
@@ -15,7 +24,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { analyzeAudio, estimateBeatPhaseMs, type OnsetEnvelope } from "@/lib/beat";
 import { parseChoreoFile } from "@/lib/library/choreoFile";
 import {
@@ -41,6 +49,7 @@ import type { PoseModel } from "@/lib/mediapipe";
 import type { PoseEstimator } from "@/lib/poseEstimator";
 import type { ChoreoFile, Song } from "@/lib/types";
 import { t as translate, useT, type MessageKey } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { SONG_PALETTES } from "@/theme";
 
 const BTN =
@@ -50,11 +59,12 @@ const ERROR =
   "rounded-xl bg-destructive px-3 py-2 text-base font-medium text-destructive-foreground";
 const HINT = "text-sm text-muted-foreground";
 const FIELD_ERROR = "text-sm font-medium text-destructive";
-const TAB = "h-11 flex-1 text-base";
 
 const AUDIO_ACCEPT = "audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/ogg,.mp3,.m4a,.wav,.ogg";
 
 type Kind = "file" | "url" | "youtube" | "spotify";
+/** What the first step asks: where the music comes from. */
+type Source = Kind | "video";
 type Difficulty = 1 | 2 | 3;
 type AnalysisState =
   | { status: "idle" }
@@ -71,6 +81,14 @@ interface MusicChoice {
   file: File | null;
 }
 
+/** The big tiles. A direct address is rare and stands below them as text. */
+const TILES = [
+  ["file", Music, "songs.add.source.file"],
+  ["youtube", SquarePlay, "songs.add.source.link"],
+  ["spotify", AudioLines, "songs.add.source.link"],
+  ["video", Video, "songs.add.source.video"],
+] as const satisfies readonly (readonly [Source, LucideIcon, MessageKey])[];
+
 interface AddSongDialogProps {
   /**
    * Stores the song (and the audio for local files, the dance video if kept); rejects with
@@ -81,6 +99,11 @@ interface AddSongDialogProps {
   onAdded?: (song: Song) => void;
   /** Pose estimator for the video import; injected in tests. Default: MediaPipe. */
   createEstimator?: (model: PoseModel) => PoseEstimator;
+  /**
+   * Gets the panel of the first step while it is open, otherwise null: the screen behind is its
+   * stage and keeps the dancer above it. Keep its identity stable.
+   */
+  onSourcePanel?: (panel: HTMLElement | null) => void;
   /** Render the trigger as an icon key (player wheel) with these classes. */
   keyClassName?: string;
 }
@@ -88,18 +111,22 @@ interface AddSongDialogProps {
 const stripExtension = (name: string) => name.replace(/\.[^./\\]+$/, "");
 
 /**
- * Add-song button plus dialog: audio file, direct URL, YouTube or Spotify; choreography generated,
- * imported from a file or built from a dance video.
+ * Add-song button plus dialog. First one question over the stage: where does the music come from?
+ * Then only what that source needs; the rest has defaults under "more options". The choreography is
+ * generated, imported from a file or built from a dance video.
  */
 export function AddSongDialog({
   onAdd,
   onAdded,
   createEstimator,
+  onSourcePanel,
   keyClassName,
 }: AddSongDialogProps) {
   const t = useT();
   const id = useId();
   const [open, setOpen] = useState(false);
+  const [source, setSource] = useState<Source | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const [kind, setKind] = useState<Kind>("file");
   const [file, setFile] = useState<File | null>(null);
   const [analysis, setAnalysis] = useState<AnalysisState>({ status: "idle" });
@@ -163,6 +190,7 @@ export function AddSongDialog({
     setSpotifyLink("");
     setSpotifyState(null);
     setDurationClamped(false);
+    setSource(null);
     setKind("file");
     setFile(null);
     setAnalysis({ status: "idle" });
@@ -320,6 +348,29 @@ export function AddSongDialog({
     }
   };
 
+  /** Goes to the second step. What was entered for another source stays, as long as it fits. */
+  const chooseSource = (next: Source) => {
+    const nextKind = next === "video" ? "file" : next;
+    setSource(next);
+    setKind(nextKind);
+    if (next === "video" && !useVideo) {
+      const fromVideo = file === null;
+      setChoreoMode("video");
+      setVideoFile(null);
+      setMusicFromVideo(fromVideo);
+      syncMusic({ kind: nextKind, video: true, fromVideo, videoFile: null });
+    } else if (next === "file" && videoMusic) {
+      // An audio file instead of the sound of the video.
+      setChoreoMode("auto");
+      setVideoFile(null);
+      syncMusic({ kind: nextKind, video: false, videoFile: null });
+    } else syncMusic({ kind: nextKind });
+  };
+  // The pressed button is gone after a step: the focus goes on to the new heading.
+  useEffect(() => {
+    if (source !== null) headingRef.current?.focus();
+  }, [source]);
+
   const chooseVideoFile = (chosen: File | null) => {
     setVideoFile(chosen);
     syncMusic({ videoFile: chosen });
@@ -356,20 +407,20 @@ export function AddSongDialog({
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!canSubmit) return;
-    let source: NewSongSource;
-    if (kind === "file") source = { kind: "file" };
+    let from: NewSongSource;
+    if (kind === "file") from = { kind: "file" };
     else if (kind === "url") {
       const r = validateAudioUrl(link);
       if (!r.ok) return;
-      source = { kind: "url", url: r.url };
+      from = { kind: "url", url: r.url };
     } else if (kind === "youtube") {
       const videoId = parseYouTubeId(link);
       if (!videoId) return;
-      source = { kind: "youtube", videoId };
+      from = { kind: "youtube", videoId };
     } else {
       const trackUri = parseSpotifyTrackUri(link);
       if (!trackUri) return;
-      source = { kind: "spotify", trackUri };
+      from = { kind: "spotify", trackUri };
     }
     setBusy(true);
     setError(null);
@@ -398,7 +449,7 @@ export function AddSongDialog({
                   }),
               };
       const song = buildNewSong({
-        source,
+        source: from,
         title,
         artist,
         bpm: useImport && imported ? imported.song.bpm : bpmNum,
@@ -558,36 +609,99 @@ export function AddSongDialog({
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-3xl">
-        <DialogHeader>
-          <DialogTitle>{t("songs.add.title")}</DialogTitle>
-          <DialogDescription>{t("songs.add.description")}</DialogDescription>
-        </DialogHeader>
-        <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
-          <Tabs
-            value={kind}
-            onValueChange={(v) => {
-              if (busy) return;
-              setKind(v as Kind);
-              syncMusic({ kind: v as Kind });
-            }}
-            className="flex flex-col gap-4"
+      <DialogContent
+        overlayClassName={source === null ? "bg-transparent backdrop-blur-none" : undefined}
+        closeClassName={
+          source === null
+            ? "top-[max(env(safe-area-inset-top),0.75rem)] right-[max(env(safe-area-inset-right),1rem)] grid size-12 place-items-center rounded-full bg-white! text-(--deep-ink)! opacity-100 [&_svg]:size-6"
+            : undefined
+        }
+        className={
+          source === null
+            ? "safe-pad top-0 left-0 flex h-dvh max-w-none translate-x-0 translate-y-0 flex-col justify-end border-0 bg-transparent text-(--deep-ink) shadow-none data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 sm:rounded-none"
+            : "max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-3xl"
+        }
+      >
+        {source === null ? (
+          <div
+            ref={onSourcePanel}
+            className="mx-auto flex max-h-full w-full max-w-[28rem] flex-col gap-3 landscape:max-w-[72rem] landscape:gap-2"
           >
-            <TabsList className="h-12 w-full">
-              <TabsTrigger value="file" className={TAB}>
-                {t("songs.add.tab.file")}
-              </TabsTrigger>
-              <TabsTrigger value="url" className={TAB}>
+            <DialogTitle className="sr-only">{t("songs.add.title")}</DialogTitle>
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="font-title text-2xl leading-none landscape:text-3xl landscape:leading-none">
+                {t("songs.add.source.question")}
+              </h3>
+              <button
+                type="button"
+                onClick={() => chooseSource("url")}
+                className="min-h-11 shrink-0 rounded-lg text-sm font-bold underline underline-offset-4 outline-none focus-visible:ring-4 focus-visible:ring-focus"
+              >
                 {t("songs.add.tab.url")}
-              </TabsTrigger>
-              <TabsTrigger value="youtube" className={TAB}>
-                {t("songs.add.tab.youtube")}
-              </TabsTrigger>
-              <TabsTrigger value="spotify" className={TAB}>
-                {t("songs.add.tab.spotify")}
-              </TabsTrigger>
-            </TabsList>
-            <TabsContent value="file" className="mt-0 flex flex-col gap-4">
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-3 landscape:grid-cols-4">
+              {TILES.map(([value, Icon, hint], i) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-labelledby={`${id}-${value}-name`}
+                  aria-describedby={`${id}-${value}-hint`}
+                  onClick={() => chooseSource(value)}
+                  className={cn(
+                    "flex h-28 flex-col items-start justify-between rounded-3xl p-4 text-left outline-none focus-visible:ring-4 focus-visible:ring-focus landscape:h-[clamp(6.5rem,19dvh,9.5rem)]",
+                    i === 0 ? "btn-deep" : "btn-light",
+                    "rounded-3xl",
+                  )}
+                >
+                  <Icon aria-hidden className="size-8" />
+                  <span>
+                    <span
+                      id={`${id}-${value}-name`}
+                      className="font-title block text-2xl leading-none"
+                    >
+                      {t(`songs.add.tab.${value}`)}
+                    </span>
+                    <span
+                      id={`${id}-${value}-hint`}
+                      className="block pt-1 text-sm leading-tight font-semibold"
+                    >
+                      {t(hint)}
+                    </span>
+                  </span>
+                </button>
+              ))}
+            </div>
+            <DialogDescription className="text-sm font-semibold text-(--deep-ink)">
+              {t("songs.add.source.promise")}
+            </DialogDescription>
+          </div>
+        ) : (
+          <DialogHeader className="flex-row items-center gap-2 space-y-0">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={t("common.back")}
+              disabled={busy}
+              onClick={() => setSource(null)}
+              className="-ml-2 size-11 shrink-0 rounded-full focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-6"
+            >
+              <ArrowLeft aria-hidden />
+            </Button>
+            <DialogTitle ref={headingRef} tabIndex={-1} className="outline-none">
+              {t(`songs.add.heading.${source}`)}
+            </DialogTitle>
+          </DialogHeader>
+        )}
+        {/* Stays mounted in the first step: going back keeps files and a running analysis. */}
+        <form
+          onSubmit={(e) => void submit(e)}
+          hidden={source === null}
+          className="flex flex-col gap-4"
+        >
+          {kind === "file" && (
+            <div className="flex flex-col gap-4">
               {useVideo && (
                 <div className="flex flex-col gap-1">
                   <div className="flex min-h-11 items-center justify-between gap-3">
@@ -658,8 +772,10 @@ export function AddSongDialog({
                 </div>
               </div>
               {analysis.status === "done" && timing}
-            </TabsContent>
-            <TabsContent value="url" className="mt-0 flex flex-col gap-4">
+            </div>
+          )}
+          {kind === "url" && (
+            <div className="flex flex-col gap-4">
               {linkField(
                 t("songs.add.url.label"),
                 "https://…",
@@ -667,8 +783,10 @@ export function AddSongDialog({
                 t("songs.add.url.hint", { host: urlHost }),
               )}
               {timing}
-            </TabsContent>
-            <TabsContent value="youtube" className="mt-0 flex flex-col gap-4">
+            </div>
+          )}
+          {kind === "youtube" && (
+            <div className="flex flex-col gap-4">
               {linkField(
                 t("songs.add.youtube.label"),
                 "https://youtu.be/…",
@@ -676,8 +794,10 @@ export function AddSongDialog({
                 t("songs.add.youtube.hint"),
               )}
               {timing}
-            </TabsContent>
-            <TabsContent value="spotify" className="mt-0 flex flex-col gap-4">
+            </div>
+          )}
+          {kind === "spotify" && (
+            <div className="flex flex-col gap-4">
               {linkField(
                 t("songs.add.spotify.label"),
                 "https://open.spotify.com/track/…",
@@ -693,112 +813,81 @@ export function AddSongDialog({
                 </p>
               )}
               {timing}
-            </TabsContent>
-          </Tabs>
-
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 text-base font-medium">{t("songs.add.choreo.legend")}</legend>
-            <div
-              role="radiogroup"
-              aria-label={t("songs.add.choreo.legend")}
-              className="flex flex-col gap-2"
-            >
-              {(
-                [
-                  ["auto", "songs.add.choreo.auto"],
-                  ["import", "songs.add.choreo.import"],
-                  ["video", "songs.add.choreo.video"],
-                ] as const satisfies readonly (readonly [string, MessageKey])[]
-              ).map(([value, label]) => (
-                <label
-                  key={value}
-                  className="flex min-h-11 cursor-pointer items-center gap-3 text-base"
-                >
-                  <input
-                    type="radio"
-                    name={`${id}-choreo`}
-                    value={value}
-                    checked={choreoMode === value}
-                    onChange={() => chooseChoreoMode(value)}
-                    className="size-5 accent-current"
-                  />
-                  {t(label)}
-                </label>
-              ))}
             </div>
-            {useVideo && (
-              <VideoChoreoPanel
-                bpm={bpmNum}
-                onChange={setVideoResult}
-                musicBeat={kind === "file" ? musicBeat : null}
-                onBpmDetected={takeVideoBpm}
-                onVideoFile={chooseVideoFile}
-                musicFromVideo={kind === "file" && videoMusic}
-                keepVideo={canKeepVideo && keepVideo}
-                {...(createEstimator && { createEstimator })}
-              />
-            )}
-            {canKeepVideo && (
-              <div className="flex flex-col gap-1">
-                <div className="flex min-h-11 items-center justify-between gap-3">
-                  <Label htmlFor={`${id}-keep-video`} className="text-base">
-                    {t("songs.add.keepVideo.label")}
-                  </Label>
-                  <Switch
-                    id={`${id}-keep-video`}
-                    checked={keepVideo}
-                    onCheckedChange={setKeepVideo}
-                    disabled={busy}
-                    aria-invalid={keptVideoTooBig ? true : undefined}
-                    aria-describedby={`${id}-keep-video-hint`}
-                  />
-                </div>
-                <div id={`${id}-keep-video-hint`} aria-live="polite">
-                  {keptVideoTooBig ? (
-                    <p role="alert" className={FIELD_ERROR}>
-                      {t("songs.add.keepVideo.tooBig", { max: formatMb(VIDEO_BEAT_MAX_BYTES) })}
-                    </p>
-                  ) : (
-                    <p className={HINT}>
-                      {keepVideo
-                        ? videoFile
-                          ? t("songs.add.keepVideo.onSize", { size: formatMb(videoFile.size) })
-                          : t("songs.add.keepVideo.on")
-                        : t("songs.add.keepVideo.off")}
-                    </p>
-                  )}
-                </div>
-              </div>
-            )}
-            {useImport && (
-              <div className="flex flex-col gap-2">
-                <Label htmlFor={`${id}-choreo-file`} className="text-base">
-                  {t("songs.add.import.label")}
+          )}
+
+          {useVideo && (
+            <VideoChoreoPanel
+              bpm={bpmNum}
+              onChange={setVideoResult}
+              musicBeat={kind === "file" ? musicBeat : null}
+              onBpmDetected={takeVideoBpm}
+              onVideoFile={chooseVideoFile}
+              musicFromVideo={kind === "file" && videoMusic}
+              keepVideo={canKeepVideo && keepVideo}
+              {...(createEstimator && { createEstimator })}
+            />
+          )}
+          {canKeepVideo && (
+            <div className="flex flex-col gap-1">
+              <div className="flex min-h-11 items-center justify-between gap-3">
+                <Label htmlFor={`${id}-keep-video`} className="text-base">
+                  {t("songs.add.keepVideo.label")}
                 </Label>
-                <Input
-                  id={`${id}-choreo-file`}
-                  type="file"
-                  accept="application/json,.json"
-                  aria-invalid={importError ? true : undefined}
-                  aria-describedby={`${id}-choreo-msg`}
-                  onChange={(e) => void chooseChoreo(e)}
-                  className={`${INPUT} h-auto min-h-11 py-2`}
+                <Switch
+                  id={`${id}-keep-video`}
+                  checked={keepVideo}
+                  onCheckedChange={setKeepVideo}
+                  disabled={busy}
+                  aria-invalid={keptVideoTooBig ? true : undefined}
+                  aria-describedby={`${id}-keep-video-hint`}
                 />
-                <div id={`${id}-choreo-msg`} aria-live="polite">
-                  {importError && (
-                    <p role="alert" className={FIELD_ERROR}>
-                      {importError}
-                    </p>
-                  )}
-                  {imported && (
-                    <p className={HINT}>
-                      {t.tn("songs.add.import.moves", imported.choreo.moves.length)}
-                    </p>
-                  )}
-                </div>
               </div>
-            )}
-          </fieldset>
+              <div id={`${id}-keep-video-hint`} aria-live="polite">
+                {keptVideoTooBig ? (
+                  <p role="alert" className={FIELD_ERROR}>
+                    {t("songs.add.keepVideo.tooBig", { max: formatMb(VIDEO_BEAT_MAX_BYTES) })}
+                  </p>
+                ) : (
+                  <p className={HINT}>
+                    {keepVideo
+                      ? videoFile
+                        ? t("songs.add.keepVideo.onSize", { size: formatMb(videoFile.size) })
+                        : t("songs.add.keepVideo.on")
+                      : t("songs.add.keepVideo.off")}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+          {useImport && (
+            <div className="flex flex-col gap-2">
+              <Label htmlFor={`${id}-choreo-file`} className="text-base">
+                {t("songs.add.import.label")}
+              </Label>
+              <Input
+                id={`${id}-choreo-file`}
+                type="file"
+                accept="application/json,.json"
+                aria-invalid={importError ? true : undefined}
+                aria-describedby={`${id}-choreo-msg`}
+                onChange={(e) => void chooseChoreo(e)}
+                className={`${INPUT} h-auto min-h-11 py-2`}
+              />
+              <div id={`${id}-choreo-msg`} aria-live="polite">
+                {importError && (
+                  <p role="alert" className={FIELD_ERROR}>
+                    {importError}
+                  </p>
+                )}
+                {imported && (
+                  <p className={HINT}>
+                    {t.tn("songs.add.import.moves", imported.choreo.moves.length)}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
 
           <div className="flex flex-col gap-2">
             <Label htmlFor={`${id}-title`} className="text-base">
@@ -825,46 +914,90 @@ export function AddSongDialog({
               </p>
             )}
           </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor={`${id}-artist`} className="text-base">
-              {t("songs.add.field.artist")}
-            </Label>
-            <Input
-              id={`${id}-artist`}
-              value={artist}
-              maxLength={ARTIST_MAX}
-              autoComplete="off"
-              onChange={(e) => {
-                edited.current.artist = true;
-                setArtist(e.target.value);
-              }}
-              className={INPUT}
-            />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor={`${id}-difficulty`} className="text-base">
-              {t("songs.add.field.difficulty")}
-            </Label>
-            <select
-              id={`${id}-difficulty`}
-              value={difficulty}
-              onChange={(e) => {
-                edited.current.difficulty = true;
-                setDifficulty(Number(e.target.value) as Difficulty);
-              }}
-              className="h-11 rounded-xl border border-input bg-transparent px-3 text-base"
-            >
-              <option value={1}>{t("songs.add.difficulty.1")}</option>
-              <option value={2}>{t("songs.add.difficulty.2")}</option>
-              <option value={3}>{t("songs.add.difficulty.3")}</option>
-            </select>
-          </div>
+          <details className="group rounded-2xl border border-input px-4">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between rounded-2xl text-base font-bold outline-none focus-visible:ring-4 focus-visible:ring-focus [&::-webkit-details-marker]:hidden">
+              {t("songs.add.more")}
+              <ChevronDown
+                aria-hidden
+                className="size-5 transition-transform group-open:rotate-180"
+              />
+            </summary>
+            <div className="flex flex-col gap-4 pt-1 pb-4">
+              <div className="flex flex-col gap-2">
+                <Label htmlFor={`${id}-artist`} className="text-base">
+                  {t("songs.add.field.artist")}
+                </Label>
+                <Input
+                  id={`${id}-artist`}
+                  value={artist}
+                  maxLength={ARTIST_MAX}
+                  autoComplete="off"
+                  onChange={(e) => {
+                    edited.current.artist = true;
+                    setArtist(e.target.value);
+                  }}
+                  className={INPUT}
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor={`${id}-difficulty`} className="text-base">
+                  {t("songs.add.field.difficulty")}
+                </Label>
+                <select
+                  id={`${id}-difficulty`}
+                  value={difficulty}
+                  onChange={(e) => {
+                    edited.current.difficulty = true;
+                    setDifficulty(Number(e.target.value) as Difficulty);
+                  }}
+                  className="h-11 rounded-xl border border-input bg-transparent px-3 text-base"
+                >
+                  <option value={1}>{t("songs.add.difficulty.1")}</option>
+                  <option value={2}>{t("songs.add.difficulty.2")}</option>
+                  <option value={3}>{t("songs.add.difficulty.3")}</option>
+                </select>
+              </div>
+              <fieldset className="flex flex-col gap-2">
+                <legend className="mb-1 text-base font-medium">
+                  {t("songs.add.choreo.legend")}
+                </legend>
+                <div
+                  role="radiogroup"
+                  aria-label={t("songs.add.choreo.legend")}
+                  className="flex flex-col gap-2"
+                >
+                  {(
+                    [
+                      ["auto", "songs.add.choreo.auto"],
+                      ["import", "songs.add.choreo.import"],
+                      ["video", "songs.add.choreo.video"],
+                    ] as const satisfies readonly (readonly [string, MessageKey])[]
+                  ).map(([value, label]) => (
+                    <label
+                      key={value}
+                      className="flex min-h-11 cursor-pointer items-center gap-3 text-base"
+                    >
+                      <input
+                        type="radio"
+                        name={`${id}-choreo`}
+                        value={value}
+                        checked={choreoMode === value}
+                        onChange={() => chooseChoreoMode(value)}
+                        className="size-5 accent-current"
+                      />
+                      {t(label)}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            </div>
+          </details>
           {error && (
             <p role="alert" className={ERROR}>
               {error}
             </p>
           )}
-          <DialogFooter className="gap-3 sm:space-x-0">
+          <DialogFooter className="sticky -bottom-6 z-10 -mx-6 -mb-6 gap-3 bg-popover px-6 pt-2 pb-5 sm:space-x-0">
             <Button type="submit" disabled={!canSubmit} className={BTN}>
               {t("songs.add.submit")}
             </Button>

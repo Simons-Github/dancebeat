@@ -2,21 +2,33 @@
 export const deSongs = {
   // ---- Add-song dialog ----
   "songs.add.title": "Song hinzufügen",
-  "songs.add.description":
-    "Wähle die Musik und lass die Choreografie erzeugen, importiere eine eigene oder erstelle sie aus einem Tanzvideo.",
+  "songs.add.wall": "Dein Song",
+  "songs.add.source.question": "Woher kommt die Musik?",
+  "songs.add.source.promise":
+    "Die Choreografie entsteht automatisch. Titel und Schwierigkeit kannst du danach noch ändern.",
+  "songs.add.source.file": "Vom Gerät wählen",
+  "songs.add.source.link": "Link einfügen",
+  "songs.add.source.video": "Moves übernehmen",
+  "songs.add.heading.file": "Song vom Gerät",
+  "songs.add.heading.youtube": "Song von YouTube",
+  "songs.add.heading.spotify": "Song von Spotify",
+  "songs.add.heading.video": "Song aus Tanzvideo",
+  "songs.add.heading.url": "Song aus dem Netz",
+  "songs.add.more": "Mehr Optionen",
   "songs.add.tab.file": "Datei",
-  "songs.add.tab.url": "URL",
+  "songs.add.tab.url": "Audio-Link",
+  "songs.add.tab.video": "Tanzvideo",
   "songs.add.tab.youtube": "YouTube",
   "songs.add.tab.spotify": "Spotify",
   "songs.add.videoMusic.label": "Musik aus dem Tanzvideo",
   "songs.add.videoMusic.hintOn":
-    "Gespielt wird der Ton des Videos unter „Aus Video“. Dafür wird das Video mit dem Song auf diesem Gerät gespeichert.",
+    "Gespielt wird der Ton des Videos. Dafür wird das Video mit dem Song auf diesem Gerät gespeichert.",
   "songs.add.videoMusic.hintOff":
     "Einschalten, wenn das Tanzvideo die Musik schon enthält: dann braucht es keine eigene Audiodatei.",
   "songs.add.audio.label": "Audiodatei",
   "songs.add.audio.readingVideo": "Lese den Ton des Videos …",
   "songs.add.audio.analyzing": "Analysiere …",
-  "songs.add.audio.idleVideo": "Wähle unten unter „Aus Video“ ein Tanzvideo.",
+  "songs.add.audio.idleVideo": "Wähle unten ein Tanzvideo.",
   "songs.add.audio.idleFile": "MP3, M4A, WAV oder OGG. Die Datei bleibt auf diesem Gerät.",
   "songs.add.audio.music": "Musik: {name}",
   "songs.add.audio.videoRead": "Ton des Videos gelesen. Das Video belegt {size} in der Bibliothek.",

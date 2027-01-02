@@ -374,7 +374,7 @@ erneut. Für einen Server ist die Abfragefunktion `loadSongs` die einzige Stelle
 
 ### Song hinzufügen und Choreografie exportieren
 
-- `AddSongDialog` (Tabs Datei, URL, YouTube, Spotify) baut den Song über die reine Funktion
+- `AddSongDialog` (erst die Quelle: Datei, YouTube, Spotify, Tanzvideo oder Audio-Link; dann das Formular dazu) baut den Song über die reine Funktion
   `buildNewSong` (`src/lib/library/newSong.ts`, endet mit `SongSchema.parse`) und speichert ihn
   über `useSongLibrary.save`. Lokale Songs bekommen eine frische `blobId`; das Repository legt die
   Datei in derselben Transaktion unter dieser ID ab.
@@ -1075,6 +1075,8 @@ Menü, Üben, Spiel und Ergebnis zeigen dieselbe Szene; das Aussehen beschreibt
 - `host.ts`: **eine** Leinwand und ein WebGL-Kontext für alle Screens. Beim Seitenwechsel zieht die
   Leinwand um, deshalb geht der Tanz ohne Schnitt in die Skulptur über. Vier Sekunden nach dem
   letzten Screen wird sie freigegeben.
+- `covers.ts`: Cover der Songliste. `paintCovers` lässt die Bühne des Menüs nacheinander je ein Bild zeichnen
+  (nur im Arbeitsspeicher), `useCover` liefert es der Kachel.
 - `SculptureView` zeichnet pro Bild ohne React-Render und meldet `onFailed` (kein WebGL, Kontext
   verloren); der Screen wählt dann den Ersatz.
 - `session.ts` hält den letzten Tanz nur im Arbeitsspeicher. Nach dem Neuladen gibt es keine Skulptur.

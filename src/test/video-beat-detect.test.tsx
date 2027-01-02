@@ -10,6 +10,7 @@ import {
 import { onsetEnvelope, type AudioAnalysis, type DecodedAudio } from "@/lib/beat";
 import type { Song } from "@/lib/types";
 import { fakeEstimator, figureLandmarks, patchVideoElement } from "./videoAnalysisFakes";
+import { pickSource } from "./pickSource";
 
 const analyze = vi.hoisted(() => vi.fn<(file: Blob) => Promise<AudioAnalysis>>());
 vi.mock("@/lib/beat", async (orig) => ({
@@ -212,12 +213,11 @@ describe("Takt erkennen im Dialog „Song hinzufügen“", () => {
     const onAdd = vi.fn<(s: Song, a?: Blob) => Promise<void>>().mockResolvedValue();
     render(<AddSongDialog onAdd={onAdd} />);
     fireEvent.click(screen.getByRole("button", { name: "Song hinzufügen" }));
+    fireEvent.click(screen.getByRole("button", { name: "Datei" }));
   }
 
   async function youtubeWithVideo() {
-    const tab = await screen.findByRole("tab", { name: "YouTube" });
-    fireEvent.mouseDown(tab);
-    fireEvent.click(tab);
+    await pickSource("YouTube");
     fireEvent.change(screen.getByLabelText("YouTube-Link oder Video-ID"), {
       target: { value: ID },
     });
@@ -252,15 +252,11 @@ describe("Takt erkennen im Dialog „Song hinzufügen“", () => {
     fireEvent.click(screen.getByRole("switch", { name: "Musik aus dem Tanzvideo" }));
     await youtubeWithVideo();
     fireEvent.click(detectButton());
-    const fileTab = screen.getByRole("tab", { name: "Datei" });
-    fireEvent.mouseDown(fileTab);
-    fireEvent.click(fileTab);
+    await pickSource("Datei");
     finish(await analysisOf(128, 401));
     await waitFor(() => expect(analyze).toHaveBeenCalledTimes(1));
     await new Promise((r) => setTimeout(r, 0));
-    const ytTab = screen.getByRole("tab", { name: "YouTube" });
-    fireEvent.mouseDown(ytTab);
-    fireEvent.click(ytTab);
+    await pickSource("YouTube");
     expect(screen.getByLabelText("BPM")).toHaveValue(120);
   });
 
@@ -288,6 +284,7 @@ describe("Musik aus dem Tanzvideo im Dialog „Song hinzufügen“", () => {
     const onAdd = vi.fn<(s: Song, a?: Blob) => Promise<void>>().mockResolvedValue();
     render(<AddSongDialog onAdd={onAdd} createEstimator={() => figureEstimator()} />);
     fireEvent.click(screen.getByRole("button", { name: "Song hinzufügen" }));
+    fireEvent.click(screen.getByRole("button", { name: "Datei" }));
     return { onAdd };
   }
 
@@ -368,21 +365,17 @@ describe("Musik aus dem Tanzvideo im Dialog „Song hinzufügen“", () => {
     ).toBeInTheDocument();
   });
 
-  it("liest das Video im YouTube-Tab nicht als Musik, erst beim Wechsel auf Datei", async () => {
+  it("liest das Video im YouTube-Tab nicht als Musik, erst beim Wechsel auf Tanzvideo", async () => {
     analyze.mockResolvedValue(await analysisOf(128, 401, 6));
     openDialog();
-    const ytTab = await screen.findByRole("tab", { name: "YouTube" });
-    fireEvent.mouseDown(ytTab);
-    fireEvent.click(ytTab);
+    await pickSource("YouTube");
     fireEvent.click(screen.getByRole("radio", { name: "Aus Video" }));
     const video = videoFile();
     chooseVideo(video, 6000);
     await new Promise((r) => setTimeout(r, 0));
     expect(analyze).not.toHaveBeenCalled();
 
-    const fileTab = screen.getByRole("tab", { name: "Datei" });
-    fireEvent.mouseDown(fileTab);
-    fireEvent.click(fileTab);
+    await pickSource("Tanzvideo");
     await waitFor(() => expect(analyze).toHaveBeenCalledWith(video));
     expect(analyze).toHaveBeenCalledTimes(1);
   });
@@ -404,6 +397,7 @@ describe("Video behalten im Dialog „Song hinzufügen“ (8h-2b-1)", () => {
     const onAdd = vi.fn<(s: Song, a?: Blob, v?: Blob) => Promise<void>>().mockResolvedValue();
     render(<AddSongDialog onAdd={onAdd} createEstimator={() => figureEstimator()} />);
     fireEvent.click(screen.getByRole("button", { name: "Song hinzufügen" }));
+    fireEvent.click(screen.getByRole("button", { name: "Datei" }));
     return { onAdd };
   }
 
@@ -411,12 +405,6 @@ describe("Video behalten im Dialog „Song hinzufügen“ (8h-2b-1)", () => {
   const musicSwitch = () => screen.getByRole("switch", { name: "Musik aus dem Tanzvideo" });
   const submitButton = () => screen.getByRole("button", { name: "Hinzufügen" });
   const videoFile = () => new File(["v"], "tanz.mp4", { type: "video/mp4" });
-
-  function openTab(name: string) {
-    const tab = screen.getByRole("tab", { name });
-    fireEvent.mouseDown(tab);
-    fireEvent.click(tab);
-  }
 
   async function analyzeVideoToResult() {
     fireEvent.click(screen.getByRole("button", { name: /analysieren$/ }));
@@ -430,23 +418,23 @@ describe("Video behalten im Dialog „Song hinzufügen“ (8h-2b-1)", () => {
     expect(keepSwitch()).toBeNull();
     fireEvent.click(musicSwitch());
     expect(keepSwitch()).toBeChecked();
-    openTab("YouTube");
+    await pickSource("YouTube");
     expect(keepSwitch()).toBeNull();
-    openTab("Spotify");
+    await pickSource("Spotify");
     expect(keepSwitch()).toBeChecked();
-    openTab("URL");
+    await pickSource("Audio-Link");
     expect(keepSwitch()).toBeChecked();
   });
 
   it("fehlt ohne Video-Choreografie", async () => {
     openDialog();
-    openTab("URL");
+    await pickSource("Audio-Link");
     expect(keepSwitch()).toBeNull();
   });
 
   it("speichert im URL-Tab das Video als eigenen Blob mit videoBlobId", async () => {
     const { onAdd } = openDialog();
-    openTab("URL");
+    await pickSource("Audio-Link");
     fireEvent.change(screen.getByLabelText("Adresse der Audiodatei"), {
       target: { value: "https://example.com/song.mp3" },
     });
@@ -470,7 +458,7 @@ describe("Video behalten im Dialog „Song hinzufügen“ (8h-2b-1)", () => {
 
   it("speichert ausgeschaltet kein Video und keine videoBlobId", async () => {
     const { onAdd } = openDialog();
-    openTab("URL");
+    await pickSource("Audio-Link");
     fireEvent.change(screen.getByLabelText("Adresse der Audiodatei"), {
       target: { value: "https://example.com/song.mp3" },
     });
@@ -535,7 +523,7 @@ describe("Video behalten im Dialog „Song hinzufügen“ (8h-2b-1)", () => {
 
   it("meldet ein zu großes Video und sperrt das Hinzufügen, bis der Schalter aus ist", async () => {
     openDialog();
-    openTab("URL");
+    await pickSource("Audio-Link");
     fireEvent.change(screen.getByLabelText("Adresse der Audiodatei"), {
       target: { value: "https://example.com/song.mp3" },
     });

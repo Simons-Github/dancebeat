@@ -15,6 +15,7 @@ import {
   shiftedFigure,
   type FakeEstimator,
 } from "./videoAnalysisFakes";
+import { pickSource } from "./pickSource";
 
 const ID = "dQw4w9WgXcQ";
 const BLOB_URL = "blob:video-1";
@@ -51,9 +52,7 @@ function setup(estimators: FakeEstimator[]) {
 }
 
 async function prepare(durationMs = 6000) {
-  const tab = await screen.findByRole("tab", { name: "YouTube" });
-  fireEvent.mouseDown(tab);
-  fireEvent.click(tab);
+  await pickSource("YouTube");
   fireEvent.change(screen.getByLabelText("YouTube-Link oder Video-ID"), {
     target: { value: ID },
   });

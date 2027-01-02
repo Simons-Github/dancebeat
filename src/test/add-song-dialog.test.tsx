@@ -6,6 +6,7 @@ import { StorageFullError } from "@/lib/library/storage";
 import { buildChoreoFile } from "@/lib/library/choreoFile";
 import type { Song } from "@/lib/types";
 import { makeSong } from "./fixtures";
+import { pickSource } from "./pickSource";
 
 const analyze = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/beat", async (orig) => ({
@@ -30,17 +31,8 @@ function setup(onAdd = vi.fn<(s: Song, a?: Blob) => Promise<void>>().mockResolve
 
 const submitButton = () => screen.getByRole("button", { name: "Hinzufügen" });
 
-async function openYouTube() {
-  const tab = await screen.findByRole("tab", { name: "YouTube" });
-  fireEvent.mouseDown(tab);
-  fireEvent.click(tab);
-}
-
-async function openSpotify() {
-  const tab = await screen.findByRole("tab", { name: "Spotify" });
-  fireEvent.mouseDown(tab);
-  fireEvent.click(tab);
-}
+const openYouTube = () => pickSource("YouTube");
+const openSpotify = () => pickSource("Spotify");
 
 const TRACK = "4uLU6hMCjMI75M1A2tKUQC";
 const NOT_CONNECTED = /Noch nicht mit Spotify verbunden/;
@@ -82,6 +74,7 @@ describe("AddSongDialog", () => {
   it("analyzes a file, prefills bpm and title, and passes the Blob", async () => {
     analyze.mockResolvedValue({ bpm: 126, durationMs: 95_000 });
     const { onAdd } = setup();
+    await pickSource("Datei");
     chooseFile("Audiodatei", new File(["x"], "Cool Song.mp3", { type: "audio/mpeg" }));
 
     expect(await screen.findByDisplayValue("126")).toBeInTheDocument();
@@ -102,6 +95,7 @@ describe("AddSongDialog", () => {
       new Error("Diese Datei lässt sich nicht abspielen. Bitte MP3, M4A, WAV oder OGG verwenden."),
     );
     setup();
+    await pickSource("Datei");
     chooseFile("Audiodatei", new File(["x"], "kaputt.mp3"));
     expect(await screen.findByRole("alert")).toHaveTextContent("lässt sich nicht abspielen");
     expect(submitButton()).toBeDisabled();
@@ -166,6 +160,7 @@ describe("AddSongDialog", () => {
   it("a decode error on the Datei tab does not block a YouTube submit", async () => {
     analyze.mockRejectedValue(new Error("kaputt"));
     const { onAdd } = setup();
+    await pickSource("Datei");
     chooseFile("Audiodatei", new File(["x"], "kaputt.mp3"));
     expect(await screen.findByRole("alert")).toHaveTextContent("kaputt");
     await openYouTube();
@@ -182,6 +177,7 @@ describe("AddSongDialog", () => {
     analyze.mockRejectedValueOnce(new Error("kaputt"));
     analyze.mockResolvedValue({ bpm: 100, durationMs: 60_000 });
     setup();
+    await pickSource("Datei");
     chooseFile("Audiodatei", new File(["x"], "fake.mp3"));
     await waitFor(() => expect(screen.getByLabelText("Titel")).toHaveValue("fake"));
     await screen.findByRole("alert");
@@ -196,6 +192,7 @@ describe("AddSongDialog", () => {
   it("clamps a long file to the maximum length and says so", async () => {
     analyze.mockResolvedValue({ bpm: 100, durationMs: 900_000 });
     setup();
+    await pickSource("Datei");
     chooseFile("Audiodatei", new File(["x"], "lang.mp3"));
     expect(await screen.findByDisplayValue("600")).toBeInTheDocument();
     expect(
@@ -210,9 +207,7 @@ describe("AddSongDialog", () => {
       target: { value: ID },
     });
     fireEvent.change(screen.getByLabelText("Titel"), { target: { value: "T" } });
-    const urlTab = screen.getByRole("tab", { name: "URL" });
-    fireEvent.mouseDown(urlTab);
-    fireEvent.click(urlTab);
+    await pickSource("Audio-Link");
     expect(await screen.findByLabelText("Adresse der Audiodatei")).toHaveValue("");
     expect(submitButton()).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Adresse der Audiodatei"), {
@@ -294,5 +289,29 @@ describe("AddSongDialog", () => {
     });
     await openSpotify();
     expect(await screen.findByLabelText("Spotify-Song-Link oder URI")).toHaveValue("");
+  });
+
+  it("fragt zuerst nur nach der Quelle und meldet ihre Fläche", async () => {
+    const onSourcePanel = vi.fn();
+    render(<AddSongDialog onAdd={vi.fn()} onSourcePanel={onSourcePanel} />);
+    fireEvent.click(screen.getByRole("button", { name: "Song hinzufügen" }));
+    expect(screen.getByText("Woher kommt die Musik?")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(onSourcePanel.mock.lastCall?.[0]).toBeInstanceOf(HTMLElement);
+    await pickSource("YouTube");
+    expect(onSourcePanel.mock.lastCall?.[0]).toBeNull();
+    expect(screen.getByRole("heading", { name: "Song von YouTube" })).toHaveFocus();
+  });
+
+  it("behält beim Zurückgehen die Eingaben; Tanzvideo und Datei wechseln die Choreografie", async () => {
+    setup();
+    await pickSource("Tanzvideo");
+    expect(screen.getByRole("radio", { name: "Aus Video" })).toBeChecked();
+    expect(screen.queryByLabelText("Audiodatei")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Titel"), { target: { value: "Bleibt" } });
+    await pickSource("Datei");
+    expect(screen.getByRole("radio", { name: "Automatisch erzeugen" })).toBeChecked();
+    expect(screen.getByLabelText("Audiodatei")).toBeInTheDocument();
+    expect(screen.getByLabelText("Titel")).toHaveValue("Bleibt");
   });
 });

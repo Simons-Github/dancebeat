@@ -1,6 +1,8 @@
-import { forwardRef } from "react";
+import { forwardRef, type CSSProperties } from "react";
 
 import { ChromeStar, HotFlame } from "@/components/Y2KIcons";
+import { useCover } from "@/lib/sculpture/covers";
+import { sceneOf } from "@/lib/sculpture/palette";
 import { formatBpm } from "@/lib/library/newSong";
 import { cn } from "@/lib/utils";
 import type { Song } from "@/lib/types";
@@ -13,26 +15,38 @@ interface SongTileProps {
 }
 
 /**
- * A song in the list, by name. Its details are shown once it is selected; here they are read by
- * screen readers only.
+ * A song in the list as a cover: its page color, its title and its dancer. The details are shown
+ * once it is selected; here they are read by screen readers only.
  */
 export const SongTile = forwardRef<HTMLButtonElement, SongTileProps>(
   ({ song, selected, onSelect }, ref) => {
     const t = useT();
+    const cover = useCover(song);
     return (
       <button
         ref={ref}
         type="button"
         aria-pressed={selected}
         onClick={onSelect}
+        style={{ "--page": sceneOf(song.choreo).page } as CSSProperties}
         className={cn(
-          "font-title relative block h-11 max-w-56 snap-center truncate rounded-lg px-1 text-lg outline-none",
-          "focus-visible:ring-4 focus-visible:ring-focus focus-visible:ring-inset",
-          "after:absolute after:inset-x-1 after:bottom-1 after:h-[3px] after:rounded-full",
-          selected ? "after:bg-(--deep-ink)" : "opacity-75 hover:opacity-100",
+          "font-title stage-page relative block h-30 w-26 snap-center overflow-hidden rounded-2xl text-left outline-none",
+          "landscape:h-[clamp(5rem,18dvh,9rem)] landscape:w-[clamp(5.5rem,16dvh,8rem)]",
+          "ring-white focus-visible:ring-4 focus-visible:ring-focus",
+          selected ? "ring-4" : "ring-1",
         )}
       >
-        <span>{song.title}</span>
+        {cover && (
+          <img
+            src={cover}
+            alt=""
+            draggable={false}
+            className="absolute inset-x-0 bottom-0 h-[78%] w-full object-cover object-top"
+          />
+        )}
+        <span className="absolute inset-x-2 top-1.5 line-clamp-2 text-base leading-[0.95] landscape:text-[clamp(0.875rem,2.5dvh,1.25rem)] landscape:leading-[0.95]">
+          {song.title}
+        </span>
         <span className="sr-only">
           {" "}
           <span>{song.artist}</span> <span>{formatBpm(song.bpm)} BPM</span>

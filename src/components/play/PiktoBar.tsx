@@ -5,7 +5,7 @@ import { GAME } from "@/theme";
 import { useT } from "@/lib/i18n";
 
 /**
- * Rounded, translucent bar in a white rim with a triangle as target marker. Bar and marker are static DOM; the
+ * Rounded, translucent bar with a triangle as target marker, as tall as the screen allows. Bar and marker are static DOM; the
  * pictograms are drawn on the canvas by the game loop.
  */
 export function PiktoBar({
@@ -19,7 +19,7 @@ export function PiktoBar({
   return (
     <div className="relative">
       <div
-        className="relative h-20 overflow-hidden rounded-full border-4 border-white landscape:h-16"
+        className="relative h-28 overflow-hidden rounded-[2rem] landscape:h-[clamp(4.5rem,17dvh,8.5rem)]"
         style={{ background: GAME.piktoBar }}
       >
         <canvas ref={canvasRef} aria-hidden className="absolute inset-0 size-full" />
