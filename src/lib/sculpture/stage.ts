@@ -29,7 +29,6 @@ import { chromeMaterial, createChromeColors } from "./chrome";
 import type { Dance } from "./dance";
 import { POINT } from "./path";
 import type { CutShot } from "./cuts";
-import { Disc } from "./disc";
 import type { DanceQuality } from "./quality";
 import {
   Ribbon,
@@ -57,12 +56,6 @@ export interface StageView {
   quality: DanceQuality | null;
   /** The stretch of the dance in the sculpture (mode `result`). */
   section?: DanceSection | undefined;
-  /** Engraved in the disc. */
-  title: string;
-  /** The disc turns with it. */
-  bpm: number;
-  /** Somebody dances along: the disc stays quiet and lights up with the chrome. */
-  quiet?: boolean | undefined;
 }
 
 interface Box {
@@ -79,7 +72,7 @@ interface Shot extends Box {
   roll: number;
   fov: number;
 }
-/** Chrome around the dancer. None in the menu, where the disc is enough, and in the setup. */
+/** Chrome around the dancer. None in the menu, where the big title is enough, and in the setup. */
 const FORM: Record<StageMode, RibbonForm | null> = {
   home: null,
   setup: null,
@@ -90,11 +83,12 @@ const FORM: Record<StageMode, RibbonForm | null> = {
 const PRACTICE_SPAN_S = 1.1;
 const LEVEL = { turn: 0, tilt: 0.03, roll: 0, fov: SCULPTURE.fov };
 const FRONT = { ...LEVEL, tilt: 0.14 };
-const ABOVE = { turn: 0.3, tilt: 0.47, roll: 0.12, fov: 30 };
+/** Menu: almost at eye level, so the dancer stands before the title like on a cover. */
+const COVER = { turn: 0.12, tilt: 0.1, roll: 0, fov: 26 };
 const SHOTS: Record<StageMode, { tall: Shot; wide: Shot }> = {
   home: {
-    tall: { ...ABOVE, x: 0, y: 0.84, w: 1.8, h: 2.5 },
-    wide: { ...ABOVE, x: 0, y: 0.8, w: 2.5, h: 2.4 },
+    tall: { ...COVER, x: 0, y: 0.84, w: 1.6, h: 2.1 },
+    wide: { ...COVER, x: 0, y: 0.9, w: 2.2, h: 2.25 },
   },
   setup: {
     tall: { ...LEVEL, x: 0, y: 0.9, w: 1.1, h: 2 },
@@ -165,7 +159,8 @@ function puddleShape() {
 }
 
 /**
- * The scene of "Skulptur + Chrom": coach on a CD, chrome band, sculpture. Draws only when `render` is
+ * The scene of "Skulptur + Chrom": coach on an endless floor of which only
+ * the shadow shows, chrome band, sculpture. The page behind it is not part of it. Draws only when `render` is
  * called. VSM shadows: PCF turns the whole floor dark in Safari.
  */
 export class SculptureStage {
@@ -179,11 +174,7 @@ export class SculptureStage {
   private readonly drops: InstancedMesh;
   private readonly own: { dispose(): void }[] = [];
   private ribbon: Ribbon;
-  private readonly disc = new Disc();
-  /** 0..1, how much of its colors the disc shows. */
-  private shine = 1;
-  /** Until then the disc shines for a gold move. */
-  private goldToMs = -Infinity;
+  private readonly floor: ShadowMaterial;
   private maxPixelRatio = 2;
   private simple = false;
   private width = 1;
@@ -200,8 +191,7 @@ export class SculptureStage {
   private spin = 0;
   private wide = 0;
   private framed: (Shot & Insets) | null = null;
-  /** Song time of the last frame, and the chrome of the last great move. */
-  private lastMs = 0;
+  /** The chrome of the last great move. */
   private burst: { fromMs: number; toMs: number } | null = null;
   private level = 0;
   /** The band on screen: a change of scene draws it in first. */
@@ -254,6 +244,7 @@ export class SculptureStage {
     this.own.push(key);
     const floorShape = new PlaneGeometry(30, 30).rotateX(-Math.PI / 2);
     const floorLook = new ShadowMaterial({ opacity: SCULPTURE.shadow });
+    this.floor = floorLook;
     const floor = new Mesh(floorShape, floorLook);
     floor.receiveShadow = true;
 
@@ -275,14 +266,13 @@ export class SculptureStage {
     this.scene.add(
       key,
       key.target,
-      this.disc.mesh,
       floor,
       this.puddle,
       this.drops,
       this.ribbon.mesh,
       this.figure.group,
     );
-    this.own.push(floorShape, floorLook, shape, metal, drop, this.drops, this.figure, this.disc);
+    this.own.push(floorShape, floorLook, shape, metal, drop, this.drops, this.figure);
   }
 
   /** What is shown from now on. The old band draws in, the new one grows out of the hands. */
@@ -290,15 +280,11 @@ export class SculptureStage {
     const old = this.view;
     if (old?.mode === next.mode && old.dance === next.dance && old.quality === next.quality) {
       this.view = next;
-      this.disc.dress(next.title, next.dance.scene);
       return;
     }
     this.view = next;
     this.burst = null;
-    this.goldToMs = -Infinity;
     this.level = 0;
-    // Just the dancer: nothing to look at but how she stands.
-    this.disc.mesh.visible = next.mode !== "setup";
     this.still = false;
     if (this.band) this.leaving = { ...this.band, age: 0 };
     this.band = null;
@@ -314,7 +300,8 @@ export class SculptureStage {
     this.colors = ribbonColors(scene.band, scene.accent);
     this.chrome.uA.value.set(scene.accent);
     this.chrome.uB.value.set(scene.second);
-    this.disc.dress(next.title, scene);
+    // A gray shadow looks dirty on a loud page.
+    this.floor.color.set(scene.page).multiplyScalar(SCULPTURE.shadowTone);
   }
 
   /** Turns the view back to the front. */
@@ -335,11 +322,10 @@ export class SculptureStage {
     this.renderer.setSize(width, height, false);
   }
 
-  /** Cheaper picture for slow devices: fewer pixels, no shadows, no mirror image, a coarser band. */
+  /** Cheaper picture for slow devices: fewer pixels, no shadows, a coarser band. */
   simplify() {
     if (this.simple) return;
     this.simple = true;
-    this.disc.plain();
     this.renderer.shadowMap.enabled = false;
     this.key.castShadow = false;
     this.scene.remove(this.ribbon.mesh);
@@ -376,7 +362,6 @@ export class SculptureStage {
     const { burst } = SCULPTURE;
     const toMs = timeMs + (gold ? burst.gold : burst.perfect) * 1000;
     const on = this.burst && timeMs < this.burst.toMs ? this.burst : null;
-    if (gold) this.goldToMs = toMs;
     this.burst = { fromMs: on?.fromMs ?? timeMs, toMs: Math.max(toMs, on?.toMs ?? 0) };
   }
 
@@ -412,33 +397,8 @@ export class SculptureStage {
     if (result && !opts.dragging && !calm) this.spin = Math.min(1, this.spin + dt);
     if (!opts.dragging) this.yaw += dt * SCULPTURE.spin * this.spin;
     this.frame(mode, free, dt, calm);
-    this.spinDisc(view, opts.timeMs, dt, calm);
-    this.shineStep(view, opts.timeMs, dt, cut?.shot ?? null);
     if (cut && !calm) this.cutTo(cut.shot, cut.k, free);
-    if (!this.simple && this.disc.mesh.visible)
-      this.disc.reflect(this.renderer, this.scene, this.camera, this.figure.group);
     this.renderer.render(this.scene, this.camera);
-    this.lastMs = opts.timeMs;
-  }
-
-  /** The disc shows all its colors, except under somebody who has to read the steps. */
-  private shineStep({ quiet }: StageView, timeMs: number, dt: number, shot: CutShot | null) {
-    const { perfect, rise, fall } = SCULPTURE.disc.shine;
-    const intro = shot !== null && shot !== "gold";
-    const goal = !quiet || intro || timeMs < this.goldToMs ? 1 : this.burst ? perfect : 0;
-    this.shine =
-      goal > this.shine
-        ? Math.min(goal, this.shine + dt / rise)
-        : Math.max(goal, this.shine - dt / fall);
-    this.disc.shine(this.shine);
-  }
-
-  /** With the music; in the result, where none plays, just as slowly. */
-  private spinDisc({ mode, bpm }: StageView, timeMs: number, dt: number, calm: boolean) {
-    if (calm) return this.disc.face();
-    const passed = timeMs - this.lastMs;
-    const s = mode === "result" ? dt : passed > 0 && passed < JUMP_MS ? passed / 1000 : 0;
-    this.disc.turn((s * (bpm / 60) * Math.PI * 2) / SCULPTURE.disc.beatsPerTurn);
   }
 
   private pose(next: MotionSample | null, dt: number) {
@@ -464,7 +424,6 @@ export class SculptureStage {
     // A restart or a jump back: that move is still to come.
     if (this.burst && timeMs < this.burst.fromMs - JUMP_MS) {
       this.burst = null;
-      this.goldToMs = -Infinity;
       this.level = 0;
     }
     if (this.burst && timeMs < this.burst.toMs) this.level = Math.min(1, this.level + dt / rise);
@@ -616,7 +575,7 @@ export class SculptureStage {
 
   /** The sculpture as it is turned now, drawn into a new 2D canvas of the given size. */
   picture(width: number, height: number): HTMLCanvasElement {
-    // A little below the middle of the sculpture: the disc stays clear of the title under it.
+    // A little below the middle of the sculpture: it stays clear of the title under it.
     const middle = 0.84;
     const cam = this.camera.clone();
     cam.fov = SCULPTURE.fov;
@@ -633,7 +592,6 @@ export class SculptureStage {
     cam.updateProjectionMatrix();
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(width, height, false);
-    this.disc.plain();
     this.renderer.render(this.scene, cam);
     const out = document.createElement("canvas");
     out.width = width;

@@ -103,8 +103,6 @@ export function ResultScreen({ result: r }: { result: GameResult }) {
           dance={sculpture.dance}
           quality={sculpture.quality}
           section={sculpture.section}
-          title={r.songTitle ?? "DanceBeat"}
-          bpm={theme.bpm}
           timeMs={atEnd}
           label={t("shell.result.sculpture")}
           free={free}

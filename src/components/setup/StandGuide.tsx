@@ -38,8 +38,6 @@ export function StandGuide({ song, className }: { song: Song; className?: string
         <SculptureView
           mode="setup"
           dance={dance}
-          title={song.title}
-          bpm={song.bpm}
           timeMs={still}
           label={t("settings.setup.picture")}
           free={free}

@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Pause, Play, X } from "lucide-react";
 
 import { SculptureView } from "@/components/sculpture/SculptureView";
+import { TitleWall } from "@/components/sculpture/TitleWall";
 import { Button } from "@/components/ui/button";
 import { useAudioClock } from "@/hooks/useAudioClock";
 import { useFreeArea } from "@/hooks/useFreeArea";
@@ -35,7 +36,7 @@ const abovePanel = (root: DOMRect, panel: DOMRect): Insets => ({
 });
 
 /**
- * The player's last round as a live video: their own movement on the disc, cut to the beat, with
+ * The player's last round as a live video: their own movement in front of the song title, cut to the beat, with
  * chrome where they danced a move perfectly. `onCompare` opens the comparison with the coach.
  */
 export function ReplayShow({
@@ -148,11 +149,15 @@ export function ReplayShow({
       aria-label={t("replay.aria", { title: song.title })}
       className="stage-page absolute inset-0 overflow-hidden text-(--deep-ink)"
     >
+      <TitleWall
+        title={song.title}
+        gold={hit?.gold ? hit.id : null}
+        band={dance.scene.band}
+        className="inset-x-4 top-24 bottom-[36%] landscape:inset-x-6 landscape:bottom-[26%]"
+      />
       <SculptureView
         mode="dance"
         dance={dance}
-        title={song.title}
-        bpm={song.bpm}
         cuts={cuts}
         hit={hit}
         timeMs={timeMs}

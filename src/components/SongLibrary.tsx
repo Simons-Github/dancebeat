@@ -7,7 +7,7 @@ import { getSettings, saveSettings } from "@/lib/settings";
 import { AddSongDialog } from "@/components/AddSongDialog";
 import { EditSongDialog } from "@/components/EditSongDialog";
 import { SongBanner } from "@/components/SongBanner";
-import { SongStage, TITLE_SHARE } from "@/components/SongStage";
+import { SongStage } from "@/components/SongStage";
 import { SongTile } from "@/components/SongTile";
 import { useFreeArea } from "@/hooks/useFreeArea";
 import { useSongTheme } from "@/hooks/useSongTheme";
@@ -24,8 +24,7 @@ const HEADER_PX = 78;
 const SWIPE_PX = 56;
 
 const aboveBanner = (root: DOMRect, banner: DOMRect): Insets => ({
-  // In landscape the title stands to the left of the dancer (SongStage).
-  left: root.width > root.height ? root.width * TITLE_SHARE : 0,
+  left: 0,
   right: 0,
   // In landscape the top row leaves the middle free.
   top: root.width > root.height ? 8 : HEADER_PX,
@@ -45,8 +44,8 @@ interface SongLibraryProps {
 }
 
 /**
- * The menu: the coach of the selected song fills the screen, dancing on a CD in front of the song
- * title. A swipe or the names in the list choose another song.
+ * The menu: the coach of the selected song fills the screen, dancing in front of the giant
+ * song title. A swipe or the names in the list choose another song.
  */
 export function SongLibrary({
   songs,

@@ -157,16 +157,22 @@ describe("sceneOf", () => {
 
 describe("titleLines", () => {
   it.each([
-    ["Gold in My Pocket", ["Gold in", "My Pocket"]],
-    ["Lemonade Skies", ["Lemonade", "Skies"]],
-    ["Solo", ["Solo", ""]],
-    ["", ["", ""]],
-  ])("teilt %s", (title, lines) => expect(titleLines(title)).toEqual(lines));
+    ["Gold in My Pocket", 2, ["Gold in", "My Pocket"]],
+    ["Gold on the Glass", 3, ["Gold", "on the", "Glass"]],
+    ["Rise Until The Morning", 2, ["Rise Until", "The Morning"]],
+    ["Lemonade Skies", 3, ["Lemonade", "Skies"]],
+    ["Solo", 2, ["Solo"]],
+    ["", 2, []],
+  ])("teilt %s auf höchstens %i Zeilen", (title, most, lines) =>
+    expect(titleLines(title, most)).toEqual(lines),
+  );
   it("kürzt überlange Titel", () => {
-    for (const line of titleLines(
+    const lines = titleLines(
       "Some Artist - An Extraordinarily Long Song Title (Official Video)",
-    ))
-      expect(line.length).toBeLessThanOrEqual(18);
+      2,
+    );
+    expect(lines.length).toBeLessThanOrEqual(2);
+    for (const line of lines) expect(line.length).toBeLessThanOrEqual(18);
   });
 });
 

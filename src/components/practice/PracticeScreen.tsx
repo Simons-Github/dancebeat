@@ -350,9 +350,6 @@ export function PracticeScreen({
         <SculptureView
           mode="practice"
           dance={dance}
-          title={song.title}
-          bpm={song.bpm}
-          quiet
           timeMs={timeMs}
           label={t("practice.coach")}
           free={free}
