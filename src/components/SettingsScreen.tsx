@@ -265,8 +265,6 @@ export function LicenseTexts() {
           <pre className={LICENSE_PRE}>{texts.font}</pre>
           <h3 className="text-base font-medium">{t("settings.licenses.pixelFont")}</h3>
           <pre className={LICENSE_PRE}>{texts.pixelFont}</pre>
-          <h3 className="text-base font-medium">{t("settings.licenses.chromeFont")}</h3>
-          <pre className={LICENSE_PRE}>{texts.chromeFont}</pre>
           <h3 className="text-base font-medium">{t("settings.licenses.bundled")}</h3>
           {texts.bundled === null ? (
             <p className={HINT}>{t("settings.licenses.bundledNone")}</p>

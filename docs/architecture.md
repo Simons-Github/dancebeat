@@ -523,12 +523,11 @@ die Vorschau im Choreografie-Editor (`/edit/$songId`, Etappe 8d-2b).
 **Schrift:** Bricolage Grotesque (OFL-Lizenz) kommt aus dem Paket
 `@fontsource-variable/bricolage-grotesque` und wird mit dem Build selbst ausgeliefert (variable
 Datei mit Gewichts- und Breitenachse, `wdth.css` in `src/styles.css`). Es gibt keine Anfrage an
-Google Fonts oder ein anderes CDN. Modak (OFL-Lizenz) für die Chrom-Titel kommt ebenso aus
-`@fontsource/modak`; `src/styles.css` bindet davon nur die lateinischen Dateien ein (rund 50 kB).
+Google Fonts oder ein anderes CDN.
 
 **Lizenzhinweise:** Die Credits in den Einstellungen (`src/data/credits.ts`) nennen DanceBeat
 (PolyForm Noncommercial 1.0.0, `LICENSE.md`), die Demo-Musik, AIST++ und die AIST Dance DB (seit Etappe 13i im Motion-Paket),
-MediaPipe mit Pose-Modellen (Apache 2.0), Bricolage Grotesque, Pixelify Sans und Modak (OFL 1.1) und die npm-Pakete. Darunter lädt
+MediaPipe mit Pose-Modellen (Apache 2.0), Bricolage Grotesque und Pixelify Sans (OFL 1.1) und die npm-Pakete. Darunter lädt
 „Lizenztexte“ erst beim Aufklappen die vollständigen Texte (`src/lib/licenses.ts`): Apache 2.0
 aus `src/data/licenses/`, OFL aus der `LICENSE` des jeweiligen Schriftpakets, die Paketliste aus
 `licenses.json`. Diese Datei schreibt Vite beim Build (`build.license` in `vite.config.ts`). Alles
@@ -1071,7 +1070,8 @@ Menü, Üben, Spiel und Ergebnis zeigen dieselbe Szene; das Aussehen beschreibt
 - Ohne Three.js und mit Tests: `path.ts` (Weg beider Hände), `quality.ts` (`DanceQuality`, Breite und
   Glanz aus jeder Wertung), `section.ts` (beste 25 Sekunden), `palette.ts` (Farben), `lines.ts`
   (Titel in zwei Zeilen). `dance.ts` bündelt das je Choreografie und merkt es sich.
-- `ribbon.ts`, `chrome.ts`, `title.ts`, `stage.ts`: Band, Material, Buchstaben, Szene.
+- `disc.ts`, `ribbon.ts`, `chrome.ts`, `stage.ts`: CD, Band, Material, Szene und Kamera.
+- `cuts.ts`: wann die Kamera schneidet (Intro, Gold Move, Replay).
 - `host.ts`: **eine** Leinwand und ein WebGL-Kontext für alle Screens. Beim Seitenwechsel zieht die
   Leinwand um, deshalb geht der Tanz ohne Schnitt in die Skulptur über. Vier Sekunden nach dem
   letzten Screen wird sie freigegeben.

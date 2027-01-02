@@ -57,7 +57,6 @@ export const enSettings = {
   "settings.licenses.apache": "Apache License 2.0 (MediaPipe, pose models)",
   "settings.licenses.font": "SIL Open Font License 1.1 (Bricolage Grotesque)",
   "settings.licenses.pixelFont": "SIL Open Font License 1.1 (Pixelify Sans)",
-  "settings.licenses.chromeFont": "SIL Open Font License 1.1 (Modak)",
   "settings.licenses.bundled": "Bundled npm packages",
   "settings.licenses.bundledNone": "The package list is only generated in the production build.",
 

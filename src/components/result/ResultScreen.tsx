@@ -94,7 +94,7 @@ export function ResultScreen({ result: r }: { result: GameResult }) {
     <main
       ref={rootRef}
       style={{ "--page": scene.page } as CSSProperties}
-      className="absolute inset-0 overflow-hidden bg-(--page) text-(--deep-ink)"
+      className="absolute inset-0 stage-page overflow-hidden text-(--deep-ink)"
     >
       {party && <Confetti />}
       {sculpture && (
@@ -103,6 +103,8 @@ export function ResultScreen({ result: r }: { result: GameResult }) {
           dance={sculpture.dance}
           quality={sculpture.quality}
           section={sculpture.section}
+          title={r.songTitle ?? "DanceBeat"}
+          bpm={theme.bpm}
           timeMs={atEnd}
           label={t("shell.result.sculpture")}
           free={free}

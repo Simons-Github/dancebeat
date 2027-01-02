@@ -69,8 +69,6 @@ export const FONTS = {
   /** Headlines, score, big buttons, poster. */
   title: "'Bricolage Grotesque Variable', system-ui, sans-serif",
   display: "'Bricolage Grotesque Variable', system-ui, sans-serif",
-  /** The liquid chrome lettering only. Signs it lacks come from the title font. */
-  chrome: "'Modak', 'Bricolage Grotesque Variable', system-ui, sans-serif",
   /** Pixel type for the player display and the game HUD only; long texts stay in `display`. */
   pixel: "'Pixelify Sans Variable', ui-monospace, monospace",
 };
@@ -110,8 +108,6 @@ export const DEFAULT_SONG_THEME = {
   secondary: SONG_PALETTES[0].secondary,
   bpm: 110,
 } as const;
-
-export const TILE_SCALE = { selected: 1.08, idle: 0.92 } as const;
 
 /** The old disc leaves the window towards the upper right while the new one slides in. */
 export const DISC_EJECT = { duration: 0.4, ease: [0.3, 0.7, 0.2, 1] } as const;
@@ -409,8 +405,8 @@ export const COACH3D = {
 } as const;
 
 /**
- * "Skulptur + Chrom": the coach on a flat, loud page, followed by a band of liquid chrome that
- * becomes the sculpture of the dance. One scene per song palette, by accent color: `page` behind
+ * "Skulptur + Chrom": the coach on a flat, loud page, dancing on a CD; the best moves throw
+ * out liquid chrome, which becomes the sculpture of the dance. One scene per song palette, by accent color: `page` behind
  * everything, `accent`/`second` for the figure and what the chrome mirrors, `band` along the
  * dance. Other colors (imported choreographies) get a derived scene (lib/sculpture/palette.ts).
  */
@@ -435,9 +431,9 @@ export const SCULPTURE_SCENES: Readonly<Record<string, SculptureScene>> = {
   },
   "#2E7BFF": {
     page: "#FF6FB5",
-    accent: "#2E7BFF",
-    second: "#FFE600",
-    band: ["#FFFFFF", "#7FC2FF", "#5E7BFF", "#FFEE5A"],
+    accent: "#2E5BFF",
+    second: "#FFB9D9",
+    band: ["#FFFFFF", "#BCCBFF", "#7C93FF", "#FFD3E6"],
   },
   "#13D99A": {
     page: "#FF8F5C",
@@ -473,8 +469,13 @@ export const SCULPTURE = {
   /** Rows of the band, and on slow devices. */
   rows: 620,
   lowRows: 260,
-  /** Seconds of the dance that the band behind the dancer keeps. */
-  trailSeconds: 8.5,
+  /**
+   * The chrome in the game is a reward: it shoots out at PERFECT and gold moves, stays this long
+   * (s), then dissolves into drops. `span`: seconds of the dance in it.
+   */
+  burst: { perfect: 1.5, gold: 2.3, rise: 0.18, fall: 0.4, span: 1.7 },
+  /** The CD under the dancer: radius (m), share of the mirror image, beats per turn. */
+  disc: { radius: 1.25, mirror: 0.3, beatsPerTurn: 32 },
   /** The band runs once through its four colors in this time. */
   colorSeconds: 25,
   /** Scene changes (s): old band draws in, new one grows, dancer sinks. */

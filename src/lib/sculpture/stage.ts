@@ -24,12 +24,12 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { SCULPTURE } from "@/theme";
 import { Figure } from "../coach3d/figure";
 import type { MotionSample } from "../coach3d/motion";
-import type { DataTexture } from "three";
 import { blendSamples } from "./blend";
 import { chromeMaterial, createChromeColors } from "./chrome";
 import type { Dance } from "./dance";
 import { POINT } from "./path";
-import { letterField, Title } from "./title";
+import type { CutShot } from "./cuts";
+import { Disc } from "./disc";
 import type { DanceQuality } from "./quality";
 import {
   Ribbon,
@@ -57,8 +57,10 @@ export interface StageView {
   quality: DanceQuality | null;
   /** The stretch of the dance in the sculpture (mode `result`). */
   section?: DanceSection | undefined;
-  /** Two lines of chrome lettering around the dancer (mode `home`). */
-  title?: readonly [string, string] | undefined;
+  /** Engraved in the disc. */
+  title: string;
+  /** The disc turns with it. */
+  bpm: number;
 }
 
 interface Box {
@@ -68,34 +70,71 @@ interface Box {
   h: number;
 }
 
-const FORM: Record<StageMode, RibbonForm> = {
-  home: "home",
+/** How the camera sees the dancer. Angles in radians, `box` has to fit into the free part. */
+interface Shot extends Box {
+  turn: number;
+  tilt: number;
+  roll: number;
+  fov: number;
+}
+/** Chrome around the dancer. None in the menu: there the disc is enough. */
+const FORM: Record<StageMode, RibbonForm | null> = {
+  home: null,
   practice: "ahead",
   dance: "trail",
   result: "sculpture",
 };
-/** Seconds of the dance in the band (`result`: the length of its section). */
-const SPAN = { home: 7, practice: 1.1, dance: SCULPTURE.trailSeconds };
-/** What has to fit into the free part of the picture (metres). */
-const BOXES: Record<StageMode, { tall: Box; wide: Box }> = {
-  home: { tall: { x: 0, y: 1.2, w: 1.95, h: 2.8 }, wide: { x: 0, y: 1.22, w: 3.9, h: 2.8 } },
-  practice: { tall: { x: 0, y: 1.05, w: 1.9, h: 2.4 }, wide: { x: 0, y: 1.05, w: 2, h: 2.4 } },
-  dance: { tall: { x: 0, y: 1.14, w: 1.85, h: 2.6 }, wide: { x: -0.85, y: 1.12, w: 3.9, h: 2.5 } },
-  result: { tall: { x: 0, y: 1.25, w: 2.3, h: 2.75 }, wide: { x: 0, y: 1.25, w: 2.3, h: 2.75 } },
+const PRACTICE_SPAN_S = 1.1;
+const LEVEL = { turn: 0, tilt: 0.03, roll: 0, fov: SCULPTURE.fov };
+const FRONT = { ...LEVEL, tilt: 0.14 };
+const ABOVE = { turn: 0.3, tilt: 0.47, roll: 0.12, fov: 30 };
+const SHOTS: Record<StageMode, { tall: Shot; wide: Shot }> = {
+  home: {
+    tall: { ...ABOVE, x: 0, y: 0.84, w: 1.8, h: 2.5 },
+    wide: { ...ABOVE, x: 0, y: 0.8, w: 2.5, h: 2.4 },
+  },
+  practice: {
+    tall: { ...LEVEL, x: 0, y: 1.05, w: 1.9, h: 2.4 },
+    wide: { ...LEVEL, x: 0, y: 1.05, w: 2, h: 2.4 },
+  },
+  dance: {
+    tall: { ...FRONT, x: 0, y: 0.98, w: 1.75, h: 2.4 },
+    wide: { ...FRONT, x: 0, y: 0.98, w: 2.6, h: 2.4 },
+  },
+  result: {
+    tall: { ...LEVEL, x: 0, y: 1.25, w: 2.3, h: 2.75 },
+    wide: { ...LEVEL, x: 0, y: 1.25, w: 2.3, h: 2.75 },
+  },
 };
-/** Free part wider than this share of its height: the trail runs off sideways. */
+/** Camera of the cuts. `push`: share of the way it moves in while the shot lasts. */
+const CUTS: Record<CutShot, Shot & { push: number }> = {
+  top: { turn: 0.3, tilt: 1.16, roll: -0.25, fov: 34, x: 0, y: 0.6, w: 2, h: 2.1, push: 0.1 },
+  low: { turn: 0.28, tilt: -0.3, roll: 0.16, fov: 56, x: 0, y: 1.05, w: 1.6, h: 2.15, push: 0.07 },
+  gold: { turn: 0.1, tilt: -0.3, roll: 0.07, fov: 56, x: 0, y: 1.1, w: 1.6, h: 2, push: 0.1 },
+  close: { turn: -0.3, tilt: 0.56, roll: -0.18, fov: 70, x: 0, y: 1, w: 1.5, h: 2, push: 0.06 },
+  side: { turn: 0.85, tilt: 0.12, roll: -0.07, fov: 32, x: 0, y: 0.95, w: 1.6, h: 2.2, push: 0.08 },
+  face: {
+    turn: -0.22,
+    tilt: 0.04,
+    roll: 0.05,
+    fov: 26,
+    x: 0,
+    y: 1.38,
+    w: 1.1,
+    h: 1.25,
+    push: 0.06,
+  },
+};
+/** The camera never goes through the floor. */
+const LOWEST_M = 0.16;
+/** Free part wider than this share of its height: room at the sides. */
 const WIDE_FROM = 1.05;
 const PUDDLE_RADIUS = 0.72;
 /** Height angle of the camera: at rest, and the limits when dragging. */
-const TILT = { rest: 0.03, result: 0.1, min: 0.02, max: 1.1 };
+const TILT = { result: 0.1, min: 0.02, max: 1.1 };
 const SPLASH_S = 1.1;
-/** Place of the two lines of the title: x, y, z, size, slant. */
-const LINES = [
-  { tall: [0, 2.36, -0.5, 2.05, 0.05], wide: [0, 1.97, -0.6, 3.95, 0.04] },
-  { tall: [0, 0.42, 0.6, 1.72, -0.05], wide: [0, 0.44, 0.6, 2.9, -0.04] },
-] as const;
-/** Lettering kept ready for the way back to a song. */
-const KEEP_FIELDS = 8;
+/** Song time between two frames beyond this is a jump, not the music playing on. */
+const JUMP_MS = 250;
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 const ease = (x: number) => x * x * (3 - 2 * x);
@@ -119,7 +158,7 @@ function puddleShape() {
 }
 
 /**
- * The scene of "Skulptur + Chrom": coach, chrome band, sculpture. Draws only when `render` is
+ * The scene of "Skulptur + Chrom": coach on a CD, chrome band, sculpture. Draws only when `render` is
  * called. VSM shadows: PCF turns the whole floor dark in Safari.
  */
 export class SculptureStage {
@@ -133,10 +172,7 @@ export class SculptureStage {
   private readonly drops: InstancedMesh;
   private readonly own: { dispose(): void }[] = [];
   private ribbon: Ribbon;
-  private readonly titles: readonly [Title, Title];
-  private readonly fields = new Map<string, DataTexture>();
-  private sinceTitle = 0;
-  private readonly ray = new Vector3();
+  private readonly disc = new Disc();
   private maxPixelRatio = 2;
   private simple = false;
   private width = 1;
@@ -152,13 +188,18 @@ export class SculptureStage {
   private pitch = TILT.result;
   private spin = 0;
   private wide = 0;
-  private framed: (Box & Insets) | null = null;
+  private framed: (Shot & Insets) | null = null;
+  /** Song time of the last frame, and the chrome of the last great move. */
+  private lastMs = 0;
+  private burst: { fromMs: number; toMs: number } | null = null;
+  private level = 0;
   /** The band on screen: a change of scene draws it in first. */
   private band: { source: RibbonSource; shape: RibbonShape } | null = null;
   private leaving: { source: RibbonSource; shape: RibbonShape; age: number } | null = null;
   private shown: MotionSample | null = null;
   private glide: { pose: MotionSample; age: number } | null = null;
-  private splash: { age: number; x: number[]; big: boolean; seed: number } | null = null;
+  /** `x`: where each drop starts. */
+  private splash: { age: number; x: Float32Array; big: boolean; seed: number } | null = null;
   /** The finished sculpture stands still: its band is computed once. */
   private still = false;
   private readonly point = new Vector3();
@@ -219,28 +260,18 @@ export class SculptureStage {
     this.drops.frustumCulled = false;
     this.drops.visible = false;
     this.ribbon = new Ribbon(SCULPTURE.rows, this.chrome);
-    this.titles = [new Title(this.chrome, 0.2), new Title(this.chrome, 0.42)];
     this.figure = new Figure({ accent: "#ffffff", secondary: "#ffffff" });
     this.scene.add(
       key,
       key.target,
+      this.disc.mesh,
       floor,
       this.puddle,
       this.drops,
       this.ribbon.mesh,
       this.figure.group,
-      ...this.titles.map((t) => t.mesh),
     );
-    this.own.push(
-      floorShape,
-      floorLook,
-      shape,
-      metal,
-      drop,
-      this.drops,
-      this.figure,
-      ...this.titles,
-    );
+    this.own.push(floorShape, floorLook, shape, metal, drop, this.drops, this.figure, this.disc);
   }
 
   /** What is shown from now on. The old band draws in, the new one grows out of the hands. */
@@ -248,11 +279,12 @@ export class SculptureStage {
     const old = this.view;
     if (old?.mode === next.mode && old.dance === next.dance && old.quality === next.quality) {
       this.view = next;
-      this.letter(next, old);
+      this.disc.dress(next.title, next.dance.scene.accent);
       return;
     }
     this.view = next;
-    this.letter(next, old);
+    this.burst = null;
+    this.level = 0;
     this.still = false;
     if (this.band) this.leaving = { ...this.band, age: 0 };
     this.band = null;
@@ -268,6 +300,7 @@ export class SculptureStage {
     this.colors = ribbonColors(scene.band, scene.accent);
     this.chrome.uA.value.set(scene.accent);
     this.chrome.uB.value.set(scene.second);
+    this.disc.dress(next.title, scene.accent);
   }
 
   /** Turns the view back to the front. */
@@ -275,27 +308,6 @@ export class SculptureStage {
     this.yaw = 0;
     this.spin = 0;
     this.pitch = TILT.result;
-  }
-
-  private letter(next: StageView, old: StageView | null) {
-    const title = next.mode === "home" ? next.title : undefined;
-    if (!title || (old?.mode === "home" && old.title?.join("\n") === title.join("\n"))) return;
-    this.sinceTitle = 0;
-    this.titles.forEach((t, i) => t.show(this.field(title[i as 0 | 1], i)));
-  }
-
-  private field(text: string, seed: number): DataTexture {
-    const key = `${seed} ${text}`;
-    const known = this.fields.get(key) ?? letterField(text, seed + text.length);
-    // The oldest ones go; the two on screen and the two they came from are always newer.
-    this.fields.delete(key);
-    this.fields.set(key, known);
-    for (const [old, texture] of this.fields) {
-      if (this.fields.size <= KEEP_FIELDS) break;
-      this.fields.delete(old);
-      texture.dispose();
-    }
-    return known;
   }
 
   resize(width: number, height: number, maxPixelRatio = this.maxPixelRatio) {
@@ -309,10 +321,11 @@ export class SculptureStage {
     this.renderer.setSize(width, height, false);
   }
 
-  /** Cheaper picture for slow devices: fewer pixels, no shadows, a coarser band. */
+  /** Cheaper picture for slow devices: fewer pixels, no shadows, no mirror image, a coarser band. */
   simplify() {
     if (this.simple) return;
     this.simple = true;
+    this.disc.plain();
     this.renderer.shadowMap.enabled = false;
     this.key.castShadow = false;
     this.scene.remove(this.ribbon.mesh);
@@ -333,28 +346,47 @@ export class SculptureStage {
     );
   }
 
-  /** Drops fly off the hands: a move was hit. Starts when the judgement arrives. */
-  hit(timeMs: number, big: boolean) {
+  /**
+   * Drops fly off the hands: a move was hit. Starts when the judgement arrives. `great` ones throw
+   * out chrome as well; the next one in time keeps it flowing.
+   */
+  hit(timeMs: number, { great, gold }: { great: boolean; gold: boolean }) {
     if (!this.view) return;
-    const x: number[] = [];
-    for (const at of [POINT.leftHand, POINT.rightHand]) {
-      this.view.dance.path.read(timeMs, at, this.point);
-      x.push(this.point.x, this.point.y, this.point.z);
+    const x = new Float32Array(SCULPTURE.drops * 3);
+    for (let i = 0; i < SCULPTURE.drops; i++) {
+      this.view.dance.path.read(timeMs, i % 2 ? POINT.rightHand : POINT.leftHand, this.point);
+      this.point.toArray(x, i * 3);
     }
+    this.spray(x, great);
+    if (!great) return;
+    const { burst } = SCULPTURE;
+    const toMs = timeMs + (gold ? burst.gold : burst.perfect) * 1000;
+    const on = this.burst && timeMs < this.burst.toMs ? this.burst : null;
+    this.burst = { fromMs: on?.fromMs ?? timeMs, toMs: Math.max(toMs, on?.toMs ?? 0) };
+  }
+
+  private spray(x: Float32Array, big: boolean) {
     this.splash = { age: 0, x, big, seed: (this.splash?.seed ?? 0) + 1 };
   }
 
   /** `calm`: reduced motion, nothing moves on its own. */
-  render(opts: { timeMs: number; dt: number; free: Insets; calm?: boolean; dragging?: boolean }) {
+  render(opts: {
+    timeMs: number;
+    dt: number;
+    free: Insets;
+    calm?: boolean;
+    dragging?: boolean;
+    /** A shot of its own instead of the view of the mode; `k`: 0..1, how far it has run. */
+    cut?: { shot: CutShot; k: number } | null;
+  }) {
     const { view } = this;
     if (!view) return;
     const { dance, mode } = view;
-    const { free, calm = false } = opts;
+    const { free, calm = false, cut = null } = opts;
     const dt = Math.min(0.1, Math.max(0, opts.dt));
     const result = mode === "result";
     this.seconds += dt;
     this.sink = clamp01(this.sink + (result ? dt / (calm ? 0.01 : SCULPTURE.sink) : -dt / 0.9));
-    this.sinceTitle += dt;
     const turnable = result || mode === "practice";
     this.orbit += ((turnable ? 1 : 0) - this.orbit) * (1 - Math.exp(-dt * 3));
 
@@ -365,10 +397,19 @@ export class SculptureStage {
     if (result && !opts.dragging && !calm) this.spin = Math.min(1, this.spin + dt);
     if (!opts.dragging) this.yaw += dt * SCULPTURE.spin * this.spin;
     this.frame(mode, free, dt, calm);
-    const home = mode === "home" && view.title !== undefined;
-    for (const t of this.titles) t.step(dt, calm ? 0 : this.seconds, home ? 0 : 1);
-    this.pourTitle(home && !calm);
+    this.spinDisc(view, opts.timeMs, dt, calm);
+    if (cut && !calm) this.cutTo(cut.shot, cut.k, free);
+    if (!this.simple) this.disc.reflect(this.renderer, this.scene, this.camera, this.figure.group);
     this.renderer.render(this.scene, this.camera);
+    this.lastMs = opts.timeMs;
+  }
+
+  /** With the music; in the result, where none plays, just as slowly. */
+  private spinDisc({ mode, bpm }: StageView, timeMs: number, dt: number, calm: boolean) {
+    if (calm) return this.disc.face();
+    const passed = timeMs - this.lastMs;
+    const s = mode === "result" ? dt : passed > 0 && passed < JUMP_MS ? passed / 1000 : 0;
+    this.disc.turn((s * (bpm / 60) * Math.PI * 2) / SCULPTURE.disc.beatsPerTurn);
   }
 
   private pose(next: MotionSample | null, dt: number) {
@@ -388,8 +429,37 @@ export class SculptureStage {
     this.puddle.visible = this.sink > 0;
   }
 
+  /** 0..1, how far the chrome of the last great move is out. */
+  private burstStep(timeMs: number, dt: number): number {
+    const { rise, fall } = SCULPTURE.burst;
+    // A restart or a jump back: that move is still to come.
+    if (this.burst && timeMs < this.burst.fromMs - JUMP_MS) {
+      this.burst = null;
+      this.level = 0;
+    }
+    if (this.burst && timeMs < this.burst.toMs) this.level = Math.min(1, this.level + dt / rise);
+    else {
+      if (this.burst) this.dissolve();
+      this.burst = null;
+      this.level = Math.max(0, this.level - dt / fall);
+    }
+    return this.level;
+  }
+
+  /** The chrome breaks up into drops along the band. */
+  private dissolve() {
+    const x = new Float32Array(SCULPTURE.drops * 3);
+    for (let i = 0; i < SCULPTURE.drops; i++)
+      this.ribbon.point(0.1 + 0.75 * noise(i * 5), i % 2, this.point).toArray(x, i * 3);
+    this.spray(x, true);
+  }
+
   private ribbonStep(view: StageView, timeMs: number, dt: number, calm: boolean) {
     const { leaving } = this;
+    const form = FORM[view.mode];
+    const level = view.mode === "dance" ? this.burstStep(timeMs, dt) : 1;
+    const { mesh } = this.ribbon;
+    mesh.visible = leaving !== null || (form !== null && level > 0);
     if (leaving) {
       leaving.age += dt;
       const k = 1 - ease(clamp01(leaving.age / SCULPTURE.drawIn));
@@ -402,18 +472,28 @@ export class SculptureStage {
       }
       this.leaving = null;
     }
+    if (!form || level === 0) {
+      // Nothing to draw in when the next scene comes.
+      this.band = null;
+      mesh.visible = false;
+      return;
+    }
     this.grow = calm ? 1 : Math.min(1, this.grow + dt / SCULPTURE.grow);
     if (this.still) return;
     const { dance, quality, mode, section } = view;
     quality?.update(mode === "result" ? Infinity : timeMs);
     const at = mode === "result" && section ? section.toMs : timeMs;
+    const reward = mode === "dance";
     const span =
       mode === "result" && section
         ? (section.toMs - section.fromMs) / 1000
-        : SPAN[mode === "result" ? "dance" : mode];
+        : reward
+          ? SCULPTURE.burst.span * (0.3 + 0.7 * ease(level))
+          : PRACTICE_SPAN_S;
     const source: RibbonSource = { path: dance.path, quality, colors: this.colors };
     if (dance.wrap) source.wrap = dance.wrap;
-    const shape = { form: FORM[mode], timeMs: at, span, wide: this.wide, grow: ease(this.grow) };
+    const grow = ease(reward ? level : this.grow);
+    const shape = { form, timeMs: at, span, wide: this.wide, grow };
     this.ribbon.update(source, shape);
     this.band = { source, shape };
     this.still = mode === "result" && this.grow === 1;
@@ -426,7 +506,7 @@ export class SculptureStage {
     if (!s || !this.drops.visible) return;
     const { age } = s;
     for (let i = 0; i < SCULPTURE.drops; i++) {
-      const from = (i % 2) * 3;
+      const from = i * 3;
       const a = noise(i + s.seed * 31) * Math.PI * 2;
       const speed = 0.5 + noise(i * 3 + s.seed) * 1.5;
       const left = 1 - ease(clamp01(age / SPLASH_S));
@@ -446,96 +526,84 @@ export class SculptureStage {
 
   /** Keeps the scene inside the part of the picture that text and buttons leave free. */
   private frame(mode: StageMode, free: Insets, dt: number, calm: boolean) {
-    const { width, height, camera } = this;
-    const freeW = Math.max(1, width - free.left - free.right);
-    const freeH = Math.max(1, height - free.top - free.bottom);
+    const freeW = Math.max(1, this.width - free.left - free.right);
+    const freeH = Math.max(1, this.height - free.top - free.bottom);
     const isWide = freeW / freeH > WIDE_FROM;
-    const goal = { ...BOXES[mode][isWide ? "wide" : "tall"], ...free };
+    const goal = { ...SHOTS[mode][isWide ? "wide" : "tall"], ...free };
     const k = this.framed && !calm ? 1 - Math.exp(-dt * 3.2) : 1;
     const now = (this.framed ??= { ...goal });
     for (const name of Object.keys(goal) as (keyof typeof goal)[])
       now[name] += (goal[name] - now[name]) * k;
     this.wide += ((isWide ? 1 : 0) - this.wide) * k;
-
-    const half = Math.tan((SCULPTURE.fov * Math.PI) / 360);
-    const w = Math.max(1, width - now.left - now.right);
-    const h = Math.max(1, height - now.top - now.bottom);
-    const dist = Math.max((now.h / 2 / half) * (height / h), (now.w / 2 / half) * (height / w));
     const swing = calm ? 0 : Math.sin(this.seconds * 0.45) * 0.05 * (1 - this.orbit);
-    const turn = this.yaw * this.orbit + swing;
-    const tilt = TILT.rest + (this.pitch - TILT.rest) * this.orbit;
+    this.aim(
+      {
+        ...now,
+        turn: now.turn + (this.yaw - now.turn) * this.orbit + swing,
+        tilt: now.tilt + (this.pitch - now.tilt) * this.orbit,
+      },
+      now,
+    );
+  }
+
+  /** A hard cut: this frame is seen from somewhere else, following the dancer. */
+  private cutTo(name: CutShot, k: number, free: Insets) {
+    const shot = CUTS[name];
+    const [x = 0, , z = 0] = this.shown?.pelvis ?? [];
+    const near = 1 - shot.push * k;
+    this.aim(
+      { ...shot, x: x * 0.85, w: shot.w * near, h: shot.h * near, turn: shot.turn - 0.08 * k },
+      free,
+      z * 0.85,
+    );
+  }
+
+  private aim(shot: Shot, free: Insets, z = 0) {
+    const { width, height, camera } = this;
+    const half = Math.tan((shot.fov * Math.PI) / 360);
+    const w = Math.max(1, width - free.left - free.right);
+    const h = Math.max(1, height - free.top - free.bottom);
+    const dist = Math.max((shot.h / 2 / half) * (height / h), (shot.w / 2 / half) * (height / w));
+    camera.fov = shot.fov;
     camera.aspect = width / height;
     camera.position.set(
-      now.x + Math.sin(turn) * Math.cos(tilt) * dist,
-      now.y + Math.sin(tilt) * dist,
-      Math.cos(turn) * Math.cos(tilt) * dist,
+      shot.x + Math.sin(shot.turn) * Math.cos(shot.tilt) * dist,
+      Math.max(LOWEST_M, shot.y + Math.sin(shot.tilt) * dist),
+      z + Math.cos(shot.turn) * Math.cos(shot.tilt) * dist,
     );
-    camera.lookAt(now.x, now.y, 0);
+    camera.lookAt(shot.x, shot.y, z);
+    camera.rotateZ(shot.roll);
     camera.setViewOffset(
       width,
       height,
-      (now.right - now.left) / 2,
-      (now.bottom - now.top) / 2,
+      (free.right - free.left) / 2,
+      (free.bottom - free.top) / 2,
       width,
       height,
     );
     camera.updateMatrixWorld();
-    LINES.forEach(({ tall, wide }, i) => {
-      const [x, y, z, size, slant] = tall.map((a, k) => a + (wide[k]! - a) * this.wide) as [
-        number,
-        number,
-        number,
-        number,
-        number,
-      ];
-      const { mesh } = this.titles[i as 0 | 1];
-      mesh.position.set(x, y, z);
-      mesh.scale.setScalar(size);
-      mesh.rotation.set(0, -slant * 1.5, slant);
-    });
-  }
-
-  /** Drops leave the band, fly to the lettering and melt into it. */
-  private pourTitle(on: boolean) {
-    this.titles.forEach((title, line) => {
-      title.mesh.updateMatrixWorld();
-      this.matrix.copy(title.mesh.matrixWorld).invert();
-      const eye = this.ray.copy(this.camera.position).applyMatrix4(this.matrix);
-      title.blobs.forEach((b, i) => {
-        const k = clamp01((this.sinceTitle - 0.08 * i) / 0.95);
-        if (!on || k >= 1 || k <= 0) return b.set(0, 0, -1);
-        this.ribbon.point(0.12 + i * 0.1, (i + line) % 2, this.point).applyMatrix4(this.matrix);
-        // Where the drop is seen on the plane of the letters.
-        const q = eye.z / (eye.z - this.point.z);
-        const fx = eye.x + (this.point.x - eye.x) * q + 0.5;
-        const fy = eye.y + (this.point.y - eye.y) * q + 0.208;
-        const go = ease(k);
-        const tx = 0.14 + (0.72 * i) / (title.blobs.length - 1);
-        return b.set(
-          fx + (tx - fx) * go,
-          fy + (0.22 - fy) * go + Math.sin(k * Math.PI) * 0.05,
-          0.034 * Math.sin(Math.PI * Math.min(1, k * 1.15 + 0.06)) ** 0.6,
-        );
-      });
-    });
   }
 
   /** The sculpture as it is turned now, drawn into a new 2D canvas of the given size. */
   picture(width: number, height: number): HTMLCanvasElement {
+    // A little below the middle of the sculpture: the disc stays clear of the title under it.
+    const middle = 0.84;
     const cam = this.camera.clone();
+    cam.fov = SCULPTURE.fov;
     const half = Math.tan((SCULPTURE.fov * Math.PI) / 360);
     const dist = Math.max(1.75 / half, (1.3 / half) * (height / width));
     cam.clearViewOffset();
     cam.aspect = width / height;
     cam.position.set(
       Math.sin(this.yaw) * Math.cos(this.pitch) * dist,
-      0.95 + Math.sin(this.pitch) * dist,
+      middle + Math.sin(this.pitch) * dist,
       Math.cos(this.yaw) * Math.cos(this.pitch) * dist,
     );
-    cam.lookAt(0, 0.95, 0);
+    cam.lookAt(0, middle, 0);
     cam.updateProjectionMatrix();
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(width, height, false);
+    this.disc.plain();
     this.renderer.render(this.scene, cam);
     const out = document.createElement("canvas");
     out.width = width;
@@ -553,7 +621,6 @@ export class SculptureStage {
 
   dispose() {
     this.ribbon.dispose();
-    for (const t of this.fields.values()) t.dispose();
     for (const o of this.own) o.dispose();
     this.renderer.dispose();
     // Browsers allow only a few contexts at once, and the pose detection needs one too.

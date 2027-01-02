@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import type { MotionSample } from "@/lib/coach3d/motion";
-import { REST_BONES } from "@/lib/coach3d/motion";
+import { completePose, REST_BONES } from "@/lib/coach3d/motion";
 import { contrast, hexToRgb } from "@/lib/contrast";
+import { cutAt, goldCut, introCuts, showCuts } from "@/lib/sculpture/cuts";
 import { titleLines } from "@/lib/sculpture/lines";
 import { sceneOf } from "@/lib/sculpture/palette";
 import { HandPath, POINT } from "@/lib/sculpture/path";
-import { DanceQuality, NEUTRAL } from "@/lib/sculpture/quality";
+import { createChromeColors } from "@/lib/sculpture/chrome";
+import { Ribbon, ribbonColors } from "@/lib/sculpture/ribbon";
+import { DanceQuality, greatMoves, NEUTRAL } from "@/lib/sculpture/quality";
 import { posterName } from "@/lib/sculpture/poster";
 import { bestSection } from "@/lib/sculpture/section";
 import { MIN_CONTRAST, SCULPTURE, SONG_PALETTES } from "@/theme";
@@ -172,5 +175,85 @@ describe("posterName", () => {
     expect(posterName("Gold in My Pocket")).toBe("dancebeat-gold-in-my-pocket.png");
     expect(posterName("Übermut & Café!")).toBe("dancebeat-ubermut-cafe.png");
     expect(posterName("東京")).toBe("dancebeat-poster.png");
+  });
+});
+
+describe("Kameraschnitte", () => {
+  it("schneidet das Intro auf den Beat und ist vor dem ersten Move wieder vorn", () => {
+    for (const [first, bpm] of [
+      [20_440, 120],
+      [8807, 110.96],
+      [9495, 128],
+    ] as const) {
+      const cuts = introCuts(0, first, bpm);
+      const beat = 60_000 / bpm;
+      expect(cuts[0]).toMatchObject({ fromMs: 0, shot: "top" });
+      expect(first - cuts.at(-1)!.toMs).toBeGreaterThanOrEqual(2600);
+      cuts.slice(1).forEach((c, i) => {
+        expect(c.fromMs).toBe(cuts[i]!.toMs);
+        expect(c.shot).not.toBe(cuts[i]!.shot);
+        const beats = (first - c.fromMs) / beat;
+        expect(Math.abs(beats - Math.round(beats))).toBeLessThan(1e-6);
+      });
+    }
+  });
+
+  it("schneidet ein kurzes Intro nicht", () => {
+    expect(introCuts(0, 3000, 120)).toEqual([]);
+    expect(introCuts(117_000, 8000, 120)).toEqual([]);
+  });
+
+  it("ist nach einem Gold Move vor dem nächsten Move zurück", () => {
+    const moves = [{ timeMs: 1000 }, { timeMs: 2000 }, { timeMs: 2469 }];
+    expect(goldCut(1270, moves)).toEqual({ fromMs: 1270, toMs: 1800, shot: "gold" });
+    // Zu dicht: gar kein Schnitt.
+    expect(goldCut(2270, moves)).toBeNull();
+    expect(goldCut(2740, moves)?.toMs).toBe(4240);
+  });
+
+  it("schneidet das Replay lückenlos, ohne zweimal dieselbe Einstellung", () => {
+    const moves = Array.from({ length: 30 }, (_, i) => ({
+      timeMs: 8000 + i * 2000,
+      gold: i === 12 || i === 29,
+    }));
+    const cuts = showCuts(4000, 68_000, moves, 120);
+    expect(cuts[0]!.fromMs).toBe(4000);
+    expect(cuts.at(-1)!.toMs).toBe(68_000);
+    cuts.slice(1).forEach((c, i) => {
+      expect(c.fromMs).toBe(cuts[i]!.toMs);
+      expect(c.shot).not.toBe(cuts[i]!.shot);
+    });
+    expect(cutAt(cuts, 32_000)).not.toBeNull();
+    expect(cutAt(cuts, 90_000)).toBeNull();
+  });
+});
+
+describe("greatMoves", () => {
+  it("nimmt PERFECT und getroffene Gold Moves", () => {
+    const moves = [1000, 3000, 5000, 7000].map((timeMs, i) => ({ timeMs, gold: i > 1 }));
+    const q = new DanceQuality(moves, 0, 9000);
+    (["PERFECT", "SUPER", "GOOD", "X"] as const).forEach((r, i) => q.judge(i, r, 0));
+    q.settle();
+    expect(greatMoves(moves, q).map((m) => m.timeMs)).toEqual([1000, 5000]);
+    expect(greatMoves(moves, null)).toEqual([]);
+  });
+});
+
+describe("Ribbon", () => {
+  it("hat auch lange vor dem Tanz gültige Farben und Punkte (langes Intro)", () => {
+    const still = {
+      at: () => ({ pose: completePose(null, null), pelvis: [0, 0.85, 0] }) as MotionSample,
+    };
+    const ribbon = new Ribbon(40, createChromeColors());
+    const source = {
+      path: new HandPath(still, 18_940, 30_000),
+      quality: null,
+      colors: ribbonColors(["#ffffff", "#ff0000", "#00ff00", "#0000ff"], "#ffffff"),
+    };
+    for (const timeMs of [0, 9000, 20_000]) {
+      ribbon.update(source, { form: "trail", timeMs, span: 2, wide: 0, grow: 1 });
+      for (const name of ["position", "tint"])
+        expect([...ribbon.mesh.geometry.attributes[name]!.array].every(Number.isFinite)).toBe(true);
+    }
   });
 });

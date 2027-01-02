@@ -21,8 +21,6 @@ export const enShell = {
   "shell.banner.pick": "Pick a song",
   "shell.banner.level": "Level {level}",
   "shell.banner.best": "High score {score}",
-  "shell.banner.prev": "Previous song",
-  "shell.banner.next": "Next song",
   "shell.library.title": "Song library",
   "shell.library.loading": "Loading songs",
   "shell.library.emptyTitle": "No songs yet",

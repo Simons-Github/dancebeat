@@ -11,6 +11,10 @@ import type { Song } from "@/lib/types";
 
 /** Wait before the neighbours are prepared, so the new song's own entrance stays smooth. */
 const PREPARE_MS = 900;
+/** Share of the width the title takes in landscape, where it stands beside the dancer. */
+export const TITLE_SHARE = 0.4;
+/** Width of a letter of the title, as a share of its size. */
+const LETTER = 0.5;
 
 function loopFor(song: Song): Dance | null {
   const dance = danceOf(song.choreo);
@@ -18,9 +22,9 @@ function loopFor(song: Song): Dance | null {
 }
 
 /**
- * The selected song in the menu: the coach dances its liveliest part between the title in chrome.
+ * The selected song in the menu: the coach dances its liveliest part in front of the big title.
  * Decoration without music, so the frame clock drives it. Songs without 3D poses, and devices
- * without WebGL, get the simple coach and the title as text.
+ * without WebGL, get the simple coach.
  */
 export function SongStage({
   song,
@@ -57,27 +61,52 @@ export function SongStage({
   }, [dance, still]);
   const onFailed = useCallback(() => setFailed(true), []);
 
+  const lines = title.filter(Boolean);
+  const longest = Math.max(...lines.map((l) => l.length), 6);
+  const heading = (
+    // Behind the dancer, so she may cover a letter; the name is read from the banner.
+    <div
+      aria-hidden
+      className="@container absolute top-[calc(env(safe-area-inset-top)+4.25rem)] right-4 left-4 landscape:right-auto landscape:left-[max(env(safe-area-inset-left),2rem)] landscape:w-[38%]"
+    >
+      <p
+        className="font-title leading-[0.86] whitespace-nowrap"
+        style={{ fontSize: `min(${100 / (longest * LETTER)}cqw, 26dvh, 11rem)` }}
+      >
+        {lines.map((l) => (
+          <span key={l} className="block">
+            {l}
+          </span>
+        ))}
+      </p>
+    </div>
+  );
   if (dance && !failed)
     return (
-      <SculptureView
-        mode="home"
-        dance={dance}
-        title={title}
-        timeMs={timeMs}
-        label={t("practice.coachPreview", { title: song.title })}
-        free={free}
-        onFailed={onFailed}
-        className="absolute inset-0"
-      />
+      <>
+        {heading}
+        <SculptureView
+          mode="home"
+          dance={dance}
+          title={song.title}
+          bpm={song.bpm}
+          timeMs={timeMs}
+          label={t("practice.coachPreview", { title: song.title })}
+          free={free}
+          onFailed={onFailed}
+          className="absolute inset-0"
+        />
+      </>
     );
   return (
-    <div className="absolute inset-x-0 top-16 bottom-56 flex flex-col items-center landscape:bottom-24">
-      <p aria-hidden className="font-title line-clamp-2 px-6 text-center text-5xl leading-none">
-        {song.title}
-      </p>
+    <>
+      {heading}
       {song.choreo.moves.length > 0 && (
-        <DancingCoach song={song} className="pointer-events-none min-h-0 w-full flex-1" />
+        <DancingCoach
+          song={song}
+          className="pointer-events-none absolute inset-x-0 top-52 bottom-60 landscape:top-16 landscape:bottom-24 landscape:left-[40%]"
+        />
       )}
-    </div>
+    </>
   );
 }
