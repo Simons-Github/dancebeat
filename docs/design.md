@@ -30,6 +30,12 @@ Ergebnis steht der Tanz als Skulptur. Alles andere bleibt ruhig und flach.
   Countdown-Beep.
 - Mobile-first, Hoch- und Querformat, große Touch-Flächen, Safe-Area-Insets beachten.
 
+## App-Icon
+
+Der Kopf der Tänzerin: violette Haarknoten, Chrombrille, Chromjacke auf Gelb (`#FFC400`), ohne Schrift.
+Vorlage ist `scripts/icon/icon.png`; `python3 scripts/icon/build.py` (braucht Pillow) erzeugt daraus alle Größen in
+`public/`. Das Tab-Icon zeigt nur den Kopf, damit es bei 16 px erkennbar bleibt.
+
 ## Titelbühne
 
 - `TitleWall` (`src/components/sculpture/TitleWall.tsx`): Der Songtitel steht so groß wie möglich
