@@ -4,6 +4,31 @@
 @source "../src";
 @import "tw-animate-css";
 
+/* Modak for the chrome lettering. Declared here instead of importing the package's CSS: only the
+   Latin files ship, and the weight range stops browsers from faking a bolder cut of the one weight. */
+@font-face {
+  font-family: "Modak";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("@fontsource/modak/files/modak-latin-ext-400-normal.woff2") format("woff2");
+  unicode-range:
+    U+0, U+D, U+20, U+A0, U+100-107, U+10C-11B, U+11E-11F, U+122-123, U+12A-12B, U+12E-130,
+    U+136-137, U+139-13E, U+141-148, U+14C-14D, U+150-151, U+154-15B, U+15E-165, U+16A-16B,
+    U+16E-173, U+178-17E, U+192, U+218-21B, U+2C7, U+2C9, U+2DD, U+2020, U+20A8, U+20BA, U+20BD,
+    U+2113;
+}
+@font-face {
+  font-family: "Modak";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("@fontsource/modak/files/modak-latin-400-normal.woff2") format("woff2");
+  unicode-range:
+    U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+2013-2014, U+2018-201A,
+    U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -52,13 +77,16 @@
   --song-2: #00e5ff;
   --gold: oklch(0.86 0.17 85);
   /* Defaults for dialogs (rendered outside AppShell); AppShell sets them from src/theme.ts. */
-  --ink: #10131c;
+  --ink: #26084f;
   --paper: #fff2fa;
   --night: #14061f;
   --page-top: #f6f8fb;
   --page-bottom: #c9d1de;
   --panel-bg: rgb(255 255 255 / 0.88);
   --amber: #8a5200;
+  --page: #b9f25a;
+  --deep: #4d12b0;
+  --deep-ink: #26084f;
   --jelly-page: 14%;
   --jelly-body: 52%;
   --jelly-dust: #8c7684;
@@ -80,7 +108,7 @@
   --gem-dark: #7b5c20;
   /* Fine procedural grain of the soft-touch plastic and the brushed silver. */
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n' x='0' y='0'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.25 0 0 0 0 0.12 0 0 0 0 0.18 1.4 0 0 0 -0.62'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.35'/%3E%3C/svg%3E");
-  --focus: #10131c;
+  --focus: #26084f;
   --disc-spin: 16s;
   --chrome-light: #ffffff;
   --chrome-mid: #e6dcef;
@@ -88,24 +116,24 @@
   --chrome-tint: 28%;
   --glass: oklch(1 0 0 / 18%);
   --background: #e4e9f1;
-  --foreground: #10131c;
+  --foreground: #26084f;
   --card: #ffffff;
-  --card-foreground: #10131c;
+  --card-foreground: #26084f;
   --popover: #f3f5f9;
-  --popover-foreground: #10131c;
-  --primary: #10131c;
+  --popover-foreground: #26084f;
+  --primary: #4d12b0;
   --primary-foreground: #ffffff;
   --secondary: #ffffff;
-  --secondary-foreground: #10131c;
-  --muted: rgb(16 19 28 / 8%);
-  --muted-foreground: #3f4658;
-  --accent: rgb(16 19 28 / 10%);
-  --accent-foreground: #10131c;
+  --secondary-foreground: #26084f;
+  --muted: rgb(38 8 79 / 8%);
+  --muted-foreground: #3b2659;
+  --accent: rgb(38 8 79 / 10%);
+  --accent-foreground: #26084f;
   --destructive: oklch(0.52 0.22 25);
   --destructive-foreground: oklch(0.99 0 0);
-  --border: rgb(16 19 28 / 20%);
-  --input: rgb(16 19 28 / 40%);
-  --ring: #10131c;
+  --border: rgb(38 8 79 / 20%);
+  --input: rgb(38 8 79 / 40%);
+  --ring: #26084f;
   --shadow-pop: 0 0.5rem 1.5rem -0.5rem rgb(0 0 0 / 0.45);
 }
 
@@ -132,6 +160,38 @@
   font-weight: 800;
   font-stretch: 75%;
   letter-spacing: -0.01em;
+}
+/* Thick ink outline behind light letters: readable on any page color and any camera picture. */
+@utility text-outline {
+  -webkit-text-stroke: 0.2em var(--deep-ink);
+  paint-order: stroke fill;
+}
+/* Flat pills of the sculpture design: violet for the main action, white for the others. */
+@utility btn-deep {
+  border-radius: 9999px;
+  background: var(--deep);
+  color: white;
+  transition: transform 0.15s;
+  &:hover {
+    background: color-mix(in srgb, var(--deep) 88%, white);
+    color: white;
+  }
+  &:active {
+    transform: scale(0.96);
+  }
+}
+@utility btn-light {
+  border-radius: 9999px;
+  background: white;
+  color: var(--deep-ink);
+  transition: transform 0.15s;
+  &:hover {
+    background: color-mix(in srgb, white 88%, var(--deep));
+    color: var(--deep-ink);
+  }
+  &:active {
+    transform: scale(0.96);
+  }
 }
 /* Ink outline and drop so light text reads on any camera picture or song cover. */
 @utility text-stroke {
@@ -164,58 +224,21 @@
 }
 /* Domed enamel in the song color: primary buttons, the active tab and the center key. */
 @utility candy {
-  background-image:
-    radial-gradient(55% 35% at 36% 18%, rgb(255 255 255 / 0.8), transparent 70%),
-    radial-gradient(
-      farthest-corner at 38% 30%,
-      color-mix(in srgb, var(--song) var(--jelly-candy-light), white),
-      color-mix(in srgb, var(--song) var(--jelly-candy), white) 70%,
-      color-mix(
-        in srgb,
-        color-mix(in srgb, var(--song) var(--jelly-candy), white) 70%,
-        var(--shade)
-      )
-    );
-  color: color-mix(in srgb, var(--song) var(--jelly-ink), var(--jelly-ink-base));
-  box-shadow:
-    inset 2px 2px 2px rgb(255 255 255 / 0.8),
-    inset -2px -3px 5px color-mix(in srgb, var(--shade) 32%, transparent),
-    0 0 0 1px var(--trim-deep),
-    0 0 0 3px var(--trim-light),
-    3px 5px 7px 2px color-mix(in srgb, var(--shade) 38%, transparent);
+  background: var(--deep);
+  color: white;
+  &:hover {
+    background: color-mix(in srgb, var(--deep) 88%, white);
+    color: white;
+  }
 }
 /* White plastic: panels, secondary buttons, labels. */
 @utility panel {
-  background-color: var(--panel-bg);
-  box-shadow:
-    inset 0 2px 0 white,
-    inset 0 -0.25rem 0.5rem rgb(16 19 28 / 0.07),
-    0 0 0 1px rgb(16 19 28 / 0.16),
-    0 0.6rem 1.4rem -0.8rem color-mix(in srgb, var(--song) 55%, rgb(16 19 28));
+  background-color: white;
+  color: var(--deep-ink);
 }
 /* Soft-touch plastic with a rounded edge, lit from the top left: the bar above the game. */
 @utility plastic-shell {
-  --case: color-mix(
-    in srgb,
-    var(--jelly-dust) var(--jelly-dust-share),
-    color-mix(in srgb, var(--song) var(--jelly-body), white)
-  );
-  background-color: var(--case);
-  background-image:
-    var(--grain), radial-gradient(75% 45% at 22% 6%, rgb(255 255 255 / 0.42), transparent 70%),
-    linear-gradient(
-      160deg,
-      rgb(255 255 255 / 0.14),
-      transparent 42%,
-      color-mix(in srgb, var(--shade) var(--jelly-body-shade), transparent)
-    );
-  box-shadow:
-    inset 3px 3px 2px rgb(255 255 255 / 0.65),
-    inset 0.7rem 0.7rem 0.9rem -0.1rem rgb(255 255 255 / 0.34),
-    inset -3px -3px 3px color-mix(in srgb, var(--shade) 35%, transparent),
-    inset -0.8rem -0.9rem 1.1rem -0.1rem color-mix(in srgb, var(--shade) 30%, transparent),
-    2px 3px 0 color-mix(in srgb, var(--case) 55%, var(--shade)),
-    4px 8px 14px -4px color-mix(in srgb, var(--shade) 55%, transparent);
+  background-color: color-mix(in srgb, white 42%, transparent);
 }
 /*
  * The player as a physical object (menu and result): the same plastic with a solid side wall and
@@ -254,20 +277,7 @@
 }
 /* Brushed silver: bezel around display and disc window, wheel, side keys and knobs. */
 @utility chrome-trim {
-  background-image:
-    var(--grain),
-    linear-gradient(
-      150deg,
-      var(--trim-light),
-      var(--trim-mid) 38%,
-      var(--trim-light) 55%,
-      var(--trim-dark) 92%
-    );
-  box-shadow:
-    inset 2px 2px 1px rgb(255 255 255 / 0.9),
-    inset -2px -3px 3px color-mix(in srgb, var(--shade) 35%, transparent),
-    0 0 0 1px var(--trim-deep),
-    3px 5px 6px color-mix(in srgb, var(--shade) 40%, transparent);
+  background-color: white;
 }
 /* A bezel sunk into the case: shade on the upper lip, a light catch on the lower one. */
 @utility well {
@@ -282,36 +292,8 @@
 /* Backlit pixel display behind glass, in the song color, with fine scanlines. */
 @utility lcd {
   position: relative;
-  background-color: color-mix(in srgb, var(--song) var(--jelly-lcd), white);
-  background-image: repeating-linear-gradient(
-    0deg,
-    transparent 0 3px,
-    rgb(255 255 255 / 0.22) 3px 4px
-  );
-  color: color-mix(in srgb, var(--song) var(--jelly-ink), var(--jelly-ink-base));
-  font-family: var(--font-pixel);
-  box-shadow:
-    inset 4px 6px 10px -2px color-mix(in srgb, var(--shade) 38%, transparent),
-    inset -2px -3px 4px rgb(255 255 255 / 0.9),
-    0 0 0 2px var(--trim-deep),
-    0 0 0 4px var(--trim-dark),
-    0 0 0 6px var(--trim-light);
-  /* Reflection on the glass, kept to the corners so it never washes out the lettering. */
-  &::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    border-radius: inherit;
-    background: linear-gradient(
-      118deg,
-      rgb(255 255 255 / 0.55) 0 8px,
-      rgb(255 255 255 / 0.12) 13px,
-      transparent 15px calc(100% - 15px),
-      rgb(255 255 255 / 0.2) calc(100% - 8px),
-      transparent
-    );
-  }
+  background-color: white;
+  color: var(--deep-ink);
 }
 /* Symbols pressed into the silver wheel, in the song color. */
 @utility engraved {
@@ -320,19 +302,16 @@
     drop-shadow(0 1.5px 0 white);
 }
 @utility jelly-ink {
-  color: color-mix(in srgb, var(--song) var(--jelly-ink), var(--jelly-ink-base));
+  color: var(--deep-ink);
 }
 /* Square silver key standing proud of the case. */
 @utility pixel-key {
-  background-image: var(--grain), linear-gradient(160deg, var(--trim-light), var(--trim-mid));
-  color: color-mix(in srgb, var(--song) var(--jelly-ink), var(--jelly-ink-base));
-  box-shadow:
-    inset 2px 2px 1px white,
-    inset -2px -3px 3px color-mix(in srgb, var(--shade) 28%, transparent),
-    0 0 0 1px var(--trim-deep),
-    1px 3px 0 var(--trim-dark),
-    2px 5px 0 var(--trim-deep),
-    3px 9px 8px color-mix(in srgb, var(--shade) 35%, transparent);
+  background: white;
+  color: var(--deep-ink);
+  &:hover {
+    background: color-mix(in srgb, white 88%, var(--deep));
+    color: var(--deep-ink);
+  }
 }
 @utility shadow-pop {
   box-shadow: var(--shadow-pop);
@@ -348,10 +327,7 @@
 }
 /* The page behind the device, tinted in the song color. */
 @utility bg-plastic {
-  background-color: color-mix(in srgb, var(--song) var(--jelly-page), white);
-  background-image:
-    radial-gradient(90% 70% at 22% 8%, rgb(255 255 255 / 0.95), transparent 65%),
-    linear-gradient(165deg, transparent 35%, color-mix(in srgb, var(--shade) 18%, transparent));
+  background-color: var(--page);
 }
 @utility btn-pill {
   border-radius: 9999px;

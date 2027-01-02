@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Settings } from "lucide-react";
 import { MotionConfig } from "framer-motion";
@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { UpdateBanner } from "@/components/UpdateBanner";
 import { SongThemeContext, useSongTheme, type SongTheme } from "@/hooks/useSongTheme";
 import { scrimCss } from "@/lib/contrast";
+import { sceneOf } from "@/lib/sculpture/palette";
 import { cn } from "@/lib/utils";
 import {
   APP_BACKGROUND,
@@ -20,6 +21,7 @@ import {
   PAPER,
   PLASTIC,
   PLAYER_MOTION,
+  SCULPTURE,
   THEME_FADE_MS,
   TRIM,
 } from "@/theme";
@@ -40,12 +42,19 @@ export function AppShell({ children }: { children: ReactNode }) {
 
 function Frame({ children }: { children: ReactNode }) {
   const { theme } = useSongTheme();
+  const { page } = sceneOf({ accentColor: theme.accent, secondaryColor: theme.secondary });
+  // Status bar and overscroll area around the app in the page color.
+  useEffect(() => {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", page);
+    document.body.style.backgroundColor = page;
+  }, [page]);
   // The game screen covers everything: no header, no decorative background behind it.
   const path = useRouterState({ select: (s) => s.location.pathname });
   const immersive = path.startsWith("/play/");
   // Menu and result are the player device itself and carry their own wordmark and settings knob.
   const device = path === "/" || /^\/(result|practice|replay)\//.test(path);
   const style = {
+    "--page": page,
     "--song": theme.accent,
     "--song-2": theme.secondary,
     "--theme-fade": `${THEME_FADE_MS}ms`,
@@ -69,6 +78,8 @@ function Frame({ children }: { children: ReactNode }) {
     "--jelly-icon": `${JELLY.icon * 100}%`,
     "--jelly-ink-base": JELLY.inkBase,
     "--shade": JELLY.shade,
+    "--deep": SCULPTURE.deep,
+    "--deep-ink": SCULPTURE.ink,
     "--lcd-note": `${PLAYER_MOTION.note}s`,
     "--lcd-level": `${PLAYER_MOTION.level}s`,
     "--lcd-ticker": `${PLAYER_MOTION.ticker}s`,
@@ -118,7 +129,7 @@ function AppHeader() {
         to="/"
         className="rounded-lg px-1 focus-visible:ring-4 focus-visible:ring-focus focus-visible:outline-none"
       >
-        <span className="font-title inline-block -skew-x-8 text-3xl leading-tight">DanceBeat</span>
+        <span className="font-title inline-block text-2xl leading-tight">DanceBeat</span>
       </Link>
       <Button
         asChild

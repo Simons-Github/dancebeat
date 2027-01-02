@@ -105,6 +105,15 @@ const PIXEL_FONT_CREDIT: Credit = {
   links: [{ label: "Pixelify Sans", href: "https://github.com/eifetx/Pixelify-Sans" }],
 };
 
+// Copyright line as in node_modules/@fontsource/modak/LICENSE.
+const CHROME_FONT_CREDIT: Credit = {
+  title: "Schrift Modak",
+  lines: [
+    "Copyright (c) 2015 Ek Type (www.ektype.in). Lizenziert unter der SIL Open Font License 1.1, eingebunden über @fontsource/modak.",
+  ],
+  links: [{ label: "Modak", href: "https://github.com/EkType/Modak" }],
+};
+
 // The coach's model (rigged by scripts/coach/blender/meshy.py). Made on a paid Meshy plan, which
 // leaves it to us; named anyway.
 const MODEL_CREDIT: Credit = {
@@ -131,5 +140,6 @@ export const CREDITS: readonly Credit[] = [
   MEDIAPIPE_CREDIT,
   FONT_CREDIT,
   PIXEL_FONT_CREDIT,
+  CHROME_FONT_CREDIT,
   PACKAGES_CREDIT,
 ];

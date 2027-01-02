@@ -14,13 +14,17 @@ import { SPRING } from "@/theme";
 
 export const GAME_BTN =
   "btn-pill h-14 gap-2 rounded-full px-8 text-lg focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-5";
-const PANEL = "panel flex max-w-md flex-col gap-4 rounded-3xl p-6 text-foreground";
+const PANEL =
+  "panel [--focus:var(--deep-ink)] flex max-w-md flex-col gap-4 rounded-3xl p-6 text-foreground";
 
-/** Dimmed full-screen layer with a centered panel. */
+/**
+ * Dimmed full-screen layer with a centered panel. The dimming is a picture, not a background
+ * colour: Safari takes the colour of its bars from such a layer and keeps it after the layer is gone.
+ */
 function Layer({ children, label }: { children: ReactNode; label?: string }) {
   return (
     <div
-      className="safe-pad absolute inset-0 z-30 flex items-center justify-center bg-black/45"
+      className="safe-pad absolute inset-0 z-30 flex items-center justify-center bg-linear-to-b from-black/45 to-black/45"
       {...(label ? { role: "dialog", "aria-modal": true, "aria-label": label } : {})}
     >
       {children}
@@ -48,27 +52,34 @@ export function PreparingOverlay({ onCancel, label }: { onCancel: () => void; la
 export function CountdownOverlay({ count, onCancel }: { count: number; onCancel: () => void }) {
   const t = useT();
   return (
-    <div className="safe-pad absolute inset-0 z-30 flex flex-col items-center justify-center gap-6">
+    <div className="safe-pad absolute inset-0 z-30 flex flex-col items-center justify-start gap-4 pt-[max(23dvh,11.5rem)] landscape:items-start landscape:justify-center landscape:pt-16 landscape:pl-[16vw]">
       <div
         role="timer"
         aria-live="assertive"
-        className="bg-(--hud-scrim) grid size-44 place-items-center rounded-full border border-white/20 text-white shadow-pop landscape:size-36"
+        className="grid size-24 place-items-center rounded-full bg-(--deep) landscape:size-32 text-white"
       >
         {count === 0 ? (
-          <p className="font-title px-4 text-center text-2xl">{t("shell.play.getReady")}</p>
+          <p className="font-title px-2 text-center text-base leading-tight landscape:text-xl">
+            {t("shell.play.getReady")}
+          </p>
         ) : (
           <motion.span
             key={count}
             initial={{ scale: 1.4, opacity: 0.4 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={SPRING}
-            className="font-title text-8xl tabular-nums landscape:text-7xl"
+            className="font-title text-7xl tabular-nums"
           >
             {count}
           </motion.span>
         )}
       </div>
-      <Button size="lg" variant="secondary" onClick={onCancel} className={GAME_BTN}>
+      <Button
+        size="lg"
+        variant="secondary"
+        onClick={onCancel}
+        className={cn(GAME_BTN, "portrait:mt-auto portrait:mb-[14dvh]")}
+      >
         <X aria-hidden />
         {t("common.cancel")}
       </Button>
@@ -88,7 +99,7 @@ export function BlockedOverlay({ onTap, video = false }: { onTap: () => void; vi
   useEffect(() => ref.current?.focus(), []);
   if (video) {
     return (
-      <div className="safe-pad absolute inset-0 z-30 flex flex-col items-center justify-between bg-black/60">
+      <div className="safe-pad absolute inset-0 z-30 flex flex-col items-center justify-between bg-linear-to-b from-black/60 to-black/60">
         <p role="status" className="font-title text-center text-2xl landscape:text-xl">
           {t("shell.play.tapVideo")}
         </p>
@@ -163,7 +174,7 @@ export function PauseMenu({
   return (
     <Layer label={t("shell.pause.title")}>
       <div className={cn(PANEL, "max-h-full w-full overflow-y-auto")}>
-        <h2 className="lcd rounded-xl px-4 py-2 text-3xl font-bold">{t("shell.pause.title")}</h2>
+        <h2 className="font-title text-4xl leading-none">{t("shell.pause.title")}</h2>
         {reasonKey && <p className="text-base">{t(reasonKey)}</p>}
         {cameraError && <CameraErrorPanel error={cameraError} onRetry={onRetryCamera} />}
         <div className="flex flex-col gap-3">

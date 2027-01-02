@@ -3,71 +3,48 @@
 Stil von Just Dance **nachempfunden**: keine Original-Assets, Logos, Fonts, Charaktere oder
 Piktogramme. Alle Farben, Fonts und Animationskonstanten stehen in `src/theme.ts`.
 
-## Grundstil
+## Grundstil: Skulptur + Chrom
 
-Y2K als „Player“: die App ist ein MP3-Gerät, das wie ein echtes Objekt aussehen soll: Gehäuse aus
-mattem Plastik in der Songfarbe, gebürstetes Silber, vertieftes Pixeldisplay hinter Glas und in
-Gold gefasste Steine. Die Songfarbe färbt Gerät und Unterlage. Nur der Spielbildschirm bleibt
-dunkel um das Kamerabild.
+Der Tanz hinterlässt ein Band aus flüssigem Chrom. Dieselbe 3D-Szene begleitet durch die App: Im
+Menü umfließt das Band den Songtitel, beim Üben zeigt es voraus, im Spiel zieht es hinter den Händen
+her, und im Ergebnis steht der Tanz als Skulptur. Alles andere bleibt ruhig und flach.
 
-- **Licht:** eine Quelle von oben links. Glanz sitzt oben links, Schlagschatten und die sichtbare
-  Seitenwand liegen rechts unten. Neue Elemente folgen dem.
-- **Tiefe:** nur mit CSS-Verläufen und Schatten, keine Bilddateien und kein WebGL. Die Körnung ist
-  ein SVG-Rauschfilter im Stylesheet.
-- **Farben:** Seite, Gehäuse, Display und Tasten sind Mischungen der Songfarbe mit Weiß (das
-  Gehäuse leicht mit Grau gedämpft), Text darauf ist die Songfarbe fast schwarz abgedunkelt
-  (`JELLY` in `src/theme.ts`). Silber: `TRIM`. Schatten und Seitenwand: `JELLY.shade`. Text auf
-  weißen Panels in `PLASTIC.ink` / `muted`. Spielbildschirm auf `NIGHT` mit `PAPER`. Die
-  Startwerte in `:root` (`src/styles.css`, für Dialoge) müssen zu `theme.ts` passen.
-- **Material** (Utilities in `src/styles.css`):
-  - `device-case`: das Gerät als Körper mit Seitenwand und Schatten (Menü, Ergebnis).
-  - `plastic-shell`: dasselbe Plastik ohne Wand (Leiste oben im Spiel).
-  - `chrome-trim`: gebürstetes Silber um Display, Disc-Fenster, Rad und Knöpfe.
-  - `well`: in das Gehäuse eingelassene Blende (Display, Disc-Fenster).
-  - `lcd`: hinterleuchtetes Pixeldisplay mit Zeilenraster und Glasreflex in den Ecken.
-  - `candy`: gewölbtes Email in Songfarbe für Hauptbutton, aktiven Tab und Mitteltaste.
-  - `pixel-key`: silberne Taste mit Unterkante; `engraved`: eingeprägte Symbole auf dem Rad.
-  - `panel`: weißes Plastik für Textflächen.
-- **Strass** (`Gems.tsx`, `DeviceDecor.tsx`): Herz, Stern, funkelnde Glanzpunkte, gefasste Steine,
-  Trageschlaufe und Lautsprecherlöcher (`GEM`), reine Dekoration, nie über dem Kamerabild.
-- **Lesbarkeit:** `contrast.test.ts` prüft die Textfarben auf Seite, Gehäuse, Display, Email- und
-  Silbertasten sowie die Radsymbole (mindestens 3:1) für alle Song-Paletten. Importierte Choreografien dürfen beliebige Farben mitbringen; Seite,
-  Gehäuse und Panels sind dafür nicht garantiert.
-- **Fokusring:** `--focus`, auf Hell Tinte, über dem Kamerabild Weiß.
-- **Schrift:** Bricolage Grotesque für Titel, Buttons und Fließtext; Pixelify Sans
-  (`font-pixel`, in `lcd` enthalten) nur im Display und im HUD. Beide selbst gehostet über
-  `@fontsource-variable/…`. Bekannte Schwäche von Pixelify: die Ziffer 5 sieht wie ein S aus,
-  die 2 ist klein leicht mit der 8 zu verwechseln.
-- **Bewegung:** Beim Songwechsel wandert die alte Disc aus dem Fenster und die neue schiebt sich
-  hinein (`DISC_EJECT`). Die Schrift im Display bewegt sich: hüpfende Noten, Pegelbalken, laufende
-  Infozeile, der Titel tippt sich ein, blinkende Zeichen. Dazu drehen sich die gewählten Discs
-  (`DISC_SPIN_SECONDS`) und die Glanzpunkte funkeln. Das ist bewusst mehr Daueranimation als die
-  frühere Regel „ruhiges Menü“. Bei `prefers-reduced-motion` steht alles; nichts blinkt öfter als
-  einmal pro Sekunde.
+- **Fläche:** eine kräftige Farbe pro Song (`SCULPTURE_SCENES`), ohne Verlauf. Sie weicht bewusst
+  vom Farbton der Figur ab. Für eigene Songs leitet `sceneOf` (`src/lib/sculpture/palette.ts`) die
+  Farben aus Akzent- und Zweitfarbe ab.
+- **Text** in dunklem Violett (`SCULPTURE.ink`), Hauptaktion in `SCULPTURE.deep` mit weißer Schrift,
+  alles Weitere auf Weiß. `contrast.test.ts` prüft Text, Nebentext und Hauptknopf auf jeder Seite
+  (Text mindestens 4,5:1), auch für abgeleitete Farben.
+- **Formen:** Pillen und Kreise ohne Schatten und ohne Glanz; Textflächen sind weiße Karten. Glanz
+  und Tiefe gehören allein der 3D-Szene.
+- **Material** (Utilities in `src/styles.css`): `btn-deep`, `btn-light` (auch als Button-Varianten
+  `deep` und `light`), `candy` (aktiv, Hauptaktion), `panel` und `lcd` (weiße Karte), `pixel-key`
+  (weiße Taste), `plastic-shell` (aufgehellte Fläche über der Seite), `text-outline` (helle Schrift
+  mit dunkler Kontur). Ein Teil der Namen stammt noch aus dem früheren Player-Design.
+- **Schrift:** Bricolage Grotesque, als `font-title` schmal und fett. Die Chrom-Titel im Menü stehen
+  in Modak (`FONTS.chrome`), dessen runde, volle Buchstaben das Chrom tragen; sonst kommt Modak
+  nirgends vor. Beide selbst gehostet.
+- **Bewegung:** Auslöser ist immer der Tanz oder eine Eingabe. Bei `prefers-reduced-motion` stehen
+  Figur (bis auf das Blinzeln), Band und Titel still.
 - Kurze, synthetisch erzeugte Soundeffekte (`src/lib/sfx.ts`): Menü-Klick, PERFECT, Gold Move,
   Countdown-Beep.
 - Mobile-first, Hoch- und Querformat, große Touch-Flächen, Safe-Area-Insets beachten.
 
-## Cover und Icons
+## Chromband
 
-- **Cover** (`SongCover`): holografische Disc (`DISC_HOLO`) in dunkler Mulde, in den Songfarben
-  getönt, mit klarem Mittelstück. Der Titel steht im Display, nicht auf der Disc.
-- **Icons** (`Y2KIcons.tsx`): Sterne in Chrom mit dunklem Rand (beim Megastar in Gold), Flammen
-  mit Verlauf; aus: dunkle Umrisse (`ICON_OFF`).
+- **Breite und Glanz folgen der Wertung** (`DanceQuality`): PERFECT macht es breit und voll, ein
+  verpasster Move dünn und matt. Es ist also ein Protokoll des Tanzes, keine Dekoration.
+- Gold Moves und PERFECT lassen Chromtropfen aus den Händen springen.
+- Auf langsamen Geräten wird das Band gröber und Schatten und Auflösung fallen weg (`simplify`).
 
 ## Menü
 
-Das Menü ist ein einziges Gerät ohne App-Kopfzeile, mit eigenem Einstellungsknopf.
-
-- **Hochformat** von oben: Schriftzug, Disc-Fenster mit Strass, Display (Titel, Infozeile, Tempo,
-  Schwierigkeit, Sterne), rundes Silberrad (gewölbte Mitteltaste „Los geht's“, links und rechts voriger und nächster
-  Song, oben hinzufügen, unten bearbeiten), unten das Disc-Regal.
-- **Querformat:** links Schriftzug und Display, rechts die Disc; unten eine Tastenreihe
-  (voriger Song, „Los geht's“, nächster Song), daneben Regal, hinzufügen und bearbeiten.
-
-Das Regal ist die Songliste (`SongTile`, Mini-Discs, nur dieser Bereich scrollt). Titel, Künstler,
-Tempo, Schwierigkeit, Sterne und Highscore jeder Disc sind für Screenreader da; sichtbar stehen
-sie für den gewählten Song im Display.
+Die Figur tanzt den lebhaftesten Teil des Songs zwischen dem Titel aus Chrom-Buchstaben. Beim
+Songwechsel schmelzen Tropfen vom Band in den neuen Titel. Gewechselt wird mit Pfeilen, Wischen oder
+den farbigen Tropfen der Songliste (`SongTile`; Details dort für Screenreader). Unten: Künstler,
+Tempo, Stufe, Sterne, Highscore, „Üben“ und „Los geht's“. Oben: hinzufügen und Einstellungen.
+Lange Titel werden im Chrom gekürzt; der volle Titel steht im Bearbeiten-Dialog und für Screenreader.
+Songs ohne 3D-Posen und Geräte ohne WebGL zeigen den einfachen Coach und den Titel als Text.
 
 ## Gameplay-Screen
 
@@ -83,9 +60,8 @@ sie für den gewählten Song im Display.
   Sternenexplosion, bei Misserfolg rotes „X“.
 - **Wertungs-Popups** (PERFECT, SUPER, GOOD, OK, X): große animierte Schriftzüge, die aufsteigen
   und ausblenden. Farben: `RATING_COLORS`.
-- Oben eine Plastikleiste mit einem deckenden Pixeldisplay (Score, Combo, Sternleiste, ohne
-  Unschärfe über dem Video) und eckiger Pausetaste. Die Piktoleiste hat einen Rand in Songfarbe.
-  Coach-Silhouette (gefüllt, Verlauf in Songfarbe, heller Rand,
+- Oben Score, Combo und Sterne direkt auf der Seitenfarbe (ohne Bühne auf einer weißen Karte), rechts
+  die runde Pausetaste. Die Piktoleiste hat einen weißen Rand. Ohne Bühne: Coach-Silhouette (gefüllt, Verlauf in Songfarbe, heller Rand,
   Glow; Maße in `COACH`) in der linken unteren Ecke, flüssig aus Landmarks bzw. Winkeln interpoliert. Bei YouTube-Songs sitzt
   dort der sichtbare YouTube-Player (Box `max(200px, …)` in der rechten unteren Ecke, also mindestens 200 × 200 px, Vorgabe der YouTube-API).
 - Dezenter Beat-Puls am Rand. Countdown 3-2-1, Pause-Button. Kein Scrollen.
@@ -98,18 +74,20 @@ sie für den gewählten Song im Display.
   Sohlen) folgt der Akzentfarbe des Songs.
 - Gesicht: Die Figur blinzelt und strahlt kurz bei „PERFECT“ und getroffenen Gold Moves.
 - Ersatzfigur, falls das Modell nicht lädt: die Spielzeugfigur mit Kopfhörern und Hoodie.
-- Menü: Der Coach tanzt vor der Disc, daneben „Üben“.
-- Spiel: dunkle Bühne in Songfarben, Coach groß, Kamerabild als Karte unten links. Abschaltbar
-  mit „3D-Bühne“; dann gilt das Layout oben mit Vollbildkamera und auf Wunsch Tanzvideo.
-- Üben und Replay: Coach oben oder links, Gerät mit Display und Tasten unten oder rechts.
-  Im Replay trägt „Du“ die vertauschten Songfarben.
+- Spiel: Coach groß auf der Seitenfarbe, das Band dahinter, Kamerabild als Karte unten links (im
+  Querformat rechts). Abschaltbar mit „3D-Bühne“; dann gilt das Layout oben mit Vollbildkamera und
+  auf Wunsch Tanzvideo.
+- Üben: Die Bänder zeigen, wohin die Hände gleich gehen. Ziehen dreht die Figur, Doppeltippen stellt
+  sie wieder nach vorn. Bedienfeld unten oder rechts.
+- Replay: zwei Figuren nebeneinander auf der einfachen Bühne; „Du“ trägt die vertauschten Songfarben.
 - Screens blenden kurz über (View Transitions), nicht bei reduzierter Bewegung.
 
 ## Ergebnis-Screen
 
-Das Ergebnis ist derselbe Player: Songtitel, großes Display mit Rangtitel zwischen Noten,
-hochzählender Punktzahl, nacheinander poppenden Sternen (Megastar als großer goldener Stern) und
-goldenem „Neuer Highscore!“; darunter die Anzahl PERFECT/SUPER/GOOD/OK/X in `RATING_COLORS` auf
-dunklem Feld, längste Combo und die Tasten „Nochmal“ und „Anderer Song“. Konfetti ab 5 Sternen.
-Zeiten und Konfetti: `RESULT` und `CONFETTI` in `src/theme.ts`. Bei `prefers-reduced-motion` steht
-der Endstand sofort da, ohne Konfetti. Im Querformat zwei Spalten.
+Die Figur versinkt, aus dem Band wächst die Skulptur: die am besten getanzten 25 Sekunden
+(`bestSection`), bei kürzeren Songs der ganze Tanz. Sie lässt sich drehen. Darunter oder daneben
+Rangtitel, hochzählende Punkte, nacheinander poppende Sterne (Megastar golden), „Neuer Highscore!“,
+die Anzahl je Wertung und die längste Combo. „Poster“ zeichnet die Skulptur so, wie sie gerade steht,
+mit Titel und Punkten als PNG: am Handy über das Teilen-Menü, sonst als Download. Die App lädt dabei
+nichts hoch. Konfetti ab 5 Sternen. Zeiten: `RESULT`, `CONFETTI`. Bei `prefers-reduced-motion` steht
+der Endstand sofort da. Ohne 3D-Posen fehlt nur die Skulptur.

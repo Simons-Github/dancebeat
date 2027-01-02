@@ -256,7 +256,7 @@ export function SetupScreen({
     >
       {!started ? (
         <div className={cn(PANEL, "my-auto w-full max-w-xl shrink-0 landscape:gap-3")}>
-          <h1 className="lcd rounded-2xl px-4 py-2 text-2xl font-bold landscape:text-xl">
+          <h1 className="font-title text-4xl leading-none landscape:text-3xl">
             {t("settings.setup.title")}
           </h1>
           <p className="text-base text-muted-foreground">
@@ -266,7 +266,7 @@ export function SetupScreen({
             {(
               ["settings.setup.step1", "settings.setup.step2", "settings.setup.step3"] as const
             ).map((key, i) => (
-              <li key={key} className="panel flex items-center gap-3 rounded-2xl px-3 py-2">
+              <li key={key} className="flex items-center gap-3 py-1">
                 <span
                   aria-hidden
                   className="candy grid size-8 shrink-0 place-items-center rounded-full font-bold"

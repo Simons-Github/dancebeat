@@ -1,31 +1,50 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link } from "@tanstack/react-router";
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "framer-motion";
-import { Clapperboard, Home, RotateCcw, Trophy } from "lucide-react";
+import { Clapperboard, Home, ImageDown, RotateCcw, Trophy } from "lucide-react";
+import { toast } from "sonner";
 
-import { Glint, HeartGem, StarGem } from "@/components/Gems";
-import { LevelBars } from "@/components/PlayerDisplay";
+import { SculptureView } from "@/components/sculpture/SculptureView";
 import { Button } from "@/components/ui/button";
 import { ChromeStar } from "@/components/Y2KIcons";
+import { useFreeArea } from "@/hooks/useFreeArea";
+import { useSongTheme } from "@/hooks/useSongTheme";
 import { unlockAudio } from "@/lib/audio/unlock";
-import { getLastRun } from "@/lib/game/session";
+import { getLastDance, getLastRun } from "@/lib/game/session";
 import { localeOf, useT, type MessageKey } from "@/lib/i18n";
 import { rankTitle } from "@/lib/scoring";
+import { sceneOf } from "@/lib/sculpture/palette";
+import { SECTION_MS } from "@/lib/sculpture/section";
+import type { Insets, SculptureStage } from "@/lib/sculpture/stage";
 import type { GameResult, Rating } from "@/lib/types";
-import { CONFETTI, GOLD, PLAYER_MOTION, RATING_COLORS, RESULT, SCRIM, SPRING } from "@/theme";
+import { cn } from "@/lib/utils";
+import { CONFETTI, GOLD, RESULT, SPRING } from "@/theme";
 
 const RATINGS: Rating[] = ["PERFECT", "SUPER", "GOOD", "OK", "X"];
 /** Spoken names where the short label would be unclear. */
 const SPOKEN: Partial<Record<Rating, MessageKey>> = { X: "shell.result.missed" };
-const BTN =
-  "pixel-key h-12 gap-2 rounded-xl px-5 text-lg font-bold focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-5";
+/** Height of the song title over the sculpture. */
+const TITLE_PX = 60;
+/** Between the puddle under the sculpture and what follows. */
+const MARGIN_PX = 14;
+
+const besidePanel = (root: DOMRect, panel: DOMRect): Insets => {
+  const beside = root.width > root.height;
+  return {
+    left: 0,
+    right: beside ? root.right - panel.left : 0,
+    top: TITLE_PX,
+    bottom: beside ? MARGIN_PX : root.bottom - panel.top + MARGIN_PX,
+  };
+};
 
 const fmt = (n: number) => Math.round(n).toLocaleString(localeOf());
 
 /**
- * Final result: rank, score counting up, stars popping in one by one, ratings, longest combo and
- * a "new highscore" badge. 5 stars or megastar add one burst of confetti. With reduced motion
- * everything is shown at once and there is no confetti.
+ * Final result: the dance as a sculpture of chrome that can be turned, and next to it rank, score
+ * counting up, stars popping in one by one, ratings, longest combo and a "new highscore" badge.
+ * 5 stars or megastar add one burst of confetti. With reduced motion everything is shown at once
+ * and there is no confetti. Without a sculpture (song without 3D poses) the page is the same.
  */
 export function ResultScreen({ result: r }: { result: GameResult }) {
   const t = useT();
@@ -33,135 +52,190 @@ export function ResultScreen({ result: r }: { result: GameResult }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   // Cue for screen readers (and keyboard users) after the route change from the game.
   useEffect(() => headingRef.current?.focus(), []);
+  const { theme } = useSongTheme();
+  const [danced] = useState(() => getLastDance(r.songId));
+  const [noStage, setNoStage] = useState(false);
+  const stageRef = useRef<SculptureStage | null>(null);
+  const scene =
+    danced?.dance.scene ?? sceneOf({ accentColor: theme.accent, secondaryColor: theme.secondary });
+  const sculpture = danced && !noStage ? danced : null;
+
+  const rootRef = useRef<HTMLElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const free = useFreeArea(rootRef, panelRef, besidePanel);
+  const atEnd = useCallback(() => danced?.section.toMs ?? 0, [danced]);
+  const onFailed = useCallback(() => setNoStage(true), []);
+  const onStage = useCallback((s: SculptureStage | null) => void (stageRef.current = s), []);
+
+  const poster = async () => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    try {
+      const { posterOf, savePoster } = await import("@/lib/sculpture/poster");
+      const title = r.songTitle ?? "DanceBeat";
+      const blob = await posterOf(stage, {
+        page: scene.page,
+        title,
+        points: t("shell.result.points", { score: fmt(r.score) }),
+      });
+      await savePoster(blob, title);
+    } catch {
+      toast.error(t("shell.result.posterFailed"));
+    }
+  };
+
   const party = !reduce && (r.stars >= 5 || r.mega);
   const starsLabel = r.mega ? t("shell.result.mega") : t("shell.stars.label", { count: r.stars });
+  const pill =
+    "h-13 min-w-0 flex-1 rounded-full gap-2 px-4 text-xl font-title focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-5";
+  const plain =
+    "h-11 gap-2 rounded-full px-3 text-base font-bold text-(--deep-ink) hover:bg-white/40 hover:text-(--deep-ink) focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-5";
   return (
-    <main className="safe-pad flex min-h-0 flex-1 flex-col items-center justify-center">
+    <main
+      ref={rootRef}
+      style={{ "--page": scene.page } as CSSProperties}
+      className="absolute inset-0 overflow-hidden bg-(--page) text-(--deep-ink)"
+    >
       {party && <Confetti />}
-      {/* The player again, now showing the result. */}
-      <div className="device-case mr-4 mb-4 flex min-h-0 w-full max-w-[30rem] flex-1 flex-col justify-evenly gap-3 overflow-y-auto rounded-[clamp(2.5rem,17vw,4.5rem)] px-5 py-6 text-center landscape:grid landscape:max-h-[40rem] landscape:max-w-[64rem] landscape:grid-cols-2 landscape:content-center landscape:items-center landscape:gap-x-5 landscape:rounded-[2.5rem] landscape:py-4">
-        <section
-          className="flex flex-col items-center gap-3 landscape:gap-2"
-          aria-label={t("shell.result.score")}
+      {sculpture && (
+        <SculptureView
+          mode="result"
+          dance={sculpture.dance}
+          quality={sculpture.quality}
+          section={sculpture.section}
+          timeMs={atEnd}
+          label={t("shell.result.sculpture")}
+          free={free}
+          onFailed={onFailed}
+          onStage={onStage}
+          className="absolute inset-0"
+        />
+      )}
+      <div
+        className={cn(
+          "safe-pad pointer-events-none relative flex h-full flex-col",
+          sculpture ? "justify-end landscape:items-end" : "items-center justify-center",
+        )}
+      >
+        <p className="font-title absolute top-[max(env(safe-area-inset-top),1.25rem)] left-[max(env(safe-area-inset-left),1.25rem)] line-clamp-1 max-w-[80%] text-2xl leading-tight landscape:max-w-[45%]">
+          {r.songTitle ?? "DanceBeat"}
+        </p>
+        <motion.div
+          // Opacity only: the heading takes the focus at once.
+          initial={sculpture && !reduce ? { opacity: 0 } : false}
+          animate={{ opacity: 1 }}
+          transition={{ delay: RESULT.panelDelaySeconds, duration: 0.35 }}
+          ref={panelRef}
+          className="pointer-events-auto flex max-h-full w-full max-w-[28rem] flex-col gap-3 self-center landscape:my-auto landscape:w-[min(46vw,26rem)] landscape:gap-2 landscape:self-auto landscape:overflow-y-auto"
         >
-          <p className="font-title jelly-ink line-clamp-2 text-2xl leading-tight break-words [text-shadow:0_2px_0_white] landscape:line-clamp-1 landscape:text-xl">
-            {r.songTitle ?? "DanceBeat"}
-          </p>
-          <div className="relative w-full">
-            <div className="chrome-trim well rounded-[1.4rem] p-2.5">
-              <div className="lcd flex flex-col items-center gap-2 rounded-2xl px-3 py-3 landscape:gap-1 landscape:py-2">
-                <div aria-hidden className="flex w-full items-center justify-between text-xs">
-                  <LevelBars />
-                  <span className="lcd-blink">♥</span>
-                  <span className="tracking-[-0.1em]">▮▮▮▯</span>
-                </div>
-                <h1
-                  ref={headingRef}
-                  tabIndex={-1}
-                  className="flex items-center justify-center gap-2 text-2xl leading-tight font-bold outline-none"
-                >
-                  <span aria-hidden className="lcd-note">
-                    ♫
-                  </span>
-                  <span className="lcd-type">{rankTitle(r.stars, r.mega)}</span>
-                  <span
-                    aria-hidden
-                    className="lcd-note"
-                    style={{ animationDelay: `-${PLAYER_MOTION.noteDelay}s` }}
-                  >
-                    ♫
-                  </span>
-                </h1>
-                <p className="w-full text-6xl leading-none font-bold tabular-nums landscape:text-5xl">
-                  <span className="sr-only" data-testid="result-score">
-                    {t("shell.result.points", { score: fmt(r.score) })}
-                  </span>
-                  <ScoreCounter score={r.score} reduce={reduce} />
-                </p>
-                <div role="img" aria-label={starsLabel} className="flex items-center gap-1">
-                  {[0, 1, 2, 3, 4].map((i) => (
-                    <PopStar key={i} index={i} on={i < r.stars} reduce={reduce} />
-                  ))}
-                  <PopStar index={5} on={r.mega} reduce={reduce} mega />
-                </div>
-                {r.newHighscore && (
-                  <motion.p
-                    data-testid="new-highscore"
-                    className="flex items-center gap-2 rounded-lg px-3 py-0.5 text-lg font-bold uppercase"
-                    style={{ background: GOLD, color: SCRIM.ink }}
-                    initial={reduce ? false : { scale: 0, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    transition={{ ...SPRING, delay: reduce ? 0 : RESULT.countUpSeconds }}
-                  >
-                    <Trophy aria-hidden className="size-5" />
-                    {t("shell.result.newHighscore")}
-                  </motion.p>
-                )}
-              </div>
-            </div>
-            <HeartGem className="absolute -right-4 -bottom-4 w-14 rotate-12 drop-shadow-md" />
-            <StarGem className="absolute -top-5 -left-4 w-11 -rotate-12 drop-shadow-md" />
-            <Glint className="absolute -top-5 right-4 w-8" />
-            <Glint className="absolute -bottom-4 left-6 w-6" delay={PLAYER_MOTION.glintStep} />
-          </div>
-        </section>
-        <section
-          className="flex flex-col items-center gap-4 landscape:gap-3"
-          aria-label={t("shell.result.details")}
-        >
-          <dl className="grid w-full grid-cols-5 gap-1.5 rounded-2xl bg-(--jelly-ink-base) p-3 text-base text-white shadow-[0_0_0_3px_white]">
-            {RATINGS.map((k) => {
-              const spoken = SPOKEN[k];
-              return (
-                <div key={k} className="flex min-w-0 flex-col">
-                  <dt
-                    className="flex flex-col items-center gap-1 text-[0.7rem] font-bold"
-                    style={{ color: RATING_COLORS[k] }}
-                  >
-                    {spoken ? (
-                      <>
-                        <span aria-hidden>{k}</span>
-                        <span className="sr-only">{t(spoken)}</span>
-                      </>
-                    ) : (
-                      k
-                    )}
-                  </dt>
-                  <dd className="font-pixel text-2xl font-bold tabular-nums">{r.counts[k]}</dd>
-                </div>
-              );
-            })}
-          </dl>
-          <p className="jelly-ink text-lg font-bold">
-            {t("shell.result.maxCombo")} <span className="tabular-nums">{r.maxCombo}</span>
-          </p>
-          {getLastRun(r.songId) && (
-            <Button
-              asChild
-              size="lg"
-              className="candy h-14 w-full gap-2 rounded-2xl text-xl font-bold focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-6"
+          <section
+            className="flex flex-col items-center gap-1 text-center"
+            aria-label={t("shell.result.score")}
+          >
+            <h1
+              ref={headingRef}
+              tabIndex={-1}
+              className="font-title text-3xl leading-none outline-none landscape:text-2xl"
             >
-              <Link to="/replay/$songId" params={{ songId: r.songId }} onClick={unlockAudio}>
-                <Clapperboard aria-hidden />
-                {t("replay.open")}
-              </Link>
-            </Button>
-          )}
-          <div className="flex flex-wrap justify-center gap-4 pb-2">
-            <Button asChild size="lg" variant="ghost" className={BTN}>
+              {rankTitle(r.stars, r.mega)}
+            </h1>
+            <p className="font-title text-7xl leading-[0.95] tabular-nums landscape:text-5xl">
+              <span className="sr-only" data-testid="result-score">
+                {t("shell.result.points", { score: fmt(r.score) })}
+              </span>
+              <ScoreCounter score={r.score} reduce={reduce} />
+            </p>
+            <div role="img" aria-label={starsLabel} className="flex items-center gap-1">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <PopStar key={i} index={i} on={i < r.stars} reduce={reduce} />
+              ))}
+              <PopStar index={5} on={r.mega} reduce={reduce} mega />
+            </div>
+            {r.newHighscore && (
+              <motion.p
+                data-testid="new-highscore"
+                className="flex items-center gap-2 rounded-full bg-(--deep-ink) px-4 py-1 text-base font-bold"
+                style={{ color: GOLD }}
+                initial={reduce ? false : { scale: 0, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ ...SPRING, delay: reduce ? 0 : RESULT.countUpSeconds }}
+              >
+                <Trophy aria-hidden className="size-5" />
+                {t("shell.result.newHighscore")}
+              </motion.p>
+            )}
+          </section>
+          <section
+            className="flex flex-col items-center gap-2"
+            aria-label={t("shell.result.details")}
+          >
+            <dl className="grid w-full grid-cols-5 gap-1 text-center">
+              {RATINGS.map((k) => {
+                const spoken = SPOKEN[k];
+                return (
+                  <div key={k} className="flex min-w-0 flex-col-reverse">
+                    <dt className="text-xs font-bold">
+                      {spoken ? (
+                        <>
+                          <span aria-hidden>{k}</span>
+                          <span className="sr-only">{t(spoken)}</span>
+                        </>
+                      ) : (
+                        k
+                      )}
+                    </dt>
+                    <dd className="font-title text-3xl leading-none tabular-nums landscape:text-2xl">
+                      {r.counts[k]}
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+            <p className="text-center text-sm leading-snug font-bold">
+              {t("shell.result.maxCombo")} <span className="tabular-nums">{r.maxCombo}</span>
+              {sculpture && (
+                <span className="block font-semibold">
+                  {t(
+                    sculpture.section.toMs - sculpture.section.fromMs < SECTION_MS
+                      ? "shell.result.sculptureAll"
+                      : "shell.result.sculptureBest",
+                    { seconds: SECTION_MS / 1000 },
+                  )}
+                </span>
+              )}
+            </p>
+          </section>
+          <div className="flex gap-3">
+            <Button asChild variant="light" className={pill}>
               <Link to="/setup/$songId" params={{ songId: r.songId }}>
                 <RotateCcw aria-hidden />
                 {t("shell.result.again")}
               </Link>
             </Button>
-            <Button asChild size="lg" variant="ghost" className={BTN}>
+            {sculpture && (
+              <Button variant="deep" onClick={() => void poster()} className={pill}>
+                <ImageDown aria-hidden />
+                {t("shell.result.poster")}
+              </Button>
+            )}
+          </div>
+          <div className="flex flex-wrap justify-center gap-x-2">
+            {getLastRun(r.songId) && (
+              <Button asChild variant="ghost" className={plain}>
+                <Link to="/replay/$songId" params={{ songId: r.songId }} onClick={unlockAudio}>
+                  <Clapperboard aria-hidden />
+                  {t("replay.open")}
+                </Link>
+              </Button>
+            )}
+            <Button asChild variant="ghost" className={plain}>
               <Link to="/">
                 <Home aria-hidden />
                 {t("shell.result.other")}
               </Link>
             </Button>
           </div>
-        </section>
+        </motion.div>
       </div>
     </main>
   );

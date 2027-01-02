@@ -2,13 +2,13 @@
 // song -> result -> replay. The camera is the same video, flipped like a player who mirrors the
 // dancer and kept in step with the music; a second video can play a wrong dancer.
 // Run: DANCEBEAT_TRACKER_DIR=… bun scripts/coach/e2e.ts out-dir [dance-clip] [player-clip]
-import { createReadStream, mkdirSync, statSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import path from "node:path";
 import type { Page } from "playwright-core";
-import type { Plugin } from "vite";
 
 import { bpmOf } from "../tracker/runs.ts";
 import { openApp, watchConsole } from "./browser.ts";
+import { fakeCamera, serveClip } from "./fakeCamera.ts";
 
 const [out = "eval-results/coach", dance = "gLO_sBM_c01_d13_mLO0_ch01", player = dance] =
   process.argv.slice(2);
@@ -17,80 +17,7 @@ if (!dir) throw new Error("DANCEBEAT_TRACKER_DIR is missing");
 const file = (clip: string) => path.join(dir, "data/video", `${clip}.mp4`);
 mkdirSync(out, { recursive: true });
 
-const serve: Plugin = {
-  name: "player-video",
-  configureServer(server) {
-    server.middlewares.use("/__player.mp4", (_req, res) => {
-      res.setHeader("Content-Type", "video/mp4");
-      res.setHeader("Content-Length", statSync(file(player)).size);
-      createReadStream(file(player)).pipe(res);
-    });
-  },
-};
-
-/** Runs in the page before any script: the camera is a canvas showing the player's video. */
-function fakeCamera() {
-  let music: HTMLMediaElement | null = null;
-  let cam: HTMLVideoElement | null = null;
-  const play = HTMLMediaElement.prototype.play;
-  HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
-    // The music element: has a blob source, and is neither the camera nor a camera preview.
-    // eslint-disable-next-line @typescript-eslint/no-this-alias
-    if (this !== cam && !this.srcObject && this.src && !this.loop) music = this;
-    (window as unknown as { music: unknown }).music = music;
-    return play.call(this);
-  };
-  // One camera for the whole visit: the app opens it per screen (twice under StrictMode).
-  let canvas: Promise<HTMLCanvasElement> | null = null;
-  const start = async () => {
-    const video = document.createElement("video");
-    cam = video;
-    video.muted = true;
-    video.src = URL.createObjectURL(await (await fetch("/__player.mp4")).blob());
-    await new Promise((r) => video.addEventListener("loadeddata", r, { once: true }));
-    const c = document.createElement("canvas");
-    c.width = 720;
-    c.height = 540;
-    const g = c.getContext("2d")!;
-    const draw = () => {
-      requestAnimationFrame(draw);
-      const target = music ? music.currentTime : 0;
-      if (Math.abs(video.currentTime - target) > 0.06 && !video.seeking && target < video.duration)
-        video.currentTime = target;
-      if (music) video.playbackRate = music.playbackRate;
-      const on = music && !music.paused;
-      if (on && video.paused) void play.call(video);
-      if (!on && !video.paused) video.pause();
-      g.setTransform(-1, 0, 0, 1, 720, 0);
-      // Cropped, so the dancer is as large as a player should be.
-      g.drawImage(video, 480, 290, 960, 720, 0, 0, 720, 540);
-    };
-    draw();
-    return c;
-  };
-  // Frames are written one by one: `captureStream()` stays silent when a screen opens the camera
-  // twice in a row.
-  navigator.mediaDevices.getUserMedia = async () => {
-    const c = await (canvas ??= start());
-    const Generator = (
-      window as unknown as {
-        MediaStreamTrackGenerator: new (o: { kind: "video" }) => MediaStreamTrack & {
-          writable: WritableStream<VideoFrame>;
-        };
-      }
-    ).MediaStreamTrackGenerator;
-    const track = new Generator({ kind: "video" });
-    const writer = track.writable.getWriter();
-    const timer = setInterval(() => {
-      if (track.readyState === "ended") return clearInterval(timer);
-      const frame = new VideoFrame(c, { timestamp: performance.now() * 1000 });
-      writer.write(frame).catch(() => clearInterval(timer));
-    }, 1000 / 30);
-    return new MediaStream([track]);
-  };
-}
-
-const app = await openApp(5209, [serve]);
+const app = await openApp(5209, [serveClip(file(player))]);
 const t0 = performance.now();
 const log = (...a: unknown[]) =>
   console.log(`${((performance.now() - t0) / 1000).toFixed(1)}s`, ...a);
@@ -179,7 +106,7 @@ try {
   await p.goto(app.url);
   await p.getByRole("button", { name: "Mein Video" }).first().click();
   await p.waitForTimeout(1500);
-  log("menu:", await p.locator(".lcd-ticker").first().getAttribute("data-text"));
+  log("menu:", await p.getByRole("region", { name: "Ausgewählter Song" }).innerText());
   log(
     "console:",
     [...new Set(problems)].filter((m) => !m.startsWith("warning: W0")),

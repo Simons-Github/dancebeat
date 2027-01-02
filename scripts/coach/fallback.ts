@@ -39,11 +39,16 @@ try {
     const { page } = await open();
     const coach = page.locator('[data-coach="3d"]');
     await coach.waitFor();
-    await coach.evaluate((c: HTMLCanvasElement) =>
-      c.getContext("webgl2")!.getExtension("WEBGL_lose_context")!.loseContext(),
+    await coach.evaluate((c) =>
+      c
+        .querySelector("canvas")!
+        .getContext("webgl2")!
+        .getExtension("WEBGL_lose_context")!
+        .loseContext(),
     );
-    await page.locator('[data-coach="2d"]').waitFor();
-    check("lost context: 2D coach", true, "");
+    // The chrome scene gives way to the plain coach, which opens a context of its own.
+    await page.locator('canvas[data-coach="3d"], canvas[data-coach="2d"]').waitFor();
+    check("lost context: plain coach", true, "");
   }
   {
     const { page } = await open(undefined, "**/coach/coach.glb");

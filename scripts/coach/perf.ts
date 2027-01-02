@@ -1,10 +1,14 @@
 // Frame rate of the game with the pose detection running, with and without the 3D stage, and how
 // long the coach takes to appear. CPU throttling stands in for a phone (the GPU is not slowed).
-// Run: bun scripts/coach/perf.ts [throttle …]
+// Run: PLAYER_CLIP=dance.mp4 bun scripts/coach/perf.ts [throttle …]
+// Without a clip the fake camera shows no person, and the cost of following one is missing.
 import { openApp, songIdOf } from "./browser.ts";
+import { fakeCamera, serveClip } from "./fakeCamera.ts";
+
+const clip = process.env["PLAYER_CLIP"];
 
 const rates = process.argv.slice(2).map(Number);
-const app = await openApp(5212);
+const app = await openApp(5212, clip ? [serveClip(clip)] : []);
 try {
   const warm = await app.browser.newPage();
   const warmId = await songIdOf(warm, app.url, "Lemonade Skies");
@@ -20,6 +24,7 @@ try {
         permissions: ["camera"],
       });
       const page = await context.newPage();
+      if (clip) await page.addInitScript(fakeCamera);
       const id = await songIdOf(page, app.url, "Lemonade Skies");
       await page.evaluate(
         (s) => localStorage.setItem("dancebeat.settings", JSON.stringify({ stage: s })),
@@ -40,7 +45,7 @@ try {
       await page
         .getByText("Kamera und Musik werden")
         .waitFor({ state: "detached", timeout: 60_000 });
-      await page.waitForTimeout(5000);
+      await page.waitForTimeout(11_000); // the first moves are over, the chrome band is long
       await page.evaluate(() => {
         const v = document.querySelector("video")!;
         const w = window as unknown as { detected: number };

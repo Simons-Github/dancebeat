@@ -32,6 +32,7 @@ describe("Lizenztexte", () => {
     expect(texts.font).toContain("Copyright 2022 The Bricolage Grotesque Project Authors");
     expect(texts.font).toContain("SIL OPEN FONT LICENSE Version 1.1");
     expect(texts.pixelFont).toContain("Copyright 2021 The Pixelify Sans Project Authors");
+    expect(texts.chromeFont).toContain("Copyright (c) 2015 Ek Type");
     expect(texts.bundled?.map((p) => p.name)).toEqual(["react", "tailwindcss", "tw-animate-css"]);
     expect(texts.bundled?.[1]).toMatchObject({ version: CSS_ONLY, identifier: "MIT" });
     expect(texts.bundled?.[1]?.text).toContain("Copyright (c) Tailwind Labs, Inc.");

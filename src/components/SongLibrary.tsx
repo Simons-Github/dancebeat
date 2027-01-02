@@ -1,22 +1,35 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link } from "@tanstack/react-router";
-import { GraduationCap, Settings } from "lucide-react";
-import { AnimatePresence, motion } from "framer-motion";
+import { Settings } from "lucide-react";
 
-import { unlockAudio } from "@/lib/audio/unlock";
 import { getSettings, saveSettings } from "@/lib/settings";
 
-import { DancingCoach } from "@/components/coach/DancingCoach";
-import { CaseStones, StrapLoop } from "@/components/DeviceDecor";
-import { Glint, HeartGem, StarGem } from "@/components/Gems";
+import { AddSongDialog } from "@/components/AddSongDialog";
+import { EditSongDialog } from "@/components/EditSongDialog";
 import { SongBanner } from "@/components/SongBanner";
-import { SongCover } from "@/components/SongCover";
+import { SongStage } from "@/components/SongStage";
 import { SongTile, TILE_BOX } from "@/components/SongTile";
+import { useFreeArea } from "@/hooks/useFreeArea";
 import { useSongTheme } from "@/hooks/useSongTheme";
 import type { SongDetailsPatch } from "@/hooks/useSongLibrary";
+import { sceneOf } from "@/lib/sculpture/palette";
+import type { Insets } from "@/lib/sculpture/stage";
 import type { Song } from "@/lib/types";
 import { useT } from "@/lib/i18n";
-import { DISC_EJECT, PLAYER_MOTION } from "@/theme";
+
+const ROUND =
+  "btn-light size-12 shrink-0 rounded-full focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-6";
+/** Height of the top row over the scene, and a swipe that changes the song (pixels). */
+const HEADER_PX = 78;
+const SWIPE_PX = 56;
+
+const aboveBanner = (root: DOMRect, banner: DOMRect): Insets => ({
+  left: 0,
+  right: 0,
+  // In landscape the top row leaves the middle free.
+  top: root.width > root.height ? 8 : HEADER_PX,
+  bottom: root.bottom - banner.top + 8,
+});
 
 interface SongLibraryProps {
   songs: Song[];
@@ -31,8 +44,8 @@ interface SongLibraryProps {
 }
 
 /**
- * The menu as one jelly player: disc window, pixel display with the wheel, and a rack of mini
- * discs, which is the only scrolling area.
+ * The menu: the coach of the selected song fills the screen, dancing between the song title in
+ * chrome. Arrows, a swipe or the drops of the list choose another song.
  */
 export function SongLibrary({
   songs,
@@ -99,149 +112,125 @@ export function SongLibrary({
       ?.scrollIntoView?.({ behavior: "smooth", inline: "center", block: "nearest" });
   };
 
+  const at = songs.findIndex((s) => s.id === selected?.id);
   const step = (dir: -1 | 1) => {
-    const at = songs.findIndex((s) => s.id === selected?.id);
     const next = songs[(at + dir + songs.length) % songs.length];
     if (next) select(next);
   };
 
+  const neighbours = useMemo(
+    () =>
+      songs.length > 1 && at >= 0
+        ? [1, -1].map((d) => songs[(at + d + songs.length) % songs.length]!)
+        : [],
+    [songs, at],
+  );
+  const rootRef = useRef<HTMLElement>(null);
+  const bannerRef = useRef<HTMLDivElement>(null);
+  const free = useFreeArea(rootRef, bannerRef, aboveBanner);
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const { theme } = useSongTheme();
+  const scene = sceneOf(
+    selected?.choreo ?? { accentColor: theme.accent, secondaryColor: theme.secondary },
+  );
+
   return (
-    <main className="safe-pad flex min-h-0 flex-1 flex-col items-center !pt-2">
+    <main
+      ref={rootRef}
+      style={{ "--page": scene.page } as CSSProperties}
+      className="absolute inset-0 flex flex-col overflow-hidden bg-(--page) text-(--deep-ink) transition-colors duration-500"
+    >
       <h1 className="sr-only">{t("shell.library.title")}</h1>
-      <div className="relative flex min-h-0 w-full max-w-[30rem] flex-1 flex-col pt-11 landscape:max-h-[40rem] landscape:max-w-[64rem] landscape:self-center landscape:pt-0 landscape:my-auto">
-        {/* Strap loop on top of the case, and the settings knob. */}
-        <StrapLoop className="absolute -top-0.5 left-10 w-[4.4rem] landscape:hidden" />
-        <Link
-          to="/settings"
-          aria-label={t("shell.header.settings")}
-          className="knob chrome-trim jelly-ink absolute top-1.5 right-7 z-20 flex size-[3.4rem] items-center justify-center rounded-full outline-none focus-visible:ring-4 focus-visible:ring-focus landscape:top-3 landscape:right-6 landscape:size-11"
+      {selected && (
+        <div
+          className="absolute inset-0 touch-pan-y"
+          onPointerDown={(e) => (swipe.current = { x: e.clientX, y: e.clientY })}
+          onPointerUp={(e) => {
+            const from = swipe.current;
+            swipe.current = null;
+            if (!from || songs.length < 2) return;
+            const dx = e.clientX - from.x;
+            if (Math.abs(dx) > SWIPE_PX && Math.abs(dx) > 1.5 * Math.abs(e.clientY - from.y))
+              step(dx < 0 ? 1 : -1);
+          }}
+          onPointerCancel={() => (swipe.current = null)}
         >
-          <Settings aria-hidden className="size-6" />
-        </Link>
-        <div className="device-case relative z-10 mr-4 mb-4 ml-1 flex min-h-0 flex-1 flex-col gap-3 rounded-[clamp(2.5rem,17vw,4.5rem)] px-5 pt-5 pb-5 landscape:ml-2 landscape:grid landscape:grid-cols-2 landscape:grid-rows-[auto_1fr_auto] landscape:gap-x-5 landscape:gap-y-2 landscape:rounded-[2.5rem] landscape:px-6 landscape:py-4">
-          {/* Side keys of the case. */}
-          <span
-            aria-hidden
-            className="absolute top-[34%] -left-2 flex flex-col gap-3 landscape:hidden"
-          >
-            <span className="chrome-trim h-12 w-3 rounded-md" />
-            <span className="chrome-trim h-8 w-3 rounded-md" />
-          </span>
-          <p
-            aria-hidden
-            className="font-title jelly-ink shrink-0 -skew-x-8 text-center text-3xl leading-none [text-shadow:0_2px_0_white] landscape:col-start-1 landscape:row-start-1 landscape:text-left landscape:text-2xl"
-          >
+          <SongStage song={selected} neighbours={neighbours} free={free} />
+        </div>
+      )}
+      <div className="safe-pad pointer-events-none relative flex min-h-0 flex-1 flex-col *:pointer-events-auto">
+        <header className="pointer-events-none! flex items-center gap-2 *:pointer-events-auto">
+          <p aria-hidden className="font-title mr-auto text-2xl leading-none">
             DanceBeat
           </p>
-          <CaseStones className="absolute inset-x-5 bottom-[7.5rem] h-[clamp(10.25rem,25dvh,14rem)] landscape:hidden" />
-          {/* Disc window; gems sit on its rim. */}
-          <div className="flex min-h-24 flex-1 items-center justify-center [container-type:size] landscape:col-start-2 landscape:row-span-2 landscape:row-start-1 landscape:h-full">
-            {!loading && songs.length === 0 ? (
-              <div className="panel jelly-ink flex flex-col items-center gap-1 rounded-3xl px-5 py-4 text-center">
-                <p className="font-title text-2xl">{t("shell.library.emptyTitle")}</p>
-                <p className="text-sm font-bold">{t("shell.library.emptyBody")}</p>
-              </div>
-            ) : (
-              <div className="relative aspect-square size-[min(94cqw,94cqh,22rem)]">
-                <div className="chrome-trim well absolute inset-0 rounded-full p-[4%]">
-                  <div className="relative size-full">
-                    <AnimatePresence initial={false}>
-                      {selected && (
-                        <motion.div
-                          key={selected.id}
-                          className="absolute inset-0"
-                          initial={{ y: "18%", scale: 0.7, opacity: 0 }}
-                          animate={{ x: "0%", y: "0%", scale: 1, opacity: 1 }}
-                          exit={{ x: "90%", y: "-40%", scale: 0.7, opacity: 0 }}
-                          transition={DISC_EJECT}
-                        >
-                          <SongCover song={selected} spinning />
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-                </div>
-                {selected && selected.choreo.moves.length > 0 && (
-                  <>
-                    <DancingCoach
-                      song={selected}
-                      className="pointer-events-none absolute -inset-x-[30%] -top-[22%] -bottom-[6%]"
-                    />
-                    <Link
-                      to="/practice/$songId"
-                      params={{ songId: selected.id }}
-                      // Placed from the middle: the disc shrinks on short screens, the key does not.
-                      // Inside the tap: iOS starts the music on the next screen only then.
-                      onClick={unlockAudio}
-                      className="candy absolute -bottom-[4%] left-[calc(50%-min(40vw,10rem))] z-10 flex h-12 items-center gap-2 rounded-full px-4 text-lg landscape:-left-[20%] font-bold whitespace-nowrap outline-none focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-6"
-                    >
-                      <GraduationCap aria-hidden />
-                      {t("practice.open")}
-                    </Link>
-                  </>
-                )}
-                <HeartGem className="absolute -right-[6%] bottom-[2%] w-[30%] rotate-12 drop-shadow-md" />
-                <StarGem className="absolute -top-[2%] -left-[5%] w-[19%] -rotate-12 drop-shadow-md" />
-                <Glint className="absolute top-[4%] right-0 w-[13%]" />
-                <Glint
-                  className="absolute bottom-[8%] -left-[8%] w-[10%]"
-                  delay={PLAYER_MOTION.glintStep}
-                />
-                <Glint
-                  className="absolute -top-[6%] left-[42%] w-[7%]"
-                  delay={2 * PLAYER_MOTION.glintStep}
-                />
-              </div>
-            )}
-          </div>
-          <SongBanner
-            song={selected}
-            onSaveDetails={onSaveDetails}
-            onRemove={onRemove}
-            onRegenerate={onRegenerate}
-            onSetVideo={onSetVideo}
-            onCheckMusicVideo={onCheckMusicVideo}
-            onExport={onExport}
-            onAdd={onAdd}
-            onAdded={select}
-            onStep={!loading && songs.length > 1 ? step : undefined}
-            loading={loading}
-          />
-          {/* The rack. In landscape it sits right of the keys and leaves room for add and edit. */}
-          <div className="z-10 rounded-full shadow-[inset_3px_5px_8px_color-mix(in_srgb,var(--shade)_45%,transparent),0_2px_0_rgb(255_255_255/0.45)] bg-[color-mix(in_srgb,var(--shade)_16%,transparent)] h-[4.5rem] min-w-0 shrink-0 landscape:col-start-2 landscape:row-start-3 landscape:mr-[6.5rem] landscape:self-center">
-            {loading ? (
-              <div
-                role="status"
-                aria-label={t("shell.library.loading")}
-                className="flex h-full items-center justify-center gap-3"
-              >
-                {[0, 1, 2].map((n) => (
-                  <div key={n} className={`${TILE_BOX} panel animate-pulse`} />
-                ))}
-              </div>
-            ) : songs.length > 0 ? (
-              <ul
-                ref={listRef}
-                aria-label={t("shell.library.list")}
-                className="flex h-full snap-x items-center gap-2 overflow-x-auto overflow-y-hidden px-2 [scrollbar-width:none] [&>li:first-child]:ml-auto [&>li:last-child]:mr-auto"
-              >
-                {songs.map((song) => (
-                  <li key={song.id} className="relative flex shrink-0">
-                    <SongTile
-                      ref={(el) => {
-                        if (el) tileRefs.current.set(song.id, el);
-                        else tileRefs.current.delete(song.id);
-                      }}
-                      song={song}
-                      selected={song.id === selected?.id}
-                      onSelect={() => select(song)}
-                    />
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
+          <AddSongDialog onAdd={onAdd} onAdded={select} keyClassName={ROUND} />
+          <Link
+            to="/settings"
+            aria-label={t("shell.header.settings")}
+            className={`${ROUND} grid place-items-center outline-none`}
+          >
+            <Settings aria-hidden />
+          </Link>
+        </header>
+        <div className="pointer-events-none! flex min-h-0 flex-1 flex-col items-center justify-center text-center">
+          {!loading && songs.length === 0 && (
+            <>
+              <p className="font-title text-4xl">{t("shell.library.emptyTitle")}</p>
+              <p className="text-lg font-semibold">{t("shell.library.emptyBody")}</p>
+            </>
+          )}
         </div>
+        <SongBanner
+          ref={bannerRef}
+          song={selected}
+          loading={loading}
+          onStep={!loading && songs.length > 1 ? step : undefined}
+          edit={(onDeleted) => (
+            <EditSongDialog
+              song={selected}
+              onSave={onSaveDetails}
+              onRemove={onRemove}
+              onRegenerate={onRegenerate}
+              onSetVideo={onSetVideo}
+              onCheckMusicVideo={onCheckMusicVideo}
+              onExport={onExport}
+              onDeleted={onDeleted}
+              keyClassName={ROUND}
+            />
+          )}
+        >
+          {loading ? (
+            <div
+              role="status"
+              aria-label={t("shell.library.loading")}
+              className="flex h-14 items-center justify-center gap-3"
+            >
+              {[0, 1, 2].map((n) => (
+                <div key={n} className={`${TILE_BOX} bg-white/60 motion-safe:animate-pulse`} />
+              ))}
+            </div>
+          ) : songs.length > 0 ? (
+            <ul
+              ref={listRef}
+              aria-label={t("shell.library.list")}
+              className="flex h-14 min-w-0 snap-x items-center gap-3 overflow-x-auto overflow-y-hidden px-2 [scrollbar-width:none] landscape:max-w-[30%] landscape:shrink-0 [&>li:first-child]:ml-auto [&>li:last-child]:mr-auto landscape:[&>li:last-child]:mr-0"
+            >
+              {songs.map((song) => (
+                <li key={song.id} className="relative flex shrink-0">
+                  <SongTile
+                    ref={(el) => {
+                      if (el) tileRefs.current.set(song.id, el);
+                      else tileRefs.current.delete(song.id);
+                    }}
+                    song={song}
+                    selected={song.id === selected?.id}
+                    onSelect={() => select(song)}
+                  />
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </SongBanner>
       </div>
     </main>
   );

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>DanceBeat: Skulptur + Chrom</title>
+    <link rel="icon" href="/favicon.svg" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Figtree:wght@600;800&family=Modak&display=swap"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body data-mode="load">
+    <canvas id="stage" aria-label="Tanzende Figur mit einem Band aus flüssigem Chrom"></canvas>
+    <header>
+      <span class="logo">DanceBeat</span>
+      <button id="pause" class="round only-dance only-practice" aria-label="Zurück zum Start">
+        ×
+      </button>
+    </header>
+
+    <section class="only-home" aria-label="Songauswahl">
+      <div class="song">
+        <button id="prev" class="round" aria-label="Voriger Song">‹</button>
+        <h1 id="title"></h1>
+        <button id="next" class="round" aria-label="Nächster Song">›</button>
+      </div>
+      <div class="row">
+        <button id="practice" class="light">Üben</button>
+        <button id="dance" class="dark">Tanzen</button>
+      </div>
+      <fieldset>
+        <legend>Simuliertes Tanzen</legend>
+        <label><input type="radio" name="player" value="good" checked /> sicher</label>
+        <label><input type="radio" name="player" value="shaky" /> wackelig</label>
+      </fieldset>
+    </section>
+
+    <section class="only-practice" aria-label="Üben">
+      <p class="hint">
+        Die Bänder zeigen, wohin die Hände gleich gehen. Silber ist die rechte Hand der Figur.
+      </p>
+      <div class="row">
+        <button id="tempo" class="light">Halbes Tempo</button>
+        <button id="toDance" class="dark">Tanzen</button>
+      </div>
+    </section>
+
+    <div id="score" class="only-dance" aria-hidden="true">0</div>
+    <div id="rating" class="only-dance" aria-hidden="true"></div>
+    <p class="note only-dance">Treffer simuliert, keine Kamera</p>
+
+    <section class="only-result" aria-label="Ergebnis">
+      <h2>Dein Tanz als Skulptur</h2>
+      <p id="summary"></p>
+      <div class="row">
+        <button id="again" class="light">Nochmal</button>
+        <button id="poster" class="dark">Poster sichern</button>
+      </div>
+      <button id="home" class="plain">Anderer Song</button>
+    </section>
+    <output id="stats" hidden></output>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

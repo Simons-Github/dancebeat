@@ -523,13 +523,14 @@ die Vorschau im Choreografie-Editor (`/edit/$songId`, Etappe 8d-2b).
 **Schrift:** Bricolage Grotesque (OFL-Lizenz) kommt aus dem Paket
 `@fontsource-variable/bricolage-grotesque` und wird mit dem Build selbst ausgeliefert (variable
 Datei mit Gewichts- und Breitenachse, `wdth.css` in `src/styles.css`). Es gibt keine Anfrage an
-Google Fonts oder ein anderes CDN.
+Google Fonts oder ein anderes CDN. Modak (OFL-Lizenz) für die Chrom-Titel kommt ebenso aus
+`@fontsource/modak`; `src/styles.css` bindet davon nur die lateinischen Dateien ein (rund 50 kB).
 
 **Lizenzhinweise:** Die Credits in den Einstellungen (`src/data/credits.ts`) nennen DanceBeat
 (PolyForm Noncommercial 1.0.0, `LICENSE.md`), die Demo-Musik, AIST++ und die AIST Dance DB (seit Etappe 13i im Motion-Paket),
-MediaPipe mit Pose-Modellen (Apache 2.0), Bricolage Grotesque (OFL 1.1) und die npm-Pakete. Darunter lädt
+MediaPipe mit Pose-Modellen (Apache 2.0), Bricolage Grotesque, Pixelify Sans und Modak (OFL 1.1) und die npm-Pakete. Darunter lädt
 „Lizenztexte“ erst beim Aufklappen die vollständigen Texte (`src/lib/licenses.ts`): Apache 2.0
-aus `src/data/licenses/`, OFL aus `@fontsource-variable/bricolage-grotesque/LICENSE`, die Paketliste aus
+aus `src/data/licenses/`, OFL aus der `LICENSE` des jeweiligen Schriftpakets, die Paketliste aus
 `licenses.json`. Diese Datei schreibt Vite beim Build (`build.license` in `vite.config.ts`). Alles
 kommt vom eigenen Origin, es gibt also keinen externen Abruf. Die Links in den Credits rufen erst
 beim Tippen etwas ab.
@@ -1062,6 +1063,22 @@ Figur. Alles läuft im Browser, nichts davon verlässt das Gerät.
   einmalig auf einfache Auflösung ohne Schatten.
 - `DancingCoach` im Menü läuft ohne Musik nach der Bilduhr. Das ist Dekoration und keine Spielzeit.
 
+### Chromszene (`src/lib/sculpture/`)
+
+Menü, Üben, Spiel und Ergebnis zeigen dieselbe Szene; das Aussehen beschreibt
+[design.md](design.md). `CoachView` bleibt für das Replay (zwei Figuren) und als Rückfall.
+
+- Ohne Three.js und mit Tests: `path.ts` (Weg beider Hände), `quality.ts` (`DanceQuality`, Breite und
+  Glanz aus jeder Wertung), `section.ts` (beste 25 Sekunden), `palette.ts` (Farben), `lines.ts`
+  (Titel in zwei Zeilen). `dance.ts` bündelt das je Choreografie und merkt es sich.
+- `ribbon.ts`, `chrome.ts`, `title.ts`, `stage.ts`: Band, Material, Buchstaben, Szene.
+- `host.ts`: **eine** Leinwand und ein WebGL-Kontext für alle Screens. Beim Seitenwechsel zieht die
+  Leinwand um, deshalb geht der Tanz ohne Schnitt in die Skulptur über. Vier Sekunden nach dem
+  letzten Screen wird sie freigegeben.
+- `SculptureView` zeichnet pro Bild ohne React-Render und meldet `onFailed` (kein WebGL, Kontext
+  verloren); der Screen wählt dann den Ersatz.
+- `session.ts` hält den letzten Tanz nur im Arbeitsspeicher. Nach dem Neuladen gibt es keine Skulptur.
+
 `/practice/$songId` (`PracticeScreen`): `lessonSections` teilt den Tanz in Achter und markiert
 Wiederholungen; gespeichert wird davon nichts. Ein Durchgang beginnt vier Schläge vor dem Abschnitt
 und wird mit dem `Scorer` des Spiels bewertet (`ratePass`). Das Tempo setzt `AudioSource.setRate`;
@@ -1081,7 +1098,9 @@ Prüfskripte in `scripts/coach/` (eigenes headless Chrome, nie die echte Kamera)
 | `e2e.ts`               | Video importieren, üben, mit Video als Kamera tanzen, Ergebnis, Replay             |
 | `switch.ts`            | bleibt der Coach bei Song-, Ansichts- und Bühnenwechseln 3D, auch nach 20 Besuchen |
 | `fallback.ts`          | ohne WebGL, verlorener Kontext, ohne Modell, ohne Worker                           |
-| `perf.ts`              | Bildrate im Spiel mit laufender Erkennung, auch gebremst                           |
+| `perf.ts`              | Bildrate im Spiel mit Erkennung, auch gebremst; `PLAYER_CLIP` zeigt eine Person    |
+| `sculpture.ts`         | Bilder von Countdown, Tanz und Ergebnis mit simuliertem Spieler                    |
+| `menu.ts`              | Bilder von Menü, Üben, Kamera-Check, Dialogen, Pause und ohne WebGL                |
 | `shots.ts`, `sheet.ts` | Screenshots der Screens, Kontaktbögen der Figur                                    |
 | `eval-*.ts`            | Messungen gegen die AIST++-Mocap (Import, Abschnitte, Feedback, Tiefe)             |
 

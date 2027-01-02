@@ -12,7 +12,7 @@ export function RatingPopup({ judgement }: { judgement: Judgement | null }) {
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none absolute inset-x-0 top-[28%] flex justify-center"
+      className="pointer-events-none absolute inset-x-0 top-[7%] flex justify-center landscape:right-[60%]"
     >
       <AnimatePresence>
         {judgement && (
@@ -21,7 +21,7 @@ export function RatingPopup({ judgement }: { judgement: Judgement | null }) {
             initial={{ opacity: 0, y: 0, scale: 0.85 }}
             animate={{ opacity: [0, 1, 1, 0], y: `-${POPUP.riseVh}vh`, scale: 1 }}
             transition={{ duration: POPUP.seconds, times: [0, 0.15, 0.7, 1], ease: "easeOut" }}
-            className="font-title text-stroke absolute text-6xl drop-shadow-[0_4px_0_rgb(0_0_0/45%)] landscape:text-5xl"
+            className="font-title text-outline absolute text-7xl landscape:text-6xl"
             style={{ color: popupContent(judgement).color }}
           >
             {popupContent(judgement).text}

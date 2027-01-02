@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { Link } from "@tanstack/react-router";
 import { useReducedMotion } from "framer-motion";
 import {
@@ -11,12 +19,13 @@ import {
   RefreshCw,
   Repeat,
   SkipBack,
-  Sparkles,
 } from "lucide-react";
 
 import { CoachView } from "@/components/coach/CoachView";
+import { SculptureView } from "@/components/sculpture/SculptureView";
 import { ChromeStar } from "@/components/Y2KIcons";
 import { Button } from "@/components/ui/button";
+import { useFreeArea } from "@/hooks/useFreeArea";
 import { useAudioClock } from "@/hooks/useAudioClock";
 import { usePoseTracking, type FrameInfo } from "@/hooks/usePoseTracking";
 import { useWakeLock } from "@/hooks/useWakeLock";
@@ -41,17 +50,38 @@ import {
 import { practiceBest, savePractice } from "@/lib/lesson/progress";
 import { lessonSections, type LessonSection } from "@/lib/lesson/sections";
 import { computeAngles, frameAt } from "@/lib/pose";
+import { danceOf } from "@/lib/sculpture/dance";
+import { sceneOf } from "@/lib/sculpture/palette";
+import type { Insets } from "@/lib/sculpture/stage";
 import { saveSettings, useSettings } from "@/lib/settings";
 import type { AngleKey, Song } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { SCULPTURE } from "@/theme";
 
 /** Index of "the whole dance" in the section strip. */
 const WHOLE = -1;
-const KEY_BOX =
-  "size-12 shrink-0 rounded-xl focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-6";
-const KEY = `pixel-key ${KEY_BOX}`;
+const KEY_BOX = "size-12 shrink-0 focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-6";
 const SEGMENT =
   "h-11 min-w-0 flex-auto rounded-xl px-1.5 text-sm font-bold whitespace-nowrap outline-none focus-visible:ring-4 focus-visible:ring-focus";
+
+/** Height of the top row over the scene (pixels). */
+const HEADER_PX = 76;
+const besidePanel = (root: DOMRect, panel: DOMRect): Insets => {
+  const beside = root.width > root.height;
+  return {
+    left: 0,
+    right: beside ? root.right - panel.left : 0,
+    top: HEADER_PX,
+    bottom: beside ? 12 : root.bottom - panel.top + 12,
+  };
+};
+
+/** Side of the YouTube player in the corner of the stage, with its margin (pixels). */
+const YOUTUBE_PX = 208;
+const besideYouTube = (root: DOMRect, panel: DOMRect): Insets => {
+  const free = besidePanel(root, panel);
+  return { ...free, right: free.right + YOUTUBE_PX };
+};
 
 const levelKey = (d: number): MessageKey =>
   d < 0.34 ? "practice.level.easy" : d < 0.67 ? "practice.level.medium" : "practice.level.hard";
@@ -233,6 +263,16 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
     () => (run?.frames.length ? new MotionTrack(run.frames, side) : null),
     [run, side],
   );
+  // The replay needs two dancers side by side, which only the plain coach stage can show.
+  const [noStage, setNoStage] = useState(false);
+  const dance = useMemo(
+    () => (replay || noStage ? null : danceOf(choreo, side)),
+    [replay, noStage, choreo, side],
+  );
+  const onFailed = useCallback(() => setNoStage(true), []);
+  const rootRef = useRef<HTMLElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const free = useFreeArea(rootRef, panelRef, isYouTube ? besideYouTube : besidePanel);
   const learned = best.filter((b) => (b ?? 0) >= LEARNED_RATIO).length;
   const spot = feedback?.sections[index];
   const spotJoint = spot?.status === "ok" ? spot.ranked[0] : undefined;
@@ -294,11 +334,25 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
 
   return (
     <main
+      ref={rootRef}
+      style={{ "--page": sceneOf(choreo).page } as CSSProperties}
       aria-label={t(replay ? "replay.aria" : "practice.aria", { title: song.title })}
-      className="safe-pad flex min-h-0 flex-1 flex-col gap-2 landscape:grid landscape:grid-cols-[minmax(0,1.15fr)_minmax(20rem,1fr)] landscape:grid-rows-[auto_minmax(0,1fr)] landscape:gap-x-5"
+      className="safe-pad absolute inset-0 flex flex-col gap-2 overflow-hidden bg-(--page) text-(--deep-ink) landscape:grid landscape:grid-cols-[minmax(0,1.15fr)_minmax(20rem,1fr)] landscape:grid-rows-[auto_minmax(0,1fr)] landscape:gap-x-5"
     >
+      {dance && (
+        <SculptureView
+          mode="practice"
+          dance={dance}
+          timeMs={timeMs}
+          label={t("practice.coach")}
+          free={free}
+          {...(cameraOn ? { glow: coachGlow } : {})}
+          onFailed={onFailed}
+          className="absolute inset-0"
+        />
+      )}
       <header className="z-10 flex shrink-0 items-center gap-3 landscape:col-span-2">
-        <Button asChild size="icon" variant="ghost" className={KEY}>
+        <Button asChild size="icon" variant="light" className={KEY_BOX}>
           {replay ? (
             <Link to="/result/$songId" params={{ songId: song.id }} aria-label={t("replay.back")}>
               <ArrowLeft aria-hidden />
@@ -310,7 +364,7 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
           )}
         </Button>
         <div className="min-w-0 flex-1">
-          <h1 className="font-title jelly-ink line-clamp-1 text-2xl leading-tight [text-shadow:0_2px_0_white]">
+          <h1 className="font-title line-clamp-2 text-xl leading-none">
             {replay ? t("replay.title") : song.title}
           </h1>
           <p className="jelly-ink line-clamp-1 text-sm font-bold">
@@ -326,23 +380,23 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
               {t("replay.coachName")}
             </span>
             <span className="flex items-center gap-2">
-              <span aria-hidden className="size-3 rounded-full bg-(--song-2)" />
+              <span
+                aria-hidden
+                className="size-3 rounded-full border-2 border-(--deep-ink) bg-white"
+              />
               {t("replay.you")}
             </span>
           </p>
         ) : (
           <Button
-            variant="ghost"
+            variant={cameraOn ? "deep" : "light"}
             aria-pressed={cameraOn}
             onClick={() => {
               samples.current = [];
               setPass({ n: 1, result: null });
               setCameraOn((on) => !on);
             }}
-            className={cn(
-              "h-12 shrink-0 gap-2 rounded-xl px-3 text-sm font-bold focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-6",
-              cameraOn ? "candy" : "pixel-key",
-            )}
+            className="h-12 shrink-0 gap-2 px-3 text-sm font-bold focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-6"
           >
             {cameraOn ? <Camera aria-hidden /> : <CameraOff aria-hidden />}
             {t(cameraOn ? "practice.camera" : "practice.cameraOff")}
@@ -350,21 +404,30 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
         )}
       </header>
 
-      <div className="relative min-h-0 flex-1">
-        <CoachView
-          choreo={choreo}
-          timeMs={timeMs}
-          side={side}
-          partner={partner}
-          {...(cameraOn ? { glow: coachGlow } : {})}
-          floor
-          turnable
-          bpm={settings.beatPulse && !reducedMotion ? song.bpm : 0}
-          rate={rate}
-          label={t(replay ? "replay.coach" : "practice.coach")}
-          // Runs off the screen edges and under the panel, so the stage has no visible cut.
-          className="absolute -top-2 -left-4 h-[calc(100%+3rem)] w-[calc(100%+2rem)] [mask-image:linear-gradient(black_calc(100%-3rem),transparent)] landscape:[mask-image:linear-gradient(90deg,black_80%,transparent)] landscape:-top-10 landscape:h-[calc(100%+3.5rem)] landscape:w-[calc(100%+3.5rem)]"
-        />
+      <div
+        className={cn(
+          "relative min-h-0 flex-1",
+          dance && "pointer-events-none *:pointer-events-auto",
+        )}
+      >
+        {!dance && (
+          <CoachView
+            choreo={choreo}
+            timeMs={timeMs}
+            side={side}
+            partner={partner}
+            // The second color is often close to the page; white stands out on every page.
+            {...(replay ? { partnerColor: SCULPTURE.light } : {})}
+            {...(cameraOn ? { glow: coachGlow } : {})}
+            floor
+            turnable
+            bpm={settings.beatPulse && !reducedMotion ? song.bpm : 0}
+            rate={rate}
+            label={t(replay ? "replay.coach" : "practice.coach")}
+            // Runs off the screen edges and under the panel, so the stage has no visible cut.
+            className="absolute -top-2 -left-4 h-[calc(100%+3rem)] w-[calc(100%+2rem)] [mask-image:linear-gradient(black_calc(100%-3rem),transparent)] landscape:[mask-image:linear-gradient(90deg,black_80%,transparent)] landscape:-top-10 landscape:h-[calc(100%+3.5rem)] landscape:w-[calc(100%+3.5rem)]"
+          />
+        )}
         <div
           className={cn(
             "chrome-trim pointer-events-none absolute top-1 right-1 w-[clamp(6rem,26%,11rem)] overflow-hidden rounded-2xl p-1",
@@ -400,14 +463,17 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
         )}
       </div>
 
-      <section className="plastic-shell relative z-10 flex shrink-0 flex-col gap-3 rounded-[1.9rem] p-3.5 landscape:max-h-full landscape:min-h-0 landscape:self-center landscape:overflow-y-auto">
+      <section
+        ref={panelRef}
+        className="plastic-shell relative z-10 flex shrink-0 flex-col gap-3 rounded-[1.9rem] p-3.5 landscape:max-h-full landscape:min-h-0 landscape:self-center landscape:overflow-y-auto"
+      >
         <div className="chrome-trim shrink-0 rounded-[1.2rem] p-1.5">
           <div className="lcd overflow-hidden rounded-xl px-3 py-2 text-center text-sm font-semibold">
             <div aria-live="polite" className="flex min-h-9 flex-col items-center justify-center">
               {status}
             </div>
-            <div className="mt-1 h-2 border border-current">
-              <div ref={barRef} className="h-full origin-left scale-x-0 bg-current" />
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-(--deep)/15">
+              <div ref={barRef} className="h-full origin-left scale-x-0 bg-(--deep)" />
             </div>
           </div>
         </div>
@@ -422,9 +488,9 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
 
         <div className="flex items-center gap-2.5">
           <Button
-            variant="ghost"
+            variant="light"
             size="icon"
-            className={KEY}
+            className={KEY_BOX}
             aria-label={t("practice.restart")}
             onClick={() => {
               rewind();
@@ -434,9 +500,9 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
             <SkipBack aria-hidden fill="currentColor" />
           </Button>
           <Button
-            variant="ghost"
+            variant="deep"
             size="icon"
-            className={cn(KEY_BOX, "candy size-14")}
+            className={cn(KEY_BOX, "size-14")}
             aria-label={t(playing ? "practice.pause" : "practice.play")}
             disabled={audio.state !== "ready"}
             onClick={() => (playing ? pause() : void play())}
@@ -448,26 +514,15 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
             )}
           </Button>
           <Button
-            variant="ghost"
+            variant={loop ? "deep" : "light"}
             size="icon"
-            className={cn(KEY_BOX, loop ? "candy" : "pixel-key")}
+            className={KEY_BOX}
             aria-label={t("practice.loop")}
             aria-pressed={loop}
             onClick={() => setLoop((l) => !l)}
           >
             <Repeat aria-hidden />
           </Button>
-          <Segments
-            label={t("practice.view")}
-            value={side}
-            onChange={setSide}
-            options={[
-              { value: "front", label: t("practice.front") },
-              { value: "back", label: t("practice.behind") },
-            ]}
-          />
-        </div>
-        <div className="flex items-center gap-2.5">
           {canSlow ? (
             <Segments
               label={t("practice.speed")}
@@ -485,10 +540,21 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
           ) : (
             <p className="jelly-ink flex-1 text-sm font-bold">{t("practice.speedFixed")}</p>
           )}
+        </div>
+        <div className="flex items-center gap-2.5">
+          <Segments
+            label={t("practice.view")}
+            value={side}
+            onChange={setSide}
+            options={[
+              { value: "front", label: t("practice.front") },
+              { value: "back", label: t("practice.behind") },
+            ]}
+          />
           <Button
             asChild
-            variant="ghost"
-            className="candy h-11 min-w-0 flex-1 rounded-xl px-2 text-sm font-bold whitespace-normal focus-visible:ring-4 focus-visible:ring-focus"
+            variant="deep"
+            className="h-11 min-w-0 flex-1 px-2 text-sm font-bold whitespace-normal focus-visible:ring-4 focus-visible:ring-focus"
           >
             {replay ? (
               <Link
@@ -502,7 +568,6 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
               </Link>
             ) : (
               <Link to="/setup/$songId" params={{ songId: song.id }}>
-                <Sparkles aria-hidden />
                 {t("practice.dance")}
               </Link>
             )}
@@ -538,7 +603,7 @@ function Segments<T extends string | number>({
     <div
       role="group"
       aria-label={label}
-      className="flex min-w-0 flex-1 gap-1 rounded-2xl bg-[color-mix(in_srgb,var(--shade)_16%,transparent)] p-1 shadow-[inset_2px_3px_6px_color-mix(in_srgb,var(--shade)_40%,transparent)]"
+      className="flex min-w-0 flex-1 gap-1 rounded-2xl bg-white/55 p-1"
     >
       {options.map((o) => (
         <button
@@ -620,7 +685,7 @@ function SectionStrip({
                   weak && "ring-2 ring-focus",
                 )}
               >
-                <span className="font-pixel text-xl leading-none font-bold">{i + 1}</span>
+                <span className="font-title text-xl leading-none font-bold">{i + 1}</span>
                 <span className="text-xs leading-tight font-bold">{groupLetter(s)}</span>
                 <span aria-hidden className="mt-1 flex items-end gap-0.5">
                   {[0, 0.34, 0.67].map((limit, k) => (
