@@ -3,18 +3,15 @@ import { useReducedMotion } from "framer-motion";
 
 import { DancingCoach } from "@/components/coach/DancingCoach";
 import { SculptureView } from "@/components/sculpture/SculptureView";
+import { TitleWall } from "@/components/sculpture/TitleWall";
 import { useT } from "@/lib/i18n";
 import { danceOf, loopOf, type Dance } from "@/lib/sculpture/dance";
-import { titleLines } from "@/lib/sculpture/lines";
+import { sceneOf } from "@/lib/sculpture/palette";
 import type { Insets } from "@/lib/sculpture/stage";
 import type { Song } from "@/lib/types";
 
 /** Wait before the neighbours are prepared, so the new song's own entrance stays smooth. */
 const PREPARE_MS = 900;
-/** Share of the width the title takes in landscape, where it stands beside the dancer. */
-export const TITLE_SHARE = 0.4;
-/** Width of a letter of the title, as a share of its size. */
-const LETTER = 0.5;
 
 function loopFor(song: Song): Dance | null {
   const dance = danceOf(song.choreo);
@@ -40,7 +37,6 @@ export function SongStage({
   const still = useReducedMotion() ?? false;
   const [failed, setFailed] = useState(false);
   const dance = useMemo(() => loopFor(song), [song]);
-  const title = useMemo(() => titleLines(song.title), [song.title]);
   useEffect(() => {
     // In two steps each, so that no single frame waits for all of it.
     const timers = neighbours.flatMap((s, i) => [
@@ -61,25 +57,12 @@ export function SongStage({
   }, [dance, still]);
   const onFailed = useCallback(() => setFailed(true), []);
 
-  const lines = title.filter(Boolean);
-  const longest = Math.max(...lines.map((l) => l.length), 6);
   const heading = (
-    // Behind the dancer, so she may cover a letter; the name is read from the banner.
-    <div
-      aria-hidden
-      className="@container absolute top-[calc(env(safe-area-inset-top)+4.25rem)] right-4 left-4 landscape:right-auto landscape:left-[max(env(safe-area-inset-left),2rem)] landscape:w-[38%]"
-    >
-      <p
-        className="font-title leading-[0.86] whitespace-nowrap"
-        style={{ fontSize: `min(${100 / (longest * LETTER)}cqw, 26dvh, 11rem)` }}
-      >
-        {lines.map((l) => (
-          <span key={l} className="block">
-            {l}
-          </span>
-        ))}
-      </p>
-    </div>
+    <TitleWall
+      title={song.title}
+      band={sceneOf(song.choreo).band}
+      className="inset-x-4 top-[calc(env(safe-area-inset-top)+4.5rem)] bottom-[40%] landscape:inset-x-[max(env(safe-area-inset-left),1.5rem)] landscape:bottom-[30%]"
+    />
   );
   if (dance && !failed)
     return (
@@ -88,8 +71,6 @@ export function SongStage({
         <SculptureView
           mode="home"
           dance={dance}
-          title={song.title}
-          bpm={song.bpm}
           timeMs={timeMs}
           label={t("practice.coachPreview", { title: song.title })}
           free={free}
@@ -104,7 +85,7 @@ export function SongStage({
       {song.choreo.moves.length > 0 && (
         <DancingCoach
           song={song}
-          className="pointer-events-none absolute inset-x-0 top-52 bottom-60 landscape:top-16 landscape:bottom-24 landscape:left-[40%]"
+          className="pointer-events-none absolute inset-x-0 top-52 bottom-60 landscape:top-16 landscape:bottom-24"
         />
       )}
     </>

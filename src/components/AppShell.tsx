@@ -80,6 +80,7 @@ function Frame({ children }: { children: ReactNode }) {
     "--shade": JELLY.shade,
     "--deep": SCULPTURE.deep,
     "--deep-ink": SCULPTURE.ink,
+    "--wall-tone": `${SCULPTURE.wall.tone * 100}%`,
     "--lcd-note": `${PLAYER_MOTION.note}s`,
     "--lcd-level": `${PLAYER_MOTION.level}s`,
     "--lcd-ticker": `${PLAYER_MOTION.ticker}s`,

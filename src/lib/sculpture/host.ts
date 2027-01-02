@@ -1,4 +1,3 @@
-import { FONTS } from "@/theme";
 import { prepareBody } from "../coach3d/sharedBody";
 import { SculptureStage } from "./stage";
 
@@ -28,11 +27,7 @@ function drop() {
 /** Throws without WebGL. The newest claim wins; an older screen just stops drawing. */
 export async function claimStage(parent: HTMLElement): Promise<Claim> {
   clearTimeout(timer);
-  // The print on the disc is drawn on a canvas, which does not wait for fonts by itself.
-  await Promise.all([
-    prepareBody(),
-    document.fonts?.load(`800 100px ${FONTS.title}`).catch(() => []),
-  ]);
+  await prepareBody();
   clearTimeout(timer);
   if (stage?.canvas.dataset["lost"]) drop();
   if (!stage) {

@@ -5,8 +5,8 @@ Piktogramme. Alle Farben, Fonts und Animationskonstanten stehen in `src/theme.ts
 
 ## Grundstil: Skulptur + Chrom
 
-Die Figur tanzt auf einer CD, und besonders gute Moves werfen flüssiges Chrom aus. Dieselbe 3D-Szene
-begleitet durch die App: Im Menü steht die Figur auf der CD vor dem großen Songtitel, beim Üben
+Die Figur tanzt vor dem riesigen Songtitel, und besonders gute Moves werfen flüssiges Chrom aus. Dieselbe 3D-Szene
+begleitet durch die App: Im Menü steht die Figur vor dem bildfüllenden Songtitel, beim Üben
 zeigen Bänder voraus, im Spiel schießt bei PERFECT und Gold Moves kurz Chrom aus den Händen, und im
 Ergebnis steht der Tanz als Skulptur. Alles andere bleibt ruhig und flach.
 
@@ -22,25 +22,26 @@ Ergebnis steht der Tanz als Skulptur. Alles andere bleibt ruhig und flach.
   `deep` und `light`), `candy` (aktiv, Hauptaktion), `panel` und `lcd` (weiße Karte), `pixel-key`
   (weiße Taste), `plastic-shell` (aufgehellte Fläche über der Seite), `text-outline` (helle Schrift
   mit dunkler Kontur). Ein Teil der Namen stammt noch aus dem früheren Player-Design.
-- **Schrift:** Bricolage Grotesque, als `font-title` schmal und fett, auch im Menü-Titel und auf
-  der CD. Selbst gehostet.
+- **Schrift:** Bricolage Grotesque, als `font-title` schmal und fett, auch im großen Titel.
+  Selbst gehostet.
 - **Bewegung:** Auslöser ist immer der Tanz oder eine Eingabe. Bei `prefers-reduced-motion` stehen
-  Figur (bis auf das Blinzeln), Band und CD still, und die Kamera schneidet nicht.
+  Figur (bis auf das Blinzeln) und Band still, und die Kamera schneidet nicht.
 - Kurze, synthetisch erzeugte Soundeffekte (`src/lib/sfx.ts`): Menü-Klick, PERFECT, Gold Move,
   Countdown-Beep.
 - Mobile-first, Hoch- und Querformat, große Touch-Flächen, Safe-Area-Insets beachten.
 
-## CD
+## Titelbühne
 
-- `Disc` (`src/lib/sculpture/disc.ts`) ist eine flache Scheibe aus Code, kein Modell: Die
-  Regenbogenstrahlen hängen von Lampen und Kamera ab und wandern deshalb bei jedem Schnitt mit.
-- Der Songtitel ist klein und zweimal im Kreis um die Mitte eingraviert. Die CD dreht sich mit der Musik
-  (`SCULPTURE.disc.beatsPerTurn`) und steht, wenn sie pausiert.
-- Die Figur spiegelt sich darin; auf langsamen Geräten entfällt das.
-- **Ruhig, solange jemand mittanzt** (`quiet`, Spiel und Üben): Die CD nimmt die Seitenfarbe an und
-  behält nur einen Hauch Regenbogen, damit Füße und Piktogramme lesbar bleiben. Bei PERFECT leuchtet
-  sie mit dem Chrom halb auf, bei Gold Moves ganz (`SCULPTURE.disc.shine`). Menü, Intro und Replay
-  zeigen sie immer in vollen Farben.
+- `TitleWall` (`src/components/sculpture/TitleWall.tsx`): Der Songtitel steht so groß wie möglich
+  hinter der Figur, im Querformat in höchstens zwei, im Hochformat in höchstens drei Zeilen. Er ist
+  normaler Text unter der durchsichtigen Leinwand der 3D-Szene.
+- **Ton in Ton** (`SCULPTURE.wall.tone`): kräftig genug zum Lesen, aber schwächer als die Figur, die
+  immer den stärksten Kontrast im Bild hat. Sie darf Buchstaben verdecken; der volle Titel steht
+  deshalb auf jedem Screen zusätzlich als Text.
+- Am Boden liegt kein Objekt, nur der Schatten in einem dunklen Ton der Seitenfarbe.
+- **Im Spiel** steht der Titel nur im Intro da, danach ist die Fläche frei zum Mittanzen. Bei einem
+  getroffenen Gold Move leuchtet er so lange in Chrom auf, wie das Chrom aus den Händen fließt. Im
+  Replay bleibt er stehen und wird bei Gold Moves ebenfalls zu Chrom. Beim Üben fehlt er.
 
 ## Kameraschnitte
 
@@ -65,8 +66,7 @@ Solange Moves nachzumachen sind, bleibt die Kamera vorn.
 
 ## Menü
 
-Die Figur tanzt den lebhaftesten Teil des Songs auf der CD, schräg von oben gesehen. Der Titel steht
-groß hinter ihr, im Querformat links daneben. Gewechselt wird durch Wischen oder über die Namen der
+Die Figur tanzt den lebhaftesten Teil des Songs vor dem Titel, fast auf Augenhöhe gesehen. Gewechselt wird durch Wischen oder über die Namen der
 Songliste (`SongTile`; Details dort für Screenreader). Unten: Künstler,
 Tempo, Stufe, Sterne, Highscore, „Üben“ und „Los geht's“. Oben: hinzufügen und Einstellungen.
 Lange Titel werden gekürzt; der volle Titel steht im Bearbeiten-Dialog und für Screenreader.
@@ -75,7 +75,7 @@ Songs ohne 3D-Posen und Geräte ohne WebGL zeigen den einfachen Coach und den Ti
 ## Aufstellhilfe
 
 Ein Bild statt einer Anleitung: Die Figur steht von Kopf bis Fuß zwischen den Ecken eines Suchers
-(`StandGuide`, ohne CD), darunter drei kurze Sätze, „Kamera starten“ und „Ohne Kamera spielen“.
+(`StandGuide`), darunter drei kurze Sätze, „Kamera starten“ und „Ohne Kamera spielen“.
 Externe Musikquellen werden im Datenschutzhinweis darunter weiterhin genannt.
 
 ## Gameplay-Screen
@@ -106,7 +106,7 @@ Externe Musikquellen werden im Datenschutzhinweis darunter weiterhin genannt.
   Sohlen) folgt der Akzentfarbe des Songs.
 - Gesicht: Die Figur blinzelt und strahlt kurz bei „PERFECT“ und getroffenen Gold Moves.
 - Ersatzfigur, falls das Modell nicht lädt: die Spielzeugfigur mit Kopfhörern und Hoodie.
-- Spiel: Coach groß auf der Seitenfarbe, auf der CD, Kamerabild als Karte unten links (im
+- Spiel: Coach groß auf der Seitenfarbe, Kamerabild als Karte unten links (im
   Querformat rechts). Abschaltbar mit „3D-Bühne“; dann gilt das Layout oben mit Vollbildkamera und
   auf Wunsch Tanzvideo.
 - Üben: Die Bänder zeigen, wohin die Hände gleich gehen. Ziehen dreht die Figur, Doppeltippen stellt

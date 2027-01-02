@@ -6,6 +6,7 @@ import { ArrowLeft, Home, Pause, Settings } from "lucide-react";
 
 import { CoachView } from "@/components/coach/CoachView";
 import { SculptureView } from "@/components/sculpture/SculptureView";
+import { TitleWall } from "@/components/sculpture/TitleWall";
 import { Hud } from "@/components/play/Hud";
 import {
   BlockedOverlay,
@@ -668,14 +669,16 @@ export function GameScreen({
       style={style}
       aria-label={t("shell.game.aria", { title: song.title })}
     >
-      {stage && introOn && phase !== "preparing" && (
-        // Behind the dancer; gone once the camera is back in front.
-        <p
-          aria-hidden
-          className="font-title absolute top-[calc(env(safe-area-inset-top)+11.5rem)] right-4 left-4 text-6xl leading-[0.86] landscape:top-28 landscape:right-auto landscape:max-w-[36%] landscape:text-5xl"
-        >
-          {song.title}
-        </p>
+      {stage && dance && !stageFailed && (
+        // Behind the dancer: in the intro, and as chrome after a gold move. Otherwise away, so that
+        // nothing stands between the player and the steps.
+        <TitleWall
+          title={song.title}
+          shown={introOn && phase !== "preparing"}
+          gold={hit?.gold ? hit.id : null}
+          band={dance.scene.band}
+          className="inset-x-4 top-[calc(env(safe-area-inset-top)+11.5rem)] bottom-[28%] landscape:inset-x-6 landscape:top-28 landscape:bottom-[18%]"
+        />
       )}
       {/* Camera picture (mirrored like a mirror) with skeleton. */}
       {stage && dance && !stageFailed && (
@@ -683,9 +686,6 @@ export function GameScreen({
           mode="dance"
           dance={dance}
           quality={quality}
-          title={song.title}
-          bpm={song.bpm}
-          quiet
           cuts={cuts}
           timeMs={timeMs}
           label={t("shell.game.coach")}

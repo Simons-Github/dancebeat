@@ -16,11 +16,6 @@ interface SculptureViewProps {
   quality?: DanceQuality | null;
   /** Stretch of the dance in the sculpture (mode `result`). */
   section?: DanceSection;
-  /** Name of the song, engraved in the disc, and its tempo, which the disc turns with. */
-  title: string;
-  bpm: number;
-  /** Somebody dances along: the disc is a quiet floor that lights up with the chrome. */
-  quiet?: boolean;
   /** The camera cut at a song time, read once per drawn frame; null: the view of the mode. */
   cuts?: (timeMs: number) => Cut | null;
   /** Song time, read once per drawn frame. Keep its identity stable. */
@@ -46,8 +41,8 @@ interface SculptureViewProps {
  * per frame.
  */
 export function SculptureView(props: SculptureViewProps) {
-  const { mode, dance, quality = null, section, title, bpm, label, hit = null, className } = props;
-  const { maxPixelRatio = 2, quiet } = props;
+  const { mode, dance, quality = null, section, label, hit = null, className } = props;
+  const { maxPixelRatio = 2 } = props;
   const calm = useReducedMotion() ?? false;
   const boxRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<SculptureStage | null>(null);
@@ -57,9 +52,8 @@ export function SculptureView(props: SculptureViewProps) {
   const dragging = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
-    if (state === "3d")
-      stageRef.current?.show({ mode, dance, quality, section, title, bpm, quiet });
-  }, [state, mode, dance, quality, section, title, bpm, quiet]);
+    if (state === "3d") stageRef.current?.show({ mode, dance, quality, section });
+  }, [state, mode, dance, quality, section]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -100,9 +94,6 @@ export function SculptureView(props: SculptureViewProps) {
             dance: now.dance,
             quality: now.quality ?? null,
             section: now.section,
-            title: now.title,
-            bpm: now.bpm,
-            quiet: now.quiet,
           });
           size.observe(box);
           now.onStage?.(stage);

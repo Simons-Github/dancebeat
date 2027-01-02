@@ -143,6 +143,7 @@
 }
 /* The page of a song with light from behind the dancer; the edges keep the full color. */
 @utility stage-page {
+  --wall: color-mix(in srgb, var(--page), var(--deep) var(--wall-tone));
   background-color: var(--page);
   background-image: radial-gradient(
     120% 75% at 50% 62%,
@@ -150,6 +151,23 @@
     rgb(255 255 255 / 0.55) 42%,
     transparent 100%
   );
+}
+/* The song title behind the dancer after a gold move: chrome with a dark horizon in each line. */
+@utility text-chrome {
+  & p > span {
+    color: transparent;
+    background: linear-gradient(
+      180deg,
+      white 12%,
+      var(--band-a) 34%,
+      var(--band-b) 50%,
+      var(--deep) 54%,
+      var(--band-c) 68%,
+      white 88%
+    );
+    background-clip: text;
+    -webkit-background-clip: text;
+  }
 }
 /* Flat pills of the sculpture design: violet for the main action, white for the others. */
 @utility btn-deep {

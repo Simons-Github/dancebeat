@@ -1069,8 +1069,8 @@ Menü, Üben, Spiel und Ergebnis zeigen dieselbe Szene; das Aussehen beschreibt
 
 - Ohne Three.js und mit Tests: `path.ts` (Weg beider Hände), `quality.ts` (`DanceQuality`, Breite und
   Glanz aus jeder Wertung), `section.ts` (beste 25 Sekunden), `palette.ts` (Farben), `lines.ts`
-  (Titel in zwei Zeilen). `dance.ts` bündelt das je Choreografie und merkt es sich.
-- `disc.ts`, `ribbon.ts`, `chrome.ts`, `stage.ts`: CD, Band, Material, Szene und Kamera.
+  (Titel in Zeilen). `dance.ts` bündelt das je Choreografie und merkt es sich.
+- `ribbon.ts`, `chrome.ts`, `stage.ts`: Band, Material, Szene und Kamera.
 - `cuts.ts`: wann die Kamera schneidet (Intro, Gold Move, Replay).
 - `host.ts`: **eine** Leinwand und ein WebGL-Kontext für alle Screens. Beim Seitenwechsel zieht die
   Leinwand um, deshalb geht der Tanz ohne Schnitt in die Skulptur über. Vier Sekunden nach dem
