@@ -8,7 +8,6 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
-  PCFShadowMap,
   PerspectiveCamera,
   PMREMGenerator,
   RingGeometry,
@@ -16,6 +15,7 @@ import {
   ShadowMaterial,
   SpotLight,
   Vector3,
+  VSMShadowMap,
   WebGLRenderer,
 } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
@@ -64,7 +64,8 @@ export class CoachStage {
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = COACH3D.exposure;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = PCFShadowMap;
+    // PCF turns the whole floor dark in Safari (seen in the iOS 27 simulator).
+    this.renderer.shadowMap.type = VSMShadowMap;
     const pmrem = new PMREMGenerator(this.renderer);
     const room = new RoomEnvironment();
     const env = pmrem.fromScene(room, 0.04);
