@@ -17,7 +17,7 @@ import {
   toSquareSpace,
   trackMetrics,
   type OneEuroParams,
-  videoBeatsPerMove,
+  videoMoveSpacing,
   type PoseTrack,
 } from "@/lib/videoChoreo";
 
@@ -807,22 +807,24 @@ describe("Haltepunkt-Moves (movePlacement)", () => {
   });
 
   it("Schwierigkeit: Leicht weniger Moves mit mehr Abstand, Schwer mehr", () => {
-    expect([1, 2, 3].map((d) => videoBeatsPerMove(d as 1 | 2 | 3, 120))).toEqual([4, 2, 1]);
-    // Over 133 BPM one move per beat would be too fast.
-    expect(videoBeatsPerMove(3, 133)).toBe(1);
-    expect(videoBeatsPerMove(3, 134)).toBe(2);
-    expect(videoBeatsPerMove(1, 180)).toBe(4);
     const track = makeTrack({ pose: wave, durationMs: 24_000 });
-    const build = (d: 1 | 2 | 3) =>
-      choreoFromPoseTrack(track, {
-        ...base,
-        movePlacement: "holds",
-        beatsPerMove: videoBeatsPerMove(d, 120),
-      }).moves.map((m) => m.timeMs);
-    const [easy, medium, hard] = [build(1), build(2), build(3)];
-    expect(easy.length).toBeLessThan(medium.length);
-    expect(medium.length).toBeLessThan(hard.length);
-    expect(easy.every((x, i) => i === 0 || x - easy[i - 1]! >= 1000)).toBe(true);
+    for (const movePlacement of ["holds", "grid"] as const)
+      for (const bpm of [95, 120, 140, 175]) {
+        const [easy, medium, hard] = ([1, 2, 3] as const).map((d) =>
+          choreoFromPoseTrack(track, {
+            ...base,
+            bpm,
+            movePlacement,
+            ...videoMoveSpacing(d),
+          }).moves.map((m) => m.timeMs),
+        );
+        const shortest = (t: number[]) => Math.min(...t.slice(1).map((x, i) => x - t[i]!));
+        expect(shortest(easy!)).toBeGreaterThanOrEqual(1499.9);
+        expect(shortest(medium!)).toBeGreaterThanOrEqual(999.9);
+        expect(shortest(hard!)).toBeGreaterThanOrEqual(449.9);
+        expect(easy!.length).toBeLessThanOrEqual(medium!.length);
+        expect(medium!.length).toBeLessThan(hard!.length);
+      }
   });
 
   it("poseMotionAt misst Grad pro Sekunde und braucht genug Winkel", () => {

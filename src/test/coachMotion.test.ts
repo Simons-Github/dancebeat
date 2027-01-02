@@ -57,6 +57,52 @@ describe("MotionTrack", () => {
     expect(standing / steps).toBeGreaterThan(0.7);
   });
 
+  it("calms the trembling of an imported video without delay, generated dances stay as they are", () => {
+    // An arm swinging once in 2 s, every direction off by a few degrees in turn.
+    const frames = Array.from({ length: 90 }, (_, i): Frame => {
+      const a = (80 * Math.PI * Math.sin((2 * Math.PI * i) / 30)) / 180;
+      const off = i % 2 ? 0.06 : -0.06;
+      return {
+        timeMs: (i * 1000) / 15,
+        landmarks: [],
+        angles: {},
+        pose3d: {
+          root: { pos: [0, 0, 0], yawDeg: i % 2 ? 4 : -4 },
+          bones: {
+            ...leftArmUp.bones,
+            leftUpperArm: [Math.cos(a) + off, Math.sin(a), 0],
+            leftThigh: [0.08 + off, -1, off],
+          },
+        },
+      };
+    });
+    const move = (iconId: string) => [{ timeMs: 0, label: "", iconId, gold: false }];
+    const video = MotionTrack.of({ frames, moves: move("video") });
+    const generated = MotionTrack.of({ frames, moves: move("arms-up") });
+    expect(generated.at(1234)).toEqual(new MotionTrack(frames).at(1234));
+
+    const jerk = (track: MotionTrack) => {
+      let sum = 0;
+      for (let t = 500; t < 5000; t += 1000 / 30) {
+        const [a, b, c] = [t - 1000 / 30, t, t + 1000 / 30].map((x) => track.at(x).pelvis);
+        sum += Math.hypot(...[0, 1, 2].map((k) => a![k]! - 2 * b![k]! + c![k]!));
+      }
+      return sum;
+    };
+    expect(jerk(video)).toBeLessThan(jerk(generated) * 0.4);
+
+    // The swing keeps its time and nearly its full height.
+    const height = (track: MotionTrack, t: number) => {
+      const j = jointsOf(track.at(t).pose);
+      const [w, s] = [j.leftElbow, j.leftShoulder];
+      const r = [j.rightElbow, j.rightShoulder] as const;
+      return [w[1] - s[1], r[0][1] - r[1][1]] as const;
+    };
+    const arm = Array.from({ length: 60 }, (_, i) => Math.max(...height(video, 2000 + i * 33)));
+    const peakAt = 2000 + arm.indexOf(Math.max(...arm)) * 33;
+    expect(Math.abs(peakAt - 2500)).toBeLessThanOrEqual(67);
+  });
+
   it("holds an unseen limb and survives empty input", () => {
     const seen = completePose(leftArmUp, null);
     const next = completePose({ root: leftArmUp.root, bones: { torso: [0, 1, 0] } }, seen);

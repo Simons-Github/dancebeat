@@ -38,7 +38,7 @@ export function coverPose(choreo: Choreography): Posed | null {
   if (at === null) return null;
   const frames = choreo.frames.filter((f) => Math.abs(f.timeMs - at) <= AROUND_MS);
   if (!MotionTrack.supports({ frames })) return null;
-  return { scene: sceneOf(choreo), pose: new MotionTrack(frames).at(at) };
+  return { scene: sceneOf(choreo), pose: MotionTrack.of({ ...choreo, frames }).at(at) };
 }
 
 /** Draws the missing covers one by one. Returns the stop function. */

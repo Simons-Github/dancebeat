@@ -66,10 +66,7 @@ export function CoachView({
   const [ready, setReady] = useState(false);
   const has3d = useMemo(() => MotionTrack.supports(choreo), [choreo]);
   const flat = failed || !has3d;
-  const track = useMemo(
-    () => (flat ? null : new MotionTrack(choreo.frames, side)),
-    [choreo, side, flat],
-  );
+  const track = useMemo(() => (flat ? null : MotionTrack.of(choreo, side)), [choreo, side, flat]);
   const stageRef = useRef<CoachStage | null>(null);
   const withPartner = partner !== null;
   /** Turn by dragging, in radians. */

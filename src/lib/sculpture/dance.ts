@@ -34,7 +34,7 @@ export function danceOf(choreo: Choreography, side: CoachSide = "front"): Dance 
   const key = `${side} ${choreo.accentColor} ${choreo.secondaryColor}`;
   const found = known.get(key);
   if (found) return found;
-  const track = new MotionTrack(choreo.frames, side);
+  const track = MotionTrack.of(choreo, side);
   const firstMs = choreo.moves[0]!.timeMs;
   const lastMs = choreo.moves.at(-1)!.timeMs;
   const path = new HandPath(track, Math.max(0, firstMs - AROUND_MS), lastMs + AROUND_MS);

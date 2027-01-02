@@ -23,7 +23,7 @@ const stage = new CoachStage(canvas, {
 });
 const build = performance.now() - t0;
 stage.resize(w, h);
-const track = new MotionTrack(choreo.frames, q.get("side") === "back" ? "back" : "front");
+const track = MotionTrack.of(choreo, q.get("side") === "back" ? "back" : "front");
 const moves = times.length
   ? times
   : Array.from(

@@ -2,7 +2,7 @@ import type { MotionSource, RawClip } from "./motionPack";
 import { frameAt } from "./pose";
 import { importOptions, type PoseTrackFile } from "./poseTrackFile";
 import type { MotionKeyframe } from "./types";
-import { choreoFromPoseTrack } from "./videoChoreo";
+import { choreoFromPoseTrack, MIN_MOVE_GAP_MS } from "./videoChoreo";
 
 /**
  * Motion-pack source from a video pose track (Etappe 13e-2, docs/choreography-format.md#motion-paket).
@@ -59,7 +59,12 @@ export interface VideoSourceResult {
  */
 export function videoMotionSource(file: PoseTrackFile, style = "party"): VideoSourceResult {
   const { track, opts } = importOptions(file);
-  const choreo = choreoFromPoseTrack(track, { ...opts, movePlacement: "holds", beatsPerMove: 2 });
+  const choreo = choreoFromPoseTrack(track, {
+    ...opts,
+    movePlacement: "holds",
+    beatsPerMove: 2,
+    minMoveGapMs: MIN_MOVE_GAP_MS,
+  });
   const beatMs = 60000 / file.bpm;
   const beatIndex = choreo.moves.map((m) => Math.round(m.timeMs / beatMs));
   const steps = Math.round(1 / VIDEO_KEYFRAME_STEP_BEATS);

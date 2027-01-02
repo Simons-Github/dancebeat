@@ -777,15 +777,15 @@ Choreografie im Format v2:
      Fenster gewinnt der Beat mit der geringsten Bewegung (`poseMotionAt`: mittlere
      Winkeländerung der Arm- und Beinwinkel in °/s zwischen ±¼ Beat, mindestens 4 Winkel auf
      beiden Seiten, beide Zeitpunkte innerhalb der Frames; bei Gleichstand der frühere). Beats
-     näher als max(300 ms, 1 Beat, halbes Fenster) am vorigen Move entfallen. Ist kein Beat eines Fensters
+     näher als max(`minMoveGapMs`, 1 Beat, halbes Fenster) am vorigen Move entfallen. Ist kein Beat eines Fensters
      messbar (etwa am Rand), gilt sein Rasterpunkt, wenn er brauchbar ist und den Abstand hält.
      Höchstens ein Move je Fenster, etwa so viele wie beim festen Takt (weniger, wenn
      Rasterpunkte unbrauchbar sind oder über 200 BPM der Mindestabstand greift).
 
-   **Schwierigkeit:** Im Dialog bestimmt die Schwierigkeit des Songs `beatsPerMove`
-   (`videoBeatsPerMove`): Leicht 4, Mittel 2, Schwer 1 Beat. Liegen Moves damit unter 450 ms
-   (`VIDEO_MIN_STEP_MS`) auseinander, verdoppelt sich der Wert; ein Move je Beat gibt es also bis
-   133 BPM. Bei Leicht wählt „Haltepunkte“ die ruhigste Pose aus vier Beats. Ein Wechsel rechnet
+   **Schwierigkeit:** Im Dialog bestimmt die Schwierigkeit des Songs den Abstand der Moves
+   (`videoMoveSpacing`, in beiden Platzierungen): Leicht 4 Beats und mindestens 1,5 s, Mittel 2
+   Beats und mindestens 1 s, Schwer 1 Beat und mindestens 450 ms. Ohne Mindestabstand lagen die
+   Moves auf Mittel teils nur 333 bis 500 ms auseinander und wirkten hektisch. Ein Wechsel rechnet
    ohne neue Analyse neu.
 
    **Stillstand** (`dropStillMoves`): Ein Move entfällt, wenn sich seit dem vorigen kein Arm- oder

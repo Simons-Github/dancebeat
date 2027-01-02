@@ -1042,6 +1042,13 @@ Figur. Alles läuft im Browser, nichts davon verlässt das Gerät.
   Quelle hat keine verlässliche Position im Raum, deshalb folgt sie aus den Füßen: der tiefere Fuß
   steht und rutscht nicht. Echte Sprünge gehen dadurch verloren. `front` zeigt das Spiegelbild
   (wie der 2D-Coach), `back` den ungespiegelten Körper von hinten.
+  Tänze aus Videos (`MotionTrack.of`: mindestens ein Move mit `iconId` „video“) werden beim
+  Abspielen geglättet: Knochen und Becken, zentrierte Gauß-Kurve mit 40 ms, also ohne Verzögerung.
+  Die Erkennung zittert, und der Bodenlauf summiert das Zittern zu einem ruckenden Becken. Gemessen
+  an einem TikTok von 17 s (Modell „lite“), Beschleunigung im 95. Perzentil: Becken 95 → 20 m/s²
+  (Meshy-Clip desselben Videos 25), Arme 18,5 → 7,7 k°/s² (Meshy 9,9). Der Preis: Zwei Arm-Hits je
+  Beat bei 120 BPM verlieren auf dem Hit etwa 8°, ein Hit je Beat unter 1°. Gespeicherte Posen
+  bleiben unverändert, deshalb wirkt es auch bei früher importierten Videos.
 - `model.ts`: lädt `public/coach/coach.glb` (siehe unten) vom eigenen Origin.
   Die Datei steht im Precache des Service Workers; `sharedBody.ts` lädt sie einmal je Besuch und
   teilt die Geometrie zwischen allen Figuren.
