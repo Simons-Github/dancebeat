@@ -103,3 +103,17 @@ export class DanceQuality {
     this.samples.fill(NEUTRAL);
   }
 }
+
+/** Samples near a PERFECT lie above this; neighbours pull it a little below 1. */
+const GREAT = 0.92;
+/** A gold move counts as soon as it was hit at all. */
+const HIT = 0.25;
+
+/** The moves of a finished round that threw out chrome: PERFECT ones, and gold ones that were hit. */
+export function greatMoves<M extends Pick<Move, "timeMs" | "gold">>(
+  moves: readonly M[],
+  quality: Pick<DanceQuality, "at"> | null,
+): M[] {
+  if (!quality) return [];
+  return moves.filter((m) => quality.at(m.timeMs) >= (m.gold ? HIT : GREAT));
+}

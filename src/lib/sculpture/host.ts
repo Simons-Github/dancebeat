@@ -28,10 +28,10 @@ function drop() {
 /** Throws without WebGL. The newest claim wins; an older screen just stops drawing. */
 export async function claimStage(parent: HTMLElement): Promise<Claim> {
   clearTimeout(timer);
-  // The lettering is drawn on a canvas, which does not wait for fonts by itself.
+  // The print on the disc is drawn on a canvas, which does not wait for fonts by itself.
   await Promise.all([
     prepareBody(),
-    document.fonts?.load(`800 100px ${FONTS.chrome}`).catch(() => []),
+    document.fonts?.load(`800 100px ${FONTS.title}`).catch(() => []),
   ]);
   clearTimeout(timer);
   if (stage?.canvas.dataset["lost"]) drop();

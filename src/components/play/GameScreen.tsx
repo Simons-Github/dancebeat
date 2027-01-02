@@ -56,6 +56,7 @@ import { useT } from "@/lib/i18n";
 import { MOVE_WINDOW_MS, type MoveResult } from "@/lib/scorer";
 import { danceOf } from "@/lib/sculpture/dance";
 import { sceneOf } from "@/lib/sculpture/palette";
+import { cutAt, goldCut, introCuts, type Cut } from "@/lib/sculpture/cuts";
 import { DanceQuality } from "@/lib/sculpture/quality";
 import { bestSection } from "@/lib/sculpture/section";
 import { computeAngles, frameAt } from "@/lib/pose";
@@ -362,7 +363,11 @@ export function GameScreen({
   const hit = useMemo(
     () =>
       lastJudgement && lastJudgement.rating !== "X" && lastJudgement.rating !== "OK"
-        ? { id: lastJudgement.id, great: isGreatMove(lastJudgement.rating, lastJudgement.gold) }
+        ? {
+            id: lastJudgement.id,
+            great: isGreatMove(lastJudgement.rating, lastJudgement.gold),
+            gold: lastJudgement.gold,
+          }
         : null,
     [lastJudgement],
   );
@@ -396,6 +401,27 @@ export function GameScreen({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  // Camera cuts: before the dance, and after a gold move that was hit. Never while there is a move
+  // to copy.
+  const intro = useMemo(
+    () => introCuts(song.startOffsetMs, choreo.moves[0]?.timeMs ?? 0, song.bpm),
+    [song.startOffsetMs, song.bpm, choreo],
+  );
+  const goldRef = useRef<Cut | null>(null);
+  useEffect(() => {
+    goldRef.current = hit?.gold ? goldCut(timeMs(), choreo.moves) : null;
+  }, [hit, choreo, timeMs]);
+  const cuts = useCallback(
+    (at: number) => {
+      // Before the music runs (latency, lead-in) the first shot already stands.
+      const first = intro[0];
+      if (first && at < first.fromMs) return { ...first, toMs: Infinity };
+      return cutAt(goldRef.current ? [...intro, goldRef.current] : intro, at);
+    },
+    [intro],
+  );
+  const [introOn, setIntroOn] = useState(intro.length > 0);
 
   const [stageFailed, setStageFailed] = useState(false);
   const onStageFailed = useCallback(() => setStageFailed(true), []);
@@ -432,6 +458,7 @@ export function GameScreen({
     let raf = 0;
     let lastSim = -Infinity;
     let gold = false;
+    let before: boolean | null = null;
     // Video sync bookkeeping (wall time from the rAF timestamp, never game time).
     const follower = createVideoFollower();
     const colors = { accent: choreo.accentColor, secondary: choreo.secondaryColor };
@@ -489,10 +516,28 @@ export function GameScreen({
         gold = g;
         setGoldSoon(g);
       }
+      const early = t < (intro.at(-1)?.toMs ?? -Infinity);
+      if (early !== before) {
+        before = early;
+        setIntroOn(early);
+      }
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [timeMs, choreo, figures, flashes, view, reducedMotion, sim, song.bpm, rate, recorder, match]);
+  }, [
+    timeMs,
+    choreo,
+    figures,
+    flashes,
+    view,
+    reducedMotion,
+    sim,
+    song.bpm,
+    rate,
+    recorder,
+    match,
+    intro,
+  ]);
 
   // The music broke (load or runtime error): stop timers and playback; the overlay explains.
   useEffect(() => {
@@ -618,17 +663,29 @@ export function GameScreen({
       className={cn(
         "fixed inset-0 z-50 select-none overflow-hidden",
         // Focus rings: ink on the bright page, white over the camera (AppShell).
-        stage ? "bg-(--page) text-(--deep-ink) [--focus:var(--deep-ink)]" : "bg-night text-white",
+        stage ? "stage-page text-(--deep-ink) [--focus:var(--deep-ink)]" : "bg-night text-white",
       )}
       style={style}
       aria-label={t("shell.game.aria", { title: song.title })}
     >
+      {stage && introOn && phase !== "preparing" && (
+        // Behind the dancer; gone once the camera is back in front.
+        <p
+          aria-hidden
+          className="font-title absolute top-[calc(env(safe-area-inset-top)+11.5rem)] right-4 left-4 text-6xl leading-[0.86] landscape:top-28 landscape:right-auto landscape:max-w-[36%] landscape:text-5xl"
+        >
+          {song.title}
+        </p>
+      )}
       {/* Camera picture (mirrored like a mirror) with skeleton. */}
       {stage && dance && !stageFailed && (
         <SculptureView
           mode="dance"
           dance={dance}
           quality={quality}
+          title={song.title}
+          bpm={song.bpm}
+          cuts={cuts}
           timeMs={timeMs}
           label={t("shell.game.coach")}
           free={free}

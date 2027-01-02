@@ -1,16 +1,10 @@
 import { forwardRef } from "react";
-import { motion } from "framer-motion";
 
 import { ChromeStar, HotFlame } from "@/components/Y2KIcons";
-import { sceneOf } from "@/lib/sculpture/palette";
 import { formatBpm } from "@/lib/library/newSong";
 import { cn } from "@/lib/utils";
 import type { Song } from "@/lib/types";
-import { SPRING, TILE_SCALE } from "@/theme";
 import { useT } from "@/lib/i18n";
-
-/** Size of a song in the list, also used by the loading placeholders. */
-export const TILE_BOX = "size-11 shrink-0 rounded-full";
 
 interface SongTileProps {
   song: Song;
@@ -19,34 +13,29 @@ interface SongTileProps {
 }
 
 /**
- * A song as a drop in the colors of its scene. Its details are shown once it is selected; here they
- * are read by screen readers only.
+ * A song in the list, by name. Its details are shown once it is selected; here they are read by
+ * screen readers only.
  */
 export const SongTile = forwardRef<HTMLButtonElement, SongTileProps>(
   ({ song, selected, onSelect }, ref) => {
     const t = useT();
-    const { page, band } = sceneOf(song.choreo);
     return (
-      <motion.button
+      <button
         ref={ref}
         type="button"
         aria-pressed={selected}
         onClick={onSelect}
-        title={song.title}
-        style={{ backgroundImage: `linear-gradient(135deg, ${[page, ...band].join(", ")})` }}
-        animate={{ scale: selected ? TILE_SCALE.selected : TILE_SCALE.idle }}
-        whileTap={{ scale: 0.9 }}
-        transition={SPRING}
         className={cn(
-          TILE_BOX,
-          "relative block snap-center border-3 border-white outline-none",
-          "focus-visible:ring-4 focus-visible:ring-focus",
-          selected && "ring-3 ring-(--deep-ink)",
+          "font-title relative block h-11 max-w-56 snap-center truncate rounded-lg px-1 text-lg outline-none",
+          "focus-visible:ring-4 focus-visible:ring-focus focus-visible:ring-inset",
+          "after:absolute after:inset-x-1 after:bottom-1 after:h-[3px] after:rounded-full",
+          selected ? "after:bg-(--deep-ink)" : "opacity-75 hover:opacity-100",
         )}
       >
+        <span>{song.title}</span>
         <span className="sr-only">
-          <span>{song.title}</span> <span>{song.artist}</span>{" "}
-          <span>{formatBpm(song.bpm)} BPM</span>
+          {" "}
+          <span>{song.artist}</span> <span>{formatBpm(song.bpm)} BPM</span>
           <Flames level={song.difficulty} />
           <span
             role="img"
@@ -56,7 +45,7 @@ export const SongTile = forwardRef<HTMLButtonElement, SongTileProps>(
           />
           <Stars count={song.stars} />
         </span>
-      </motion.button>
+      </button>
     );
   },
 );

@@ -3,6 +3,7 @@ import { useReducedMotion } from "framer-motion";
 
 import { PaceMeter } from "@/lib/coach3d/pace";
 import type { GlowJoint } from "@/lib/coach3d/joints";
+import type { Cut } from "@/lib/sculpture/cuts";
 import type { Dance } from "@/lib/sculpture/dance";
 import type { DanceQuality } from "@/lib/sculpture/quality";
 import type { DanceSection } from "@/lib/sculpture/section";
@@ -15,8 +16,11 @@ interface SculptureViewProps {
   quality?: DanceQuality | null;
   /** Stretch of the dance in the sculpture (mode `result`). */
   section?: DanceSection;
-  /** Two lines of chrome lettering (mode `home`). */
-  title?: readonly [string, string];
+  /** Name of the song, engraved in the disc, and its tempo, which the disc turns with. */
+  title: string;
+  bpm: number;
+  /** The camera cut at a song time, read once per drawn frame; null: the view of the mode. */
+  cuts?: (timeMs: number) => Cut | null;
   /** Song time, read once per drawn frame. Keep its identity stable. */
   timeMs: () => number;
   label: string;
@@ -24,8 +28,8 @@ interface SculptureViewProps {
   free: () => Insets;
   /** Joints that light up, 0..1, read once per drawn frame. */
   glow?: () => Partial<Record<GlowJoint, number>>;
-  /** A new id makes drops fly from the hands; `great` also makes the coach beam. */
-  hit?: { id: number; great: boolean } | null;
+  /** A new id makes drops fly from the hands; `great` also throws out chrome and the coach beams. */
+  hit?: { id: number; great: boolean; gold: boolean } | null;
   /** Upper limit of the pixel density (the game leaves room for the pose detection). */
   maxPixelRatio?: number;
   /** Receives the stage while it is on screen (for the poster). */
@@ -40,7 +44,7 @@ interface SculptureViewProps {
  * per frame.
  */
 export function SculptureView(props: SculptureViewProps) {
-  const { mode, dance, quality = null, section, title, label, hit = null, className } = props;
+  const { mode, dance, quality = null, section, title, bpm, label, hit = null, className } = props;
   const { maxPixelRatio = 2 } = props;
   const calm = useReducedMotion() ?? false;
   const boxRef = useRef<HTMLDivElement>(null);
@@ -51,13 +55,13 @@ export function SculptureView(props: SculptureViewProps) {
   const dragging = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
-    if (state === "3d") stageRef.current?.show({ mode, dance, quality, section, title });
-  }, [state, mode, dance, quality, section, title]);
+    if (state === "3d") stageRef.current?.show({ mode, dance, quality, section, title, bpm });
+  }, [state, mode, dance, quality, section, title, bpm]);
 
   useEffect(() => {
     const stage = stageRef.current;
     if (!hit || !stage) return;
-    stage.hit(latest.current.timeMs(), hit.great);
+    stage.hit(latest.current.timeMs(), hit);
     if (hit.great) stage.figure.cheer();
   }, [hit]);
 
@@ -94,6 +98,7 @@ export function SculptureView(props: SculptureViewProps) {
             quality: now.quality ?? null,
             section: now.section,
             title: now.title,
+            bpm: now.bpm,
           });
           size.observe(box);
           now.onStage?.(stage);
@@ -107,8 +112,14 @@ export function SculptureView(props: SculptureViewProps) {
             // The frame clock moves the camera and the transitions; the dance follows the song.
             const dt = last ? (frameMs - last) / 1000 : 0;
             last = frameMs;
+            const timeMs = now.timeMs();
+            const cut = now.cuts?.(timeMs);
             stage.render({
-              timeMs: now.timeMs(),
+              timeMs,
+              cut:
+                cut && cut.shot !== "front"
+                  ? { shot: cut.shot, k: (timeMs - cut.fromMs) / (cut.toMs - cut.fromMs) }
+                  : null,
               dt,
               free: now.free(),
               calm: now.calm,

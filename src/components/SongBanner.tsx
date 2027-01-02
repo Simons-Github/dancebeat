@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { ChromeStar } from "@/components/Y2KIcons";
 import { Button } from "@/components/ui/button";
@@ -12,14 +11,11 @@ import { formatBpm } from "@/lib/library/newSong";
 import type { Song } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-const ROUND = "size-12 shrink-0 focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-6";
 const MAIN =
-  "font-title h-14 min-w-0 flex-1 px-4 text-xl focus-visible:ring-4 focus-visible:ring-focus landscape:h-12";
+  "font-title h-14 min-w-0 px-5 text-xl focus-visible:ring-4 focus-visible:ring-focus landscape:h-12";
 
 interface SongBannerProps {
   song: Song | undefined;
-  /** Selects the previous (-1) or next (1) song; absent with fewer than two songs. */
-  onStep?: ((step: -1 | 1) => void) | undefined;
   /** While the library loads, the title stays empty instead of "Kein Song gewählt". */
   loading?: boolean;
   /** The edit button; it gets a callback that moves the focus on after a delete. */
@@ -29,15 +25,8 @@ interface SongBannerProps {
   ref?: Ref<HTMLDivElement>;
 }
 
-/** Facts about the selected song and what to do with it: practise, dance, next song. */
-export function SongBanner({
-  song,
-  onStep,
-  loading = false,
-  edit,
-  children,
-  ref,
-}: SongBannerProps) {
+/** Facts about the selected song and what to do with it: dance or practise. */
+export function SongBanner({ song, loading = false, edit, children, ref }: SongBannerProps) {
   const t = useT();
   const buttonsRef = useRef<HTMLDivElement>(null);
   const [refocus, setRefocus] = useState(0);
@@ -119,17 +108,17 @@ export function SongBanner({
           ref={buttonsRef}
           className="flex items-center gap-2 landscape:w-[20rem] landscape:shrink-0"
         >
-          <Button
-            type="button"
-            variant="light"
-            size="icon"
-            disabled={!onStep}
-            onClick={() => onStep?.(-1)}
-            aria-label={t("shell.banner.prev")}
-            className={ROUND}
-          >
-            <ChevronLeft aria-hidden strokeWidth={3} />
-          </Button>
+          {song ? (
+            <Button asChild variant="deep" className={cn(MAIN, "flex-1")}>
+              <Link to="/setup/$songId" params={{ songId: song.id }} data-go>
+                {go}
+              </Link>
+            </Button>
+          ) : (
+            <Button variant="deep" disabled className={cn(MAIN, "flex-1")}>
+              {go}
+            </Button>
+          )}
           {song && song.choreo.moves.length > 0 && (
             <Button asChild variant="light" className={MAIN}>
               {/* Inside the tap: iOS starts the music on the next screen only then. */}
@@ -138,28 +127,6 @@ export function SongBanner({
               </Link>
             </Button>
           )}
-          {song ? (
-            <Button asChild variant="deep" className={MAIN}>
-              <Link to="/setup/$songId" params={{ songId: song.id }} data-go>
-                {go}
-              </Link>
-            </Button>
-          ) : (
-            <Button variant="deep" disabled className={MAIN}>
-              {go}
-            </Button>
-          )}
-          <Button
-            type="button"
-            variant="light"
-            size="icon"
-            disabled={!onStep}
-            onClick={() => onStep?.(1)}
-            aria-label={t("shell.banner.next")}
-            className={ROUND}
-          >
-            <ChevronRight aria-hidden strokeWidth={3} />
-          </Button>
         </div>
       </section>
       {children}

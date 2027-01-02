@@ -20,8 +20,6 @@ export const deShell = {
   "shell.banner.pick": "Song wählen",
   "shell.banner.level": "Stufe {level}",
   "shell.banner.best": "Highscore {score}",
-  "shell.banner.prev": "Voriger Song",
-  "shell.banner.next": "Nächster Song",
   "shell.library.title": "Song-Bibliothek",
   "shell.library.loading": "Songs werden geladen",
   "shell.library.emptyTitle": "Noch keine Songs",

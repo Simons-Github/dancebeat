@@ -13,6 +13,7 @@ import {
   Download,
   Film,
   ListMusic,
+  Ellipsis,
   Pencil,
   Sparkles,
   Trash2,
@@ -320,7 +321,7 @@ export function EditSongDialog({
               "btn-pill size-12 shrink-0 focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-5"
             }
           >
-            <Pencil aria-hidden />
+            {keyClassName ? <Ellipsis aria-hidden strokeWidth={3} /> : <Pencil aria-hidden />}
           </Button>
         </DialogTrigger>
       )}

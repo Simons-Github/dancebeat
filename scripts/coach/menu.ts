@@ -29,7 +29,7 @@ try {
       await page.locator('[data-coach="3d"]').waitFor({ timeout: 60_000 });
       await page.waitForTimeout(3500);
       await shot("home-1");
-      await page.getByRole("button", { name: "Nächster Song" }).click();
+      await page.locator("button[aria-pressed=false]").first().click();
       await page.waitForTimeout(600);
       await shot("home-2");
       await page.waitForTimeout(2500);

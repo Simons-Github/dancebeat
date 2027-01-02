@@ -23,10 +23,10 @@ const SIN = Float64Array.from({ length: RING }, (_, k) => Math.sin((k / RING) * 
 const TURNS = 2.35;
 
 /**
- * `home`: long calm train behind the dancer. `trail`: where the hands were. `sculpture`: a
- * stretch of the dance wound up into a spiral. `ahead`: where the hands go next (practice).
+ * `trail`: where the hands were. `sculpture`: a stretch of the dance wound up into a spiral.
+ * `ahead`: where the hands go next (practice).
  */
-export type RibbonForm = "home" | "trail" | "sculpture" | "ahead";
+export type RibbonForm = "trail" | "sculpture" | "ahead";
 
 export interface RibbonShape {
   form: RibbonForm;
@@ -124,14 +124,7 @@ export class Ribbon {
     const { x, y, z } = p;
     const back = 0.3 * (1 - Math.exp(-age * 5));
     const { wide } = s;
-    if (s.form === "home") {
-      const a = age * 1.15 + arm * 2.6;
-      p.set(
-        x + Math.sin(a) * age * (0.1 + 0.12 * wide),
-        y + age * 0.06 + Math.sin(a * 0.8) * 0.05 * age,
-        z - back - age * 0.34,
-      );
-    } else if (s.form === "trail") {
+    if (s.form === "trail") {
       p.set(
         x - age * 0.46 * wide + Math.sin(age * 0.9) * 0.2 * (1 - wide),
         y + age * age * 0.006 + age * 0.05 * (1 - wide),
@@ -218,7 +211,9 @@ export class Ribbon {
           if (arm === 0) shine *= 0.15;
         } else {
           const turns = (t - path.startMs) / (SCULPTURE.colorSeconds * 1000) + 1;
-          const c = (turns * band.length + arm * 0.6) % band.length;
+          // Before the dance (a long intro) the turns are negative, and % keeps the sign.
+          const raw = (turns * band.length + arm * 0.6) % band.length;
+          const c = raw < 0 ? raw + band.length : raw;
           const ci = Math.floor(c);
           this.color.lerpColors(
             band[ci]!,

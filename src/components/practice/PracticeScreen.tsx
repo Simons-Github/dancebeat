@@ -94,6 +94,8 @@ interface PracticeScreenProps {
   initialSection?: number;
   /** Replay instead of practice: the player's last round next to the coach. */
   run?: RunRecording | null;
+  /** Replay: back to the show instead of the result. */
+  onBack?: () => void;
 }
 
 /**
@@ -101,7 +103,12 @@ interface PracticeScreenProps {
  * from behind and turnable. With the camera on, every pass is judged with the game's scoring.
  * With `run` it is the replay: the player's movement as a second figure and the weakest sections.
  */
-export function PracticeScreen({ song, initialSection = 0, run = null }: PracticeScreenProps) {
+export function PracticeScreen({
+  song,
+  initialSection = 0,
+  run = null,
+  onBack,
+}: PracticeScreenProps) {
   const t = useT();
   const replay = run !== null;
   const { choreo } = song;
@@ -337,12 +344,14 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
       ref={rootRef}
       style={{ "--page": sceneOf(choreo).page } as CSSProperties}
       aria-label={t(replay ? "replay.aria" : "practice.aria", { title: song.title })}
-      className="safe-pad absolute inset-0 flex flex-col gap-2 overflow-hidden bg-(--page) text-(--deep-ink) landscape:grid landscape:grid-cols-[minmax(0,1.15fr)_minmax(20rem,1fr)] landscape:grid-rows-[auto_minmax(0,1fr)] landscape:gap-x-5"
+      className="safe-pad absolute inset-0 flex flex-col gap-2 overflow-hidden stage-page text-(--deep-ink) landscape:grid landscape:grid-cols-[minmax(0,1.15fr)_minmax(20rem,1fr)] landscape:grid-rows-[auto_minmax(0,1fr)] landscape:gap-x-5"
     >
       {dance && (
         <SculptureView
           mode="practice"
           dance={dance}
+          title={song.title}
+          bpm={song.bpm}
           timeMs={timeMs}
           label={t("practice.coach")}
           free={free}
@@ -352,17 +361,32 @@ export function PracticeScreen({ song, initialSection = 0, run = null }: Practic
         />
       )}
       <header className="z-10 flex shrink-0 items-center gap-3 landscape:col-span-2">
-        <Button asChild size="icon" variant="light" className={KEY_BOX}>
-          {replay ? (
-            <Link to="/result/$songId" params={{ songId: song.id }} aria-label={t("replay.back")}>
-              <ArrowLeft aria-hidden />
-            </Link>
-          ) : (
-            <Link to="/" aria-label={t("practice.back")}>
-              <ArrowLeft aria-hidden />
-            </Link>
-          )}
-        </Button>
+        {onBack ? (
+          <Button
+            size="icon"
+            variant="light"
+            className={KEY_BOX}
+            aria-label={t("replay.toShow")}
+            onClick={() => {
+              unlockAudio();
+              onBack();
+            }}
+          >
+            <ArrowLeft aria-hidden />
+          </Button>
+        ) : (
+          <Button asChild size="icon" variant="light" className={KEY_BOX}>
+            {replay ? (
+              <Link to="/result/$songId" params={{ songId: song.id }} aria-label={t("replay.back")}>
+                <ArrowLeft aria-hidden />
+              </Link>
+            ) : (
+              <Link to="/" aria-label={t("practice.back")}>
+                <ArrowLeft aria-hidden />
+              </Link>
+            )}
+          </Button>
+        )}
         <div className="min-w-0 flex-1">
           <h1 className="font-title line-clamp-2 text-xl leading-none">
             {replay ? t("replay.title") : song.title}

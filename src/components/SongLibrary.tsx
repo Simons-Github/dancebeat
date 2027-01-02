@@ -7,8 +7,8 @@ import { getSettings, saveSettings } from "@/lib/settings";
 import { AddSongDialog } from "@/components/AddSongDialog";
 import { EditSongDialog } from "@/components/EditSongDialog";
 import { SongBanner } from "@/components/SongBanner";
-import { SongStage } from "@/components/SongStage";
-import { SongTile, TILE_BOX } from "@/components/SongTile";
+import { SongStage, TITLE_SHARE } from "@/components/SongStage";
+import { SongTile } from "@/components/SongTile";
 import { useFreeArea } from "@/hooks/useFreeArea";
 import { useSongTheme } from "@/hooks/useSongTheme";
 import type { SongDetailsPatch } from "@/hooks/useSongLibrary";
@@ -18,13 +18,14 @@ import type { Song } from "@/lib/types";
 import { useT } from "@/lib/i18n";
 
 const ROUND =
-  "btn-light size-12 shrink-0 rounded-full focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-6";
+  "size-12 shrink-0 rounded-full bg-transparent! text-(--deep-ink) hover:bg-white/40! focus-visible:ring-4 focus-visible:ring-focus [&_svg]:size-6";
 /** Height of the top row over the scene, and a swipe that changes the song (pixels). */
 const HEADER_PX = 78;
 const SWIPE_PX = 56;
 
 const aboveBanner = (root: DOMRect, banner: DOMRect): Insets => ({
-  left: 0,
+  // In landscape the title stands to the left of the dancer (SongStage).
+  left: root.width > root.height ? root.width * TITLE_SHARE : 0,
   right: 0,
   // In landscape the top row leaves the middle free.
   top: root.width > root.height ? 8 : HEADER_PX,
@@ -44,8 +45,8 @@ interface SongLibraryProps {
 }
 
 /**
- * The menu: the coach of the selected song fills the screen, dancing between the song title in
- * chrome. Arrows, a swipe or the drops of the list choose another song.
+ * The menu: the coach of the selected song fills the screen, dancing on a CD in front of the song
+ * title. A swipe or the names in the list choose another song.
  */
 export function SongLibrary({
   songs,
@@ -138,7 +139,7 @@ export function SongLibrary({
     <main
       ref={rootRef}
       style={{ "--page": scene.page } as CSSProperties}
-      className="absolute inset-0 flex flex-col overflow-hidden bg-(--page) text-(--deep-ink) transition-colors duration-500"
+      className="absolute inset-0 flex flex-col overflow-hidden stage-page text-(--deep-ink) transition-colors duration-500"
     >
       <h1 className="sr-only">{t("shell.library.title")}</h1>
       {selected && (
@@ -184,7 +185,6 @@ export function SongLibrary({
           ref={bannerRef}
           song={selected}
           loading={loading}
-          onStep={!loading && songs.length > 1 ? step : undefined}
           edit={(onDeleted) => (
             <EditSongDialog
               song={selected}
@@ -203,17 +203,20 @@ export function SongLibrary({
             <div
               role="status"
               aria-label={t("shell.library.loading")}
-              className="flex h-14 items-center justify-center gap-3"
+              className="flex h-11 items-center justify-center gap-5"
             >
               {[0, 1, 2].map((n) => (
-                <div key={n} className={`${TILE_BOX} bg-white/60 motion-safe:animate-pulse`} />
+                <div
+                  key={n}
+                  className="h-5 w-24 rounded-full bg-white/60 motion-safe:animate-pulse"
+                />
               ))}
             </div>
           ) : songs.length > 0 ? (
             <ul
               ref={listRef}
               aria-label={t("shell.library.list")}
-              className="flex h-14 min-w-0 snap-x items-center gap-3 overflow-x-auto overflow-y-hidden px-2 [scrollbar-width:none] landscape:max-w-[30%] landscape:shrink-0 [&>li:first-child]:ml-auto [&>li:last-child]:mr-auto landscape:[&>li:last-child]:mr-0"
+              className="flex h-11 min-w-0 snap-x items-center gap-5 overflow-x-auto overflow-y-hidden px-1 [scrollbar-width:none] landscape:max-w-[30%] landscape:shrink-0"
             >
               {songs.map((song) => (
                 <li key={song.id} className="relative flex shrink-0">
