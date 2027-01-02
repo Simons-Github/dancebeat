@@ -21,7 +21,7 @@ import {
 } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
-import { SCULPTURE } from "@/theme";
+import { SCULPTURE, type SculptureScene } from "@/theme";
 import { Figure } from "../coach3d/figure";
 import type { MotionSample } from "../coach3d/motion";
 import { blendSamples } from "./blend";
@@ -126,6 +126,8 @@ const CUTS: Record<CutShot, Shot & { push: number }> = {
     push: 0.06,
   },
 };
+/** Cover in the song list: from the hips to above raised hands. Height of the view in m. */
+const PORTRAIT = { y: 1.34, h: 1.3, fov: 20 };
 /** The camera never goes through the floor. */
 const LOWEST_M = 0.16;
 /** Free part wider than this share of its height: room at the sides. */
@@ -175,12 +177,15 @@ export class SculptureStage {
   private readonly own: { dispose(): void }[] = [];
   private ribbon: Ribbon;
   private readonly floor: ShadowMaterial;
+  private readonly ground: Mesh;
   private maxPixelRatio = 2;
   private simple = false;
   private width = 1;
   private height = 1;
 
   private view: StageView | null = null;
+  /** The last drawn frame, to put it back after a picture of something else. */
+  private last: Parameters<SculptureStage["render"]>[0] | null = null;
   private colors: RibbonColors = ribbonColors(["#ffffff"], "#ffffff");
   private seconds = 0;
   private grow = 0;
@@ -247,6 +252,7 @@ export class SculptureStage {
     this.floor = floorLook;
     const floor = new Mesh(floorShape, floorLook);
     floor.receiveShadow = true;
+    this.ground = floor;
 
     const shape = puddleShape();
     const metal = chromeMaterial(this.chrome);
@@ -381,6 +387,7 @@ export class SculptureStage {
   }) {
     const { view } = this;
     if (!view) return;
+    this.last = opts;
     const { dance, mode } = view;
     const { free, calm = false, cut = null } = opts;
     const dt = Math.min(0.1, Math.max(0, opts.dt));
@@ -599,6 +606,51 @@ export class SculptureStage {
     // In the same task as the drawing: the picture of the WebGL canvas is gone after it.
     out.getContext("2d")?.drawImage(this.canvas, 0, 0);
     this.resize(this.width, this.height);
+    return out;
+  }
+
+  /**
+   * The dancer from the hips up in the pose and colors of another song, on a clear ground, as a new
+   * 2D canvas (covers of the song list). The frame on screen is drawn again in the same task, so
+   * nothing flickers.
+   */
+  portrait(
+    { pose, scene }: { pose: MotionSample; scene: SculptureScene },
+    width: number,
+    height: number,
+  ): HTMLCanvasElement {
+    const { figure, puddle, drops, ground } = this;
+    const parts = [this.ribbon.mesh, puddle, drops, ground, figure.group];
+    const seen = parts.map((p) => p.visible);
+    for (const p of parts) p.visible = p === figure.group;
+    const { y } = figure.group.position;
+    figure.group.position.y = 0;
+    figure.setColors({ accent: scene.accent, secondary: scene.second });
+    figure.update(pose, 0);
+
+    const [x = 0, , z = 0] = pose.pelvis;
+    const cam = this.camera.clone();
+    cam.clearViewOffset();
+    cam.fov = PORTRAIT.fov;
+    cam.aspect = width / height;
+    const dist = PORTRAIT.h / 2 / Math.tan((PORTRAIT.fov * Math.PI) / 360);
+    cam.position.set(x, PORTRAIT.y, z + dist);
+    cam.lookAt(x, PORTRAIT.y, z);
+    cam.updateProjectionMatrix();
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(width, height, false);
+    this.renderer.render(this.scene, cam);
+    const out = document.createElement("canvas");
+    out.width = width;
+    out.height = height;
+    out.getContext("2d")?.drawImage(this.canvas, 0, 0);
+
+    parts.forEach((p, i) => (p.visible = seen[i] ?? true));
+    figure.group.position.y = y;
+    const own = this.view?.dance.scene;
+    if (own) figure.setColors({ accent: own.accent, secondary: own.second });
+    this.resize(this.width, this.height);
+    if (this.last) this.render({ ...this.last, dt: 0 });
     return out;
   }
 

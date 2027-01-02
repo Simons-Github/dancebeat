@@ -39,7 +39,7 @@ Ergebnis steht der Tanz als Skulptur. Alles andere bleibt ruhig und flach.
   immer den stärksten Kontrast im Bild hat. Sie darf Buchstaben verdecken; der volle Titel steht
   deshalb auf jedem Screen zusätzlich als Text.
 - Am Boden liegt kein Objekt, nur der Schatten in einem dunklen Ton der Seitenfarbe.
-- **Im Spiel** steht der Titel nur im Intro da, danach ist die Fläche frei zum Mittanzen. Bei einem
+- **Im Spiel** steht der Titel nur im Intro da, danach gehört die Fläche den Wertungen (siehe unten). Bei einem
   getroffenen Gold Move leuchtet er so lange in Chrom auf, wie das Chrom aus den Händen fließt. Im
   Replay bleibt er stehen und wird bei Gold Moves ebenfalls zu Chrom. Beim Üben fehlt er.
 
@@ -66,11 +66,22 @@ Solange Moves nachzumachen sind, bleibt die Kamera vorn.
 
 ## Menü
 
-Die Figur tanzt den lebhaftesten Teil des Songs vor dem Titel, fast auf Augenhöhe gesehen. Gewechselt wird durch Wischen oder über die Namen der
-Songliste (`SongTile`; Details dort für Screenreader). Unten: Künstler,
+Die Figur tanzt den lebhaftesten Teil des Songs vor dem Titel, fast auf Augenhöhe gesehen. Gewechselt wird durch Wischen oder über die Cover der
+Songliste (`SongTile`; Details dort für Screenreader). Ein Cover zeigt Seitenfarbe, Titel und die Figur in
+der Pose des ersten Gold Moves. Die 3D-Szene des Menüs zeichnet die Cover nacheinander in den Pausen
+(`src/lib/sculpture/covers.ts`, `SculptureStage.portrait`) und hält sie im Speicher; ohne 3D-Posen oder
+WebGL bleiben Farbe und Titel. Unten: Künstler,
 Tempo, Stufe, Sterne, Highscore, „Üben“ und „Los geht's“. Oben: hinzufügen und Einstellungen.
 Lange Titel werden gekürzt; der volle Titel steht im Bearbeiten-Dialog und für Screenreader.
 Songs ohne 3D-Posen und Geräte ohne WebGL zeigen den einfachen Coach und den Titel als Text.
+
+## Song hinzufügen
+
+Zwei Schritte. Der erste ist eine einzige Frage auf der Bühne („Woher kommt die Musik?“): vier große
+Kacheln für Datei, YouTube, Spotify und Tanzvideo, darüber steht die Figur vor „Dein Song“. Der seltene
+direkte Link auf eine Audiodatei ist ein Textknopf daneben. Der zweite Schritt zeigt nur, was diese Quelle braucht;
+Künstler, Schwierigkeit und Herkunft der Choreografie stehen mit Vorgaben unter „Mehr Optionen“.
+Zurück behält die Eingaben. „Hinzufügen“ bleibt beim Scrollen sichtbar.
 
 ## Aufstellhilfe
 
@@ -86,14 +97,19 @@ Externe Musikquellen werden im Datenschutzhinweis darunter weiterhin genannt.
   Rand mit kleinem Dreieck als Zielmarke. Gefüllte Silhouetten (wie der Coach, mit dunklem Rand)
   laufen von rechts zur Marke, blitzen dort weiß auf und verblassen. Körper in Songfarbe, gebogene
   Bewegungspfeile (höchstens zwei, vom Rumpf weg) in der Zweitfarbe mit dunkler Kontur. Piktogramme
-  werden automatisch aus den Landmarks des Moves gezeichnet.
+  werden automatisch aus den Landmarks des Moves gezeichnet. Vorschau 4 s, in schmalen Leisten
+  (Hochformat) mindestens 2,5 s, damit sich die Figuren nicht überlappen (`previewFor`).
 - **Gold Moves:** Piktogramm komplett golden mit goldenem Rand und Halo (breitere, durchscheinende Silhouette dahinter),
   Partikel-Effekt um den Spieler, großer Schriftzug „GOLD MOVE“; bei Erfolg „YEAH!“ mit
   Sternenexplosion, bei Misserfolg rotes „X“.
-- **Wertungs-Popups** (PERFECT, SUPER, GOOD, OK, X): große animierte Schriftzüge, die aufsteigen
+- **Wertungen auf der 3D-Bühne** (`RatingWall`): Das Wort steht bildschirmbreit hinter der Figur, lesbar
+  aus drei Metern und ohne sie zu verdecken. PERFECT ist weiß, alles andere im Ton des Titels. Bei einem getroffenen
+  Gold Move leuchtet stattdessen der Titel in Chrom; so lange bleibt das Wort der nächsten Moves weg.
+- **Wertungs-Popups** ohne 3D-Bühne (PERFECT, SUPER, GOOD, OK, X): große animierte Schriftzüge, die aufsteigen
   und ausblenden. Farben: `RATING_COLORS`.
 - Oben Score, Combo und Sterne direkt auf der Seitenfarbe (ohne Bühne auf einer weißen Karte), rechts
-  die runde Pausetaste. Die Piktoleiste hat einen weißen Rand. Ohne Bühne: Coach-Silhouette (gefüllt, Verlauf in Songfarbe, heller Rand,
+  die runde Pausetaste. Auf der 3D-Bühne steht die Combo groß unten in der Ecke (`ComboCount`), außer bei YouTube, wo der
+  Player den Platz braucht. Ohne Bühne: Coach-Silhouette (gefüllt, Verlauf in Songfarbe, heller Rand,
   Glow; Maße in `COACH`) in der linken unteren Ecke, flüssig aus Landmarks bzw. Winkeln interpoliert. Bei YouTube-Songs sitzt
   dort der sichtbare YouTube-Player (Box `max(200px, …)` in der rechten unteren Ecke, also mindestens 200 × 200 px, Vorgabe der YouTube-API).
 - Dezenter Beat-Puls am Rand. Countdown 3-2-1, Pause-Button. Kein Scrollen.
@@ -119,9 +135,9 @@ Externe Musikquellen werden im Datenschutzhinweis darunter weiterhin genannt.
 ## Ergebnis-Screen
 
 Die Figur versinkt, aus dem Band wächst die Skulptur: die am besten getanzten 25 Sekunden
-(`bestSection`), bei kürzeren Songs der ganze Tanz. Sie lässt sich drehen. Darunter oder daneben
-Rangtitel, hochzählende Punkte, nacheinander poppende Sterne (Megastar golden), „Neuer Highscore!“,
-die Anzahl je Wertung und die längste Combo. „Poster“ zeichnet die Skulptur so, wie sie gerade steht,
+(`bestSection`), bei kürzeren Songs der ganze Tanz. Sie lässt sich drehen. Dahinter zählen die
+Punkte bildschirmbreit hoch. Darunter, im Querformat links und rechts davon: Rangtitel, Punkte als Text, nacheinander poppende Sterne (Megastar golden), „Neuer Highscore!“,
+ein Balken mit dem Anteil je Wertung, die Anzahlen und die längste Combo. „Poster“ zeichnet die Skulptur so, wie sie gerade steht,
 mit Titel und Punkten als PNG: am Handy über das Teilen-Menü, sonst als Download. Die App lädt dabei
 nichts hoch. Konfetti ab 5 Sternen. Zeiten: `RESULT`, `CONFETTI`. Bei `prefers-reduced-motion` steht
 der Endstand sofort da. Ohne 3D-Posen fehlt nur die Skulptur.

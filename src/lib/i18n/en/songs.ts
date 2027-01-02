@@ -4,21 +4,33 @@ import type { deSongs } from "../de/songs";
 export const enSongs = {
   // ---- Add-song dialog ----
   "songs.add.title": "Add song",
-  "songs.add.description":
-    "Pick the music and let the choreography be generated, import your own, or build it from a dance video.",
+  "songs.add.wall": "Your song",
+  "songs.add.source.question": "Where is the music?",
+  "songs.add.source.promise":
+    "The choreography is made for you. You can still change title and difficulty later.",
+  "songs.add.source.file": "Pick from device",
+  "songs.add.source.link": "Paste a link",
+  "songs.add.source.video": "Take over its moves",
+  "songs.add.heading.file": "Song from your device",
+  "songs.add.heading.youtube": "Song from YouTube",
+  "songs.add.heading.spotify": "Song from Spotify",
+  "songs.add.heading.video": "Song from a dance video",
+  "songs.add.heading.url": "Song from the web",
+  "songs.add.more": "More options",
   "songs.add.tab.file": "File",
-  "songs.add.tab.url": "URL",
+  "songs.add.tab.url": "Audio link",
+  "songs.add.tab.video": "Dance video",
   "songs.add.tab.youtube": "YouTube",
   "songs.add.tab.spotify": "Spotify",
   "songs.add.videoMusic.label": "Music from the dance video",
   "songs.add.videoMusic.hintOn":
-    "The video's sound under “From video” is played. For this, the video is saved with the song on this device.",
+    "The video's sound is played. For this, the video is saved with the song on this device.",
   "songs.add.videoMusic.hintOff":
     "Turn on if the dance video already contains the music: then no separate audio file is needed.",
   "songs.add.audio.label": "Audio file",
   "songs.add.audio.readingVideo": "Reading the video's sound …",
   "songs.add.audio.analyzing": "Analyzing …",
-  "songs.add.audio.idleVideo": "Pick a dance video below under “From video”.",
+  "songs.add.audio.idleVideo": "Pick a dance video below.",
   "songs.add.audio.idleFile": "MP3, M4A, WAV or OGG. The file stays on this device.",
   "songs.add.audio.music": "Music: {name}",
   "songs.add.audio.videoRead": "Read the video's sound. The video takes up {size} in the library.",

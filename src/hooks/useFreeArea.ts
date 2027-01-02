@@ -10,6 +10,8 @@ export function useFreeArea(
   root: RefObject<HTMLElement | null>,
   panel: RefObject<HTMLElement | null>,
   measure: (root: DOMRect, panel: DOMRect) => Insets,
+  /** Changes when `panel` holds another element. */
+  which?: unknown,
 ): () => Insets {
   const free = useRef<Insets>({ left: 0, right: 0, top: 0, bottom: 0 });
   useEffect(() => {
@@ -24,6 +26,6 @@ export function useFreeArea(
     size.observe(a);
     size.observe(b);
     return () => size.disconnect();
-  }, [root, panel, measure]);
+  }, [root, panel, measure, which]);
   return useCallback(() => free.current, []);
 }
