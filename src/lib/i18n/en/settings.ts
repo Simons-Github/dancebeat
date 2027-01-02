@@ -80,13 +80,11 @@ export const enSettings = {
   "settings.spotify.disconnect": "Disconnect",
 
   // Setup screen
-  "settings.setup.title": "Setup guide",
-  "settings.setup.intro":
-    "You are about to dance to “{title}”. The camera sees you so DanceBeat can score your moves.",
-  "settings.setup.step1": "Prop up your phone, for example leaning against a wall.",
-  "settings.setup.step2":
-    "Step back two or three paces until you are in the frame from head to toe.",
-  "settings.setup.step3": "Make sure there is enough light, ideally from the front.",
+  "settings.setup.title": "Get in the picture",
+  "settings.setup.picture": "The coach stands in the frame from head to toe.",
+  "settings.setup.step1": "Lean your phone against a wall.",
+  "settings.setup.step2": "Take two or three steps back.",
+  "settings.setup.step3": "Light from the front works best.",
   "settings.setup.startCamera": "Start camera",
   "settings.setup.motionIntro":
     "No camera: hold your phone firmly in your hand and move to the beat. You are scored on how strongly you move.",
@@ -175,6 +173,7 @@ export const enSettings = {
   // Privacy note
   "settings.privacy.camera":
     "Camera images never leave your device. Motion detection runs entirely on your device.",
+  "settings.privacy.cameraShort": "Camera images never leave your device.",
   "settings.privacy.youtube":
     "The music comes from YouTube (script from youtube.com, video via youtube-nocookie.com); YouTube sees your IP address.",
   "settings.privacy.spotify":

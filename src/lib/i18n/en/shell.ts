@@ -55,7 +55,7 @@ export const enShell = {
   "shell.hud.comboLabel": "Combo",
   "shell.hud.mega": "Megastar",
   "shell.play.preparing": "Getting camera and music ready …",
-  "shell.play.preparingMotion": "Getting music ready …",
+  "shell.play.preparingMotion": "Getting music ready … Hold your phone firmly in your hand.",
   "shell.play.getReady": "Get ready!",
   "shell.play.tapVideo": "Tap the video to start.",
   "shell.play.tapToStart": "Tap to start",

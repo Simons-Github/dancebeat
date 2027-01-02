@@ -30,14 +30,24 @@ function sourceSentence(source: SourceSpec | undefined, t: Translator): string |
 export function PrivacyNote({
   source,
   camera = true,
+  short = false,
 }: {
   source?: SourceSpec;
   /** False on screens without camera (sync test): only the song source is named. */
   camera?: boolean;
+  /** One line without icon; what other servers see is always named. */
+  short?: boolean;
 }) {
   const t = useT();
   const extra = sourceSentence(source, t);
   if (!camera && !extra) return null;
+  if (short)
+    return (
+      <p className="text-sm">
+        {t("settings.privacy.cameraShort")}
+        {extra && ` ${extra}`}
+      </p>
+    );
   return (
     <p className="flex items-start gap-2 text-sm text-muted-foreground">
       <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0" />

@@ -59,9 +59,14 @@ describe("Aufstellhilfe", () => {
     await renderAt("/setup/song-1");
     expect(await screen.findByRole("button", { name: "Kamera starten" })).toBeInTheDocument();
     const note = screen.getByText(/Kamerabilder verlassen dein Gerät nie/);
-    expect(note).toHaveTextContent("Die Bewegungserkennung läuft vollständig auf deinem Gerät.");
     expect(note).not.toHaveTextContent(/jsDelivr|Google/);
     expect(getUserMedia).not.toHaveBeenCalled();
+
+    getUserMedia.mockRejectedValue(new DOMException("x", "NotAllowedError"));
+    fireEvent.click(screen.getByRole("button", { name: "Kamera starten" }));
+    expect(
+      await screen.findByText(/Die Bewegungserkennung läuft vollständig auf deinem Gerät/),
+    ).toBeInTheDocument();
   });
 
   it("nennt bei lokalem Song keinen Musik-Abruf", async () => {

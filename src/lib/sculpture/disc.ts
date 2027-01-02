@@ -94,6 +94,8 @@ export class Disc {
         uReflect: { value: 0 },
         uInk: { value: new Color(SCULPTURE.ink).convertLinearToSRGB() },
         uSong: { value: new Color() },
+        uPage: { value: new Color() },
+        uShine: { value: 1 },
       },
       vertexShader: /* glsl */ `
         uniform mat4 uToMirror;
@@ -114,6 +116,8 @@ export class Disc {
         uniform float uReflect;
         uniform vec3 uInk;
         uniform vec3 uSong;
+        uniform vec3 uPage;
+        uniform float uShine;
         varying vec2 vQ;
         varying vec3 vP;
         varying vec4 vM;
@@ -140,10 +144,12 @@ export class Disc {
           c += rays(vec3(0.5, 4.0, -3.0), view, along, across, r);
           c += rays(vec3(-0.5, 2.0, 4.0), view, along, across, r);
           c = mix(c, vec3(1.0), 0.1);
+          // Quiet: the page color with a hint of the rainbow left.
+          c = mix(mix(uPage, vec3(1.0), 0.42) + (c - vec3(0.9, 0.86, 0.95)) * 0.26, c, uShine);
           float px = max(fwidth(r), 0.0015);
-          c = mix(c, vec3(0.55, 0.58, 0.95), 0.45 * (1.0 - smoothstep(0.4 - px, 0.4 + px, r)));
+          c = mix(c, mix(uPage * 0.86, vec3(0.55, 0.58, 0.95), uShine), 0.45 * (1.0 - smoothstep(0.4 - px, 0.4 + px, r)));
           vec4 line = 1.0 - smoothstep(vec4(0.004), vec4(0.004 + px * 1.5), abs(r - vec4(0.21, 0.33, 0.4, 0.985)));
-          c = mix(c, vec3(1.0), 0.8 * max(max(line.x, line.y), max(line.z, line.w)));
+          c = mix(c, vec3(1.0), mix(0.55, 0.8, uShine) * max(max(line.x, line.y), max(line.z, line.w)));
           if (uReflect > 0.0) {
             vec2 m = vM.xy / vM.w;
             vec4 s = vec4(0.0);
@@ -151,7 +157,7 @@ export class Disc {
               for (int k = -1; k <= 1; k++) s += texture2D(uMirror, m + vec2(i, k) * 0.0028);
             s /= 9.0;
             vec3 seen = pow(clamp(s.rgb / max(s.a, 0.001), 0.0, 1.0), vec3(1.0 / 2.2));
-            c = mix(c, seen, s.a * uReflect);
+            c = mix(c, seen, s.a * uReflect * mix(0.3, 1.0, uShine));
           }
           // Engraved: a little darker inside, shade on the edge towards the lamp, light on the other.
           vec2 outward = vQ / max(r, 0.001);
@@ -174,13 +180,20 @@ export class Disc {
     this.mesh.renderOrder = -1;
   }
 
-  /** Title and color of the song. */
-  dress(title: string, color: string) {
-    (this.mesh.material.uniforms["uSong"]!.value as Color).set(color).convertLinearToSRGB();
+  /** Title and colors of the song. */
+  dress(title: string, { accent, page }: { accent: string; page: string }) {
+    const { uSong, uPage } = this.mesh.material.uniforms;
+    (uSong!.value as Color).set(accent).convertLinearToSRGB();
+    (uPage!.value as Color).set(page).convertLinearToSRGB();
     if (title === this.title) return;
     this.title = title;
     drawPrint(this.canvas, title);
     this.print.needsUpdate = true;
+  }
+
+  /** 0: a quiet floor in the page color, 1: all its colors. */
+  shine(level: number) {
+    this.mesh.material.uniforms["uShine"]!.value = level;
   }
 
   /** Turns the disc by this many radians, like a record under the needle. */

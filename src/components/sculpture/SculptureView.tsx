@@ -19,6 +19,8 @@ interface SculptureViewProps {
   /** Name of the song, engraved in the disc, and its tempo, which the disc turns with. */
   title: string;
   bpm: number;
+  /** Somebody dances along: the disc is a quiet floor that lights up with the chrome. */
+  quiet?: boolean;
   /** The camera cut at a song time, read once per drawn frame; null: the view of the mode. */
   cuts?: (timeMs: number) => Cut | null;
   /** Song time, read once per drawn frame. Keep its identity stable. */
@@ -45,7 +47,7 @@ interface SculptureViewProps {
  */
 export function SculptureView(props: SculptureViewProps) {
   const { mode, dance, quality = null, section, title, bpm, label, hit = null, className } = props;
-  const { maxPixelRatio = 2 } = props;
+  const { maxPixelRatio = 2, quiet } = props;
   const calm = useReducedMotion() ?? false;
   const boxRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<SculptureStage | null>(null);
@@ -55,8 +57,9 @@ export function SculptureView(props: SculptureViewProps) {
   const dragging = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
-    if (state === "3d") stageRef.current?.show({ mode, dance, quality, section, title, bpm });
-  }, [state, mode, dance, quality, section, title, bpm]);
+    if (state === "3d")
+      stageRef.current?.show({ mode, dance, quality, section, title, bpm, quiet });
+  }, [state, mode, dance, quality, section, title, bpm, quiet]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -99,6 +102,7 @@ export function SculptureView(props: SculptureViewProps) {
             section: now.section,
             title: now.title,
             bpm: now.bpm,
+            quiet: now.quiet,
           });
           size.observe(box);
           now.onStage?.(stage);

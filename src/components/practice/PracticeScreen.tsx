@@ -352,6 +352,7 @@ export function PracticeScreen({
           dance={dance}
           title={song.title}
           bpm={song.bpm}
+          quiet
           timeMs={timeMs}
           label={t("practice.coach")}
           free={free}

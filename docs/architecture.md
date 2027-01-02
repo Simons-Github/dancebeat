@@ -265,8 +265,8 @@ Abbrechen im Countdown ──▶ /setup/$songId
   `PIKTO_FIGURE`): Rand, Füllung, Pfeile mit dunkler Kontur; Gold mit zusätzlicher breiterer,
   durchscheinender Halo-Silhouette statt `shadowBlur`.
 - **Bewegungsmodus** (alle Builds): `/play/<id>?mode=motion` (`parsePlayMode` in
-  `src/lib/motion.ts`). Die Aufstellhilfe startet ihn über „Ohne Kamera spielen“ (in der
-  Startkarte und neben dem Kamera-Fehler); der Tipp ruft `unlockAudio()` und
+  `src/lib/motion.ts`). Die Aufstellhilfe startet ihn über „Ohne Kamera spielen“ (unter
+  „Kamera starten“ und neben dem Kamera-Fehler); der Tipp ruft `unlockAudio()` und
   `requestMotionPermission()` synchron auf. Nach „granted“ wartet `probeMotionSensor()` bis zu
   1 s (`MOTION.probeTimeoutMs`) auf ein `devicemotion`-Event mit Messwerten; erst dann geht es
   ins Spiel, sonst „Dieses Gerät hat keinen Bewegungssensor.“ (Desktop und Android ohne Sensor
@@ -512,7 +512,7 @@ der Hinweis „Premium nötig“, die angesprochenen Hosts und der Status.
 
 Alle Abrufe sind im Aufstellhilfe-Screen als Datenschutzhinweis benannt
 (`src/components/setup/PrivacyNote.tsx`; W12): immer „Kamerabilder verlassen dein Gerät nie“
-und dass die Erkennung vollständig auf dem Gerät läuft, bei YouTube-Songs zusätzlich YouTube
+(bei laufender Kamera auch, dass die Erkennung vollständig auf dem Gerät läuft), bei YouTube-Songs zusätzlich YouTube
 (Skript von youtube.com, Video über youtube-nocookie.com), bei URL-Songs der Hostname der
 Adresse, bei Spotify-Songs Spotify (Skript von sdk.scdn.co, accounts.spotify.com,
 api.spotify.com); jeweils mit dem Hinweis, dass die Gegenstelle die IP-Adresse sieht. Der Sync-Test

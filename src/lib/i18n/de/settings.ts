@@ -79,13 +79,11 @@ export const deSettings = {
   "settings.spotify.disconnect": "Trennen",
 
   // Setup screen
-  "settings.setup.title": "Aufstellhilfe",
-  "settings.setup.intro":
-    "Gleich tanzt du zu „{title}“. Die Kamera sieht dich, damit DanceBeat deine Bewegungen bewerten kann.",
-  "settings.setup.step1": "Stell das Handy fest auf, zum Beispiel angelehnt an eine Wand.",
-  "settings.setup.step2":
-    "Geh zwei bis drei Schritte zurück, bis du von Kopf bis Fuß im Bild bist.",
-  "settings.setup.step3": "Sorge für genug Licht, am besten von vorne.",
+  "settings.setup.title": "So passt du ins Bild",
+  "settings.setup.picture": "Der Coach steht von Kopf bis Fuß im Bildrahmen.",
+  "settings.setup.step1": "Lehn das Handy an eine Wand.",
+  "settings.setup.step2": "Geh zwei bis drei Schritte zurück.",
+  "settings.setup.step3": "Licht kommt am besten von vorne.",
   "settings.setup.startCamera": "Kamera starten",
   "settings.setup.motionIntro":
     "Ohne Kamera: Halte das Handy fest in der Hand und beweg dich im Takt. Bewertet wird, wie kräftig du dich bewegst.",
@@ -175,6 +173,7 @@ export const deSettings = {
   // Privacy note
   "settings.privacy.camera":
     "Kamerabilder verlassen dein Gerät nie. Die Bewegungserkennung läuft vollständig auf deinem Gerät.",
+  "settings.privacy.cameraShort": "Kamerabilder verlassen dein Gerät nie.",
   "settings.privacy.youtube":
     "Die Musik kommt von YouTube (Skript von youtube.com, Video über youtube-nocookie.com); YouTube sieht dabei deine IP-Adresse.",
   "settings.privacy.spotify":

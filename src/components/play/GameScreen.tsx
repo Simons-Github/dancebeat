@@ -685,6 +685,7 @@ export function GameScreen({
           quality={quality}
           title={song.title}
           bpm={song.bpm}
+          quiet
           cuts={cuts}
           timeMs={timeMs}
           label={t("shell.game.coach")}

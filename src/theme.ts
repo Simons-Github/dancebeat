@@ -475,7 +475,16 @@ export const SCULPTURE = {
    */
   burst: { perfect: 1.5, gold: 2.3, rise: 0.18, fall: 0.4, span: 1.7 },
   /** The CD under the dancer: radius (m), share of the mirror image, beats per turn. */
-  disc: { radius: 1.25, mirror: 0.3, beatsPerTurn: 32 },
+  disc: {
+    radius: 1.25,
+    mirror: 0.3,
+    beatsPerTurn: 32,
+    /**
+     * While somebody dances along it is a quiet floor in the page color and lights up with the
+     * chrome: share of its colors at PERFECT (gold moves: all), and how fast it comes and goes (s).
+     */
+    shine: { perfect: 0.5, rise: 0.15, fall: 0.7 },
+  },
   /** The band runs once through its four colors in this time. */
   colorSeconds: 25,
   /** Scene changes (s): old band draws in, new one grows, dancer sinks. */
