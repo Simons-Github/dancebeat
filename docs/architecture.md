@@ -582,7 +582,7 @@ Etappe 13c trägt jede Probe optional auch `world` (`Landmark3d[] | null`: Media
 derselben Person in Metern, Ursprung Hüftmitte, y nach unten, z von der Kamera weg; Schema
 `Landmark3dSchema` in `schema.ts`). Fehlt das Feld, hat die Analyse keine Weltpunkte geliefert.
 `landmarks` und `angles` der Choreografie entstehen weiter nur aus den 2D-Landmarks; seit 13d
-bekommt etwa jeder zweite Frame aus den Weltpunkten zusätzlich `pose3d`. Die
+bekommt jeder Frame (etwa alle 67 ms) aus den Weltpunkten zusätzlich `pose3d`. Die
 Pose-Spur entsteht aus der Analyse (`useVideoAnalysis`, siehe unten) und der Wahl der
 Zielperson (`trackTarget`, siehe [Zielperson](#zielperson-etappe-8f)). Ablauf und Konventionen:
 [choreography-format.md](choreography-format.md#video-import).

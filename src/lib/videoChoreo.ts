@@ -92,14 +92,44 @@ export const SHORT_GAP_MS = 150;
  * blink at every gap just over SHORT_GAP_MS; both score the same in `eval-video`.
  * - "hide": one frame in the middle of the gap with every landmark not visible; the coach draws
  *   nothing from the last pose before the gap until the first one after it.
- * - "hold": the last pose again, one frame interval before the first pose after the gap; the coach
- *   stands still and moves into the new pose within that interval.
+ * - "hold": the last pose again, GAP_RETURN_MS before the first pose after the gap; the coach
+ *   stands still and moves into the new pose within that time.
  * - "glide": no extra frame (the behaviour before 8i-4; evaluation bench only).
  * The extra frames carry `lowVisibility`, so no move lands in or at the edge of a gap.
  */
 export const LONG_GAP_STYLES = ["hide", "hold", "glide"] as const;
 export type LongGapStyle = (typeof LONG_GAP_STYLES)[number];
 export const DEFAULT_LONG_GAP: LongGapStyle = "hold";
+
+/**
+ * Default spacing of stored frames, each with its 3D pose: about 15 per second. Before, 3D poses
+ * were about 200 ms apart, over `frameAt`'s linear limit, so the coach eased to a stop at every
+ * one of them and cut off fast hits.
+ */
+export const VIDEO_FRAME_INTERVAL_MS = 1000 / 15;
+
+/** "hold" (LongGapStyle): time the coach takes from the held pose into the first one after it. */
+const GAP_RETURN_MS = 100;
+/** A move needs a frame at most this far away. */
+const MOVE_FRAME_TOLERANCE_MS = 100;
+
+/** Difficulty stored with a song (`song.difficulty`). */
+export type SongDifficulty = 1 | 2 | 3;
+
+/** Beats between two moves per song difficulty: easy has few clear poses, hard many. */
+const VIDEO_STEP_BEATS: Record<SongDifficulty, number> = { 1: 4, 2: 2, 3: 1 };
+/** Shortest spacing the difficulty may ask for: one move per beat up to 133 BPM. */
+export const VIDEO_MIN_STEP_MS = 450;
+
+/** `beatsPerMove` for a song difficulty; doubled while the moves would come too fast. */
+export function videoBeatsPerMove(difficulty: SongDifficulty, bpm: number): number {
+  let beats = VIDEO_STEP_BEATS[difficulty];
+  while (bpm > 0 && Number.isFinite(bpm) && (beats * 60000) / bpm < VIDEO_MIN_STEP_MS) beats *= 2;
+  return beats;
+}
+
+/** Below this change of every limb angle the dancer counts as standing still (degrees). */
+const STILL_MAX_DEG = 10;
 
 export interface VideoChoreoOptions {
   title: string;
@@ -120,11 +150,11 @@ export interface VideoChoreoOptions {
    * `beatsPerMove` rounded to a whole number (at least 1); each window starts on a grid point
    * offset + n · k beats inside [0, duration], so there are as many windows as grid points with
    * step k beats. Per window the beat with the least pose motion, at least max(MIN_MOVE_GAP_MS,
-   * one beat) after the previous move; without a measurable beat the window's grid point if
+   * one beat, half a window) after the previous move; without a measurable beat the window's grid point if
    * usable. At most one move per window, about as many as the grid.
    */
   movePlacement?: MovePlacement;
-  /** Target spacing of stored frames. Default 100. */
+  /** Target spacing of stored frames. Default VIDEO_FRAME_INTERVAL_MS. */
   frameIntervalMs?: number;
   /** [accent, secondary]. Default: first song palette. */
   colors?: [string, string];
@@ -389,23 +419,6 @@ function roundFrame(timeMs: number, lm: Landmark[], angles: Angles): Frame {
   return frame;
 }
 
-/**
- * Attaches the candidate 3D poses, thinned to about every second frame (a 3-minute choreo grows
- * by about 30 % instead of 58 %): a frame keeps its pose3d if it is the first or last frame,
- * the previous frame has none, or the next frame has no candidate. So two frames in a row lack
- * pose3d only where the video gave no usable world points, and frameAt can bridge every other
- * gap.
- */
-function thinPose3d(items: { frame: Frame; sk: Skeleton3D | null | undefined }[]): Frame[] {
-  let prevHas = false;
-  return items.map(({ frame, sk }, i) => {
-    const last = i === items.length - 1;
-    const keep = !!sk && (i === 0 || last || !prevHas || !items[i + 1]?.sk);
-    prevHas = keep;
-    return keep && sk ? { ...frame, pose3d: sk } : frame;
-  });
-}
-
 const limbAngleCount = (a: Angles) => [...ARM_KEYS, ...LEG_KEYS].filter((k) => a[k] != null).length;
 
 /** Whether a frame is a reliable reference pose: torso visible and enough limb angles. */
@@ -501,7 +514,7 @@ export function poseMotionAt(frames: Frame[], t: number, w: number): number | nu
  * `beatsPerWindow` beats; window n starts at grid point offset + n · beatsPerWindow beats, and
  * only windows starting inside [0, durationMs] count (the same points as beatSlots with that
  * step). Per window the usable beat with the least motion wins (ties: the earlier one), skipping
- * beats closer than max(MIN_MOVE_GAP_MS, one beat) to the previous move. If no beat of a window is
+ * beats closer than max(MIN_MOVE_GAP_MS, one beat, half a window) to the previous move. If no beat of a window is
  * measurable (e.g. at the track edges), its grid point is taken when usable and spaced.
  */
 function holdTimes(
@@ -513,7 +526,7 @@ function holdTimes(
   usable: (t: number) => boolean,
 ): number[] {
   const w = beatMs / 4;
-  const minGap = Math.max(MIN_MOVE_GAP_MS, beatMs);
+  const minGap = Math.max(MIN_MOVE_GAP_MS, beatMs, (beatMs * beatsPerWindow) / 2);
   const out: number[] = [];
   let window: number | null = null;
   let best: { t: number; motion: number } | null = null;
@@ -548,6 +561,36 @@ function holdTimes(
 }
 
 /**
+ * Drops moves the player would spend standing still: no limb angle leaves the previous kept
+ * move's pose by more than STILL_MAX_DEG in any frame up to this move. A pose that returns after
+ * real movement stays. Keeps all moves if fewer than two would remain.
+ */
+export function dropStillMoves(times: number[], frames: Frame[]): number[] {
+  const limbs = [...ARM_KEYS, ...LEG_KEYS];
+  const out: number[] = [];
+  for (const t of times) {
+    const prev = out[out.length - 1];
+    const from = prev === undefined ? null : (frameAt(frames, prev)?.angles ?? null);
+    const moved = (a: Angles | undefined) => {
+      if (!a || !from) return true;
+      const shared = limbs.filter((k) => a[k] != null && from[k] != null);
+      return (
+        shared.length < MIN_LIMB_ANGLES ||
+        shared.some((k) => Math.abs(angleDiff(a[k]!, from[k]!)) > STILL_MAX_DEG)
+      );
+    };
+    if (
+      prev === undefined ||
+      moved(frameAt(frames, t)?.angles) ||
+      frames.some((f) => f.timeMs > prev && f.timeMs < t && moved(f.angles))
+    ) {
+      out.push(t);
+    }
+  }
+  return out.length < 2 ? times : out;
+}
+
+/**
  * Adds the gap frames of `style` (see LongGapStyle) between consecutive samples with a person
  * that are more than `maxGapMs` apart. `frames` and `skeletons` stay parallel and sorted.
  */
@@ -556,7 +599,6 @@ function breakLongGaps(
   skeletons: (Skeleton3D | null)[],
   smoothed: Sample[],
   maxGapMs: number,
-  interval: number,
   style: LongGapStyle,
 ) {
   if (style === "glide") return;
@@ -582,7 +624,11 @@ function breakLongGaps(
       });
     } else {
       extra.push({
-        frame: { ...before, timeMs: round(Math.max(ta, tb - interval), 1), lowVisibility: true },
+        frame: {
+          ...before,
+          timeMs: round(Math.max(ta, tb - GAP_RETURN_MS), 1),
+          lowVisibility: true,
+        },
         sk: skeletons[i] ?? null,
       });
     }
@@ -598,7 +644,7 @@ function breakLongGaps(
 
 /** Builds a choreography from a raw video pose track. Throws (German message) if unusable. */
 export function choreoFromPoseTrack(track: PoseTrack, opts: VideoChoreoOptions): Choreography {
-  const interval = opts.frameIntervalMs ?? 100;
+  const interval = opts.frameIntervalMs ?? VIDEO_FRAME_INTERVAL_MS;
   const beatsPerMove = opts.beatsPerMove ?? 2;
   const offset = opts.beatOffsetMs ?? 0;
   const start = opts.range?.startMs ?? 0;
@@ -640,20 +686,20 @@ export function choreoFromPoseTrack(track: PoseTrack, opts: VideoChoreoOptions):
     const frame = roundFrame(s.timeMs, toSquareSpace(s.landmarks, track.aspect), angles);
     // 3b. Candidate 3D pose from the world landmarks of the same sample (format v2); 2D stays
     // the source of landmarks and angles. fromLandmarks3d expects MediaPipe world points as they
-    // are. Attached after the phase shift (thinPose3d), parallel to `frames` until then.
+    // are. Attached after the phase shift, parallel to `frames` until then.
     const sk = s.world ? roundSkeleton(fromLandmarks3d(s.world)) : null;
     skeletons.push(sk && Object.keys(sk.bones).length > 0 ? sk : null);
     frames.push(frame);
   }
   if (frames.length < 2) throw new Error(t("songs.video.build.tooFewDetections"));
   // 5b. Break the coach at the long gaps that remain (see LongGapStyle).
-  breakLongGaps(frames, skeletons, smoothed, maxGapMs, interval, opts.longGap ?? DEFAULT_LONG_GAP);
+  breakLongGaps(frames, skeletons, smoothed, maxGapMs, opts.longGap ?? DEFAULT_LONG_GAP);
 
   // 6. Moves on the beat grid where the reference pose is reliable.
   const step = (60000 / opts.bpm) * beatsPerMove;
   const nearest = (t: number) => {
     const f = frames.reduce((a, b) => (Math.abs(b.timeMs - t) < Math.abs(a.timeMs - t) ? b : a));
-    return Math.abs(f.timeMs - t) <= interval ? f : null;
+    return Math.abs(f.timeMs - t) <= MOVE_FRAME_TOLERANCE_MS ? f : null;
   };
   // The nearest frame must be a reliable pose, and so must the scorer's lookup (`frameAt`), which
   // may interpolate towards a gap frame.
@@ -666,7 +712,7 @@ export function choreoFromPoseTrack(track: PoseTrack, opts: VideoChoreoOptions):
     (opts.movePlacement ?? DEFAULT_MOVE_PLACEMENT) === "holds"
       ? holdTimes(frames, offset, beatMs, Math.max(1, Math.round(beatsPerMove)), durationMs, usable)
       : beatSlots(offset, step, durationMs).filter(usable);
-  const moves: Move[] = times.map((t) => ({
+  const moves: Move[] = dropStillMoves(times, frames).map((t) => ({
     timeMs: t,
     label: "Move",
     iconId: "video",
@@ -677,10 +723,12 @@ export function choreoFromPoseTrack(track: PoseTrack, opts: VideoChoreoOptions):
   // Beat phase goes into choreo.offsetMs (play time = audio − offsetMs): beat pulse and sync
   // test expect moves on k · beat. Times shift back by the phase, the audio alignment stays.
   const phase = round(((offset % beatMs) + beatMs) % beatMs, 1);
-  const kept = frames
-    .map((f, i) => ({ frame: { ...f, timeMs: round(f.timeMs - phase, 1) }, sk: skeletons[i] }))
-    .filter(({ frame }) => frame.timeMs >= 0);
-  const shifted = thinPose3d(kept);
+  const shifted = frames
+    .map((f, i): Frame => {
+      const sk = skeletons[i];
+      return { ...f, timeMs: round(f.timeMs - phase, 1), ...(sk && { pose3d: sk }) };
+    })
+    .filter((f) => f.timeMs >= 0);
   const shiftedMoves = moves.map((m) => ({ ...m, timeMs: Math.max(0, m.timeMs - phase) }));
 
   const now = opts.now ?? Date.now();

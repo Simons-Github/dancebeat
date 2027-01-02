@@ -9,7 +9,7 @@ import {
 } from "@/lib/poseTrackFile";
 import { figure } from "@/lib/pose";
 import type { Landmark, Landmark3d } from "@/lib/types";
-import { choreoFromPoseTrack, type PoseTrack } from "@/lib/videoChoreo";
+import { choreoFromPoseTrack, videoBeatsPerMove, type PoseTrack } from "@/lib/videoChoreo";
 
 const track: PoseTrack = {
   aspect: 16 / 9,
@@ -140,8 +140,20 @@ describe("poseTrackFile", () => {
   });
 
   it("liefert dieselben Moves wie der Import-Dialog", () => {
-    const { track: t, opts } = importOptions(buildPoseTrackFile(input));
-    const dialog = buildVideoChoreo({ ...input, title: "tanz.mp4", now: input.exportedAt });
-    expect(choreoFromPoseTrack(t, opts).moves.length).toBe(dialog.choreo.moves.length);
+    const { track: t, opts } = importOptions(
+      buildPoseTrackFile({
+        ...input,
+        movePlacement: "holds",
+        beatsPerMove: videoBeatsPerMove(3, input.bpm),
+      }),
+    );
+    const dialog = buildVideoChoreo({
+      ...input,
+      movePlacement: "holds",
+      difficulty: 3,
+      title: "tanz.mp4",
+      now: input.exportedAt,
+    });
+    expect(choreoFromPoseTrack(t, opts).moves).toEqual(dialog.choreo.moves);
   });
 });

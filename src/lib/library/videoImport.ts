@@ -6,7 +6,13 @@
  */
 import { ChoreographySchema } from "../schema";
 import type { Choreography } from "../types";
-import { choreoFromPoseTrack, type MovePlacement, type PoseTrack } from "../videoChoreo";
+import {
+  choreoFromPoseTrack,
+  videoBeatsPerMove,
+  type MovePlacement,
+  type PoseTrack,
+  type SongDifficulty,
+} from "../videoChoreo";
 import { t } from "../i18n";
 
 /** Shortest usable section. Shorter ones rarely give the two moves a choreography needs. */
@@ -97,6 +103,8 @@ export interface VideoImportOptions {
   mirror?: boolean;
   /** See VideoChoreoOptions.movePlacement. Default DEFAULT_MOVE_PLACEMENT ("holds"). */
   movePlacement?: MovePlacement;
+  /** Song difficulty: sets how close the moves are (`videoBeatsPerMove`). Default 2. */
+  difficulty?: SongDifficulty;
   colors?: [string, string];
   /** Video duration for the range check; null/omitted skips the end check. */
   durationMs?: number | null;
@@ -137,6 +145,7 @@ export function buildVideoChoreo(opts: VideoImportOptions): VideoImportResult {
     bpm: opts.bpm,
     range,
     beatOffsetMs: opts.beatPhaseMs - range.startMs,
+    beatsPerMove: videoBeatsPerMove(opts.difficulty ?? 2, opts.bpm),
     ...(opts.mirror !== undefined && { mirror: opts.mirror }),
     ...(opts.movePlacement !== undefined && { movePlacement: opts.movePlacement }),
     ...(opts.colors && { colors: opts.colors }),

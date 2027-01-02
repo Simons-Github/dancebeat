@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mirrorChoreo } from "@/lib/choreo";
 import { buildChoreoFile, parseChoreoFile } from "@/lib/library/choreoFile";
 import { migrateChoreo } from "@/lib/library/migrations";
-import { figure, figure3d, frameAt, type FigureParams } from "@/lib/pose";
+import { DENSE_FRAME_GAP_MS, figure, figure3d, frameAt, type FigureParams } from "@/lib/pose";
 import { ChoreographySchema, Skeleton3DSchema } from "@/lib/schema";
 import { FIGURE_UNITS_PER_METER, interpolate, project, type Skeleton3D } from "@/lib/skeleton";
 import type { Choreography, Frame, Landmark, Landmark3d } from "@/lib/types";
@@ -227,23 +227,21 @@ function makeTrack(durationMs: number, opts: { world: boolean; noise?: number })
   return { aspect: 1, samples };
 }
 
-/** First and last frame have pose3d, and never two frames in a row lack it. */
-function expectThinned(frames: Frame[]) {
-  expect(frames[0]!.pose3d).toBeDefined();
-  expect(frames[frames.length - 1]!.pose3d).toBeDefined();
+/** Every frame has pose3d and no gap leaves `frameAt`'s linear range: the coach never brakes. */
+function expectDense(frames: Frame[]) {
+  for (const f of frames) expect(f.pose3d).toBeDefined();
   for (let i = 1; i < frames.length; i++)
-    expect(!!frames[i - 1]!.pose3d || !!frames[i]!.pose3d).toBe(true);
+    expect(frames[i]!.timeMs - frames[i - 1]!.timeMs).toBeLessThanOrEqual(DENSE_FRAME_GAP_MS);
 }
 
 const videoOpts = { title: "Video", bpm: 120, now: 1, movePlacement: "grid" as const };
 
 describe("choreoFromPoseTrack mit Weltpunkten", () => {
-  it("etwa jeder zweite Frame bekommt pose3d, gerundet und passend zur gespiegelten 2D-Figur", () => {
+  it("jeder Frame bekommt pose3d, etwa alle 67 ms, gerundet und passend zur gespiegelten 2D-Figur", () => {
     const c = choreoFromPoseTrack(makeTrack(4000, { world: true }), videoOpts);
-    expect(c.frames.length).toBeGreaterThan(30);
+    expect(c.frames.length).toBeGreaterThanOrEqual(59);
     const with3d = c.frames.filter((f) => f.pose3d);
-    expect(with3d.length).toBeLessThanOrEqual(Math.ceil(c.frames.length / 2) + 1);
-    expectThinned(c.frames);
+    expectDense(c.frames);
     // Between the first and the last 3D pose every time gets one through frameAt.
     const [first, last] = [with3d[0]!.timeMs, with3d[with3d.length - 1]!.timeMs];
     for (let t = first; t <= last; t += 25) expect(frameAt(c.frames, t)?.pose3d).toBeDefined();
@@ -262,18 +260,18 @@ describe("choreoFromPoseTrack mit Weltpunkten", () => {
     }
   });
 
-  it("mit Beat-Phase haben erster und letzter Frame pose3d", () => {
+  it("mit Beat-Phase behält jeder Frame pose3d", () => {
     for (const beatOffsetMs of [40, 130, 333]) {
       const c = choreoFromPoseTrack(makeTrack(4000, { world: true }), {
         ...videoOpts,
         beatOffsetMs,
       });
       expect(c.offsetMs).toBeGreaterThan(0);
-      expectThinned(c.frames);
+      expectDense(c.frames);
     }
   });
 
-  it("eine fehlende Weltpunkt-Probe in der Mitte reißt keine Lücke von zwei Frames", () => {
+  it("fehlende Weltpunkte in der Mitte: frameAt überbrückt sie in 3D", () => {
     const track = makeTrack(4000, { world: true });
     // Gaps at four consecutive slots, so both parities are covered.
     for (const gapAt of [2000, 2100, 2200, 2300]) {
@@ -281,10 +279,12 @@ describe("choreoFromPoseTrack mit Weltpunkten", () => {
         Math.abs(s.timeMs - gapAt) < 40 ? { ...s, world: null } : s,
       );
       const c = choreoFromPoseTrack({ ...track, samples }, videoOpts);
-      const i = c.frames.findIndex((f) => Math.abs(f.timeMs - gapAt) < 40);
-      expect(i).toBeGreaterThan(0);
-      expect(c.frames[i]).not.toHaveProperty("pose3d");
-      expectThinned(c.frames);
+      const near = c.frames.filter((f) => Math.abs(f.timeMs - gapAt) < 40);
+      expect(near.length).toBeGreaterThan(0);
+      for (const f of near) {
+        expect(f).not.toHaveProperty("pose3d");
+        expect(frameAt(c.frames, f.timeMs)?.pose3d).toBeDefined();
+      }
     }
   });
 
@@ -303,11 +303,10 @@ describe("choreoFromPoseTrack mit Weltpunkten", () => {
     for (const f of c.frames) expect(f).not.toHaveProperty("pose3d");
   });
 
-  it("Größe: 3-Minuten-Choreo mit pose3d unter +50 %", () => {
-    // Measured during 13d (1800 frames): pose3d on every frame +57.8 % (3 decimals) or +51.3 %
-    // (2 decimals), hence about every second frame: 1 370 789 → 1 767 777 bytes, +29.0 %.
+  it("Größe: 3-Minuten-Choreo mit pose3d an jedem Frame unter 3,5 MB", () => {
+    // pose3d adds about 58 %. Accepted for a fluid coach: the library lives in IndexedDB.
     const c = choreoFromPoseTrack(makeTrack(180_000, { world: true, noise: 0.003 }), videoOpts);
-    expect(c.frames.length).toBeGreaterThan(1700);
+    expect(c.frames.length).toBeGreaterThan(2600);
     expect(c.frames[0]!.landmarks).toHaveLength(33);
     const strip = (f: Frame): Frame => {
       const { pose3d: _, ...rest } = f;
@@ -315,8 +314,8 @@ describe("choreoFromPoseTrack mit Weltpunkten", () => {
     };
     const with3d = JSON.stringify(c).length;
     const without = JSON.stringify({ ...c, frames: c.frames.map(strip) }).length;
-    const ratio = with3d / without;
-    expect(ratio).toBeLessThan(1.5);
+    expect(with3d / without).toBeLessThan(1.65);
+    expect(with3d).toBeLessThan(3_500_000);
   });
 });
 
